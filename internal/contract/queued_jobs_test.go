@@ -363,3 +363,14 @@ func TestQueuedUndoJobContract(t *testing.T) {
 		t.Fatal("undo was dispatched again", dispatches.Load())
 	}
 }
+
+// processEnv is the same isolated environment for a CLI binary run.
+func (s session) processEnv() []string {
+	env := []string{"GRAMPS_CONFIG_DIR=" + s.configDir}
+	for _, item := range os.Environ() {
+		if !strings.HasPrefix(item, "GRAMPS_") {
+			env = append(env, item)
+		}
+	}
+	return env
+}
