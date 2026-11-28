@@ -48,9 +48,30 @@ func retrySharingViolation(ctx context.Context, action func() error) error {
 	}
 }
 
-// Windows does not support Unix directory fsync. Publish namespace changes with
-// MoveFileEx's write-through flag after flushing file contents.
+// publish moves temporary to path, its sibling. A replacement goes through
+// os.Root.Rename, which uses POSIX semantics: os.Rename's MoveFileEx refuses to
+// replace a file that is open, even by a reader sharing delete access as Open's
+// are, while this leaves open readers the old file.
 func publish(temporary, path string, exclusive bool) error {
+	move := func() error { return replaceSibling(temporary, path) }
+	if exclusive {
+		move = func() error { return moveNoReplace(temporary, path) }
+	}
+	if err := retrySharingViolation(context.Background(), move); err != nil {
+		return &os.LinkError{Op: "publish", Old: temporary, New: path, Err: err}
+	}
+	return nil
+}
+
+func replaceSibling(temporary, path string) error {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	return errors.Join(root.Rename(filepath.Base(temporary), filepath.Base(path)), root.Close())
+}
+
+func moveNoReplace(temporary, path string) error {
 	source, err := windows.UTF16PtrFromString(temporary)
 	if err != nil {
 		return err
@@ -59,14 +80,7 @@ func publish(temporary, path string, exclusive bool) error {
 	if err != nil {
 		return err
 	}
-	flags := uint32(windows.MOVEFILE_WRITE_THROUGH)
-	if !exclusive {
-		flags |= windows.MOVEFILE_REPLACE_EXISTING
-	}
-	if err := retrySharingViolation(context.Background(), func() error { return windows.MoveFileEx(source, target, flags) }); err != nil {
-		return &os.LinkError{Op: "publish", Old: temporary, New: path, Err: err}
-	}
-	return nil
+	return windows.MoveFileEx(source, target, windows.MOVEFILE_WRITE_THROUGH)
 }
 
 // Remove first durably moves the canonical name away. A crash during cleanup
@@ -87,7 +101,7 @@ func Remove(path string) error {
 }
 
 // syncName is a no-op: Windows cannot flush directories. Created files rely on
-// NTFS metadata journaling; publication uses write-through moves instead.
+// NTFS metadata journaling, as publication does.
 func syncName(string) error { return nil }
 
 func MkdirAll(path string, mode os.FileMode) error {

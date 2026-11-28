@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
@@ -100,14 +99,17 @@ func TestSavePublishesPartialOutputAfterCancellation(t *testing.T) {
 	go func() { done <- Run(ctx, "test", args, Streams{Out: &output, Err: &diagnostic}, environment(t)) }()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		entries, err := os.ReadDir(directory)
+		captures, err := filepath.Glob(filepath.Join(directory, ".grmps-*"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		written := false
-		for _, entry := range entries {
-			info, err := entry.Info()
-			if err == nil && strings.HasPrefix(entry.Name(), ".grmps-") && info.Size() > 0 {
+		for _, capture := range captures {
+			// Stat asks the file itself; an NTFS directory listing, which
+			// ReadDir's entries come from, can lag behind a file still open
+			// for writing.
+			info, err := os.Stat(capture)
+			if err == nil && info.Size() > 0 {
 				written = true
 			}
 		}

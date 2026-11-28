@@ -19,20 +19,28 @@ import (
 type Snapshot struct {
 	file     *os.File
 	original resource.MediaOriginal
+	closed   bool
 }
 
 func (s *Snapshot) Original() resource.MediaOriginal { return s.original }
-func (s *Snapshot) Close() error                     { return s.file.Close() }
+
+func (s *Snapshot) Close() error {
+	s.closed = true
+	return s.file.Close()
+}
 
 // Section returns a bounded random-access reader over the checked bytes.
 func (s *Snapshot) Section() *io.SectionReader {
 	return io.NewSectionReader(s.file, 0, s.original.Bytes)
 }
+
+// OpenBody returns the checked bytes for one request attempt, or os.ErrClosed
+// once the snapshot is closed, before any request is sent.
 func (s *Snapshot) OpenBody() (io.ReadCloser, error) {
-	if _, err := s.file.Stat(); err != nil {
-		return nil, err
+	if s.closed {
+		return nil, os.ErrClosed
 	}
-	return io.NopCloser(io.NewSectionReader(s.file, 0, s.original.Bytes)), nil
+	return io.NopCloser(s.Section()), nil
 }
 
 // SnapshotFile copies and hashes the original before it is sent. A nonempty
