@@ -5,14 +5,18 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"errors"
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/ncruces/go-sqlite3"
 	"github.com/ncruces/go-sqlite3/driver"
+	"github.com/ncruces/go-sqlite3/util/ioutil"
+	"github.com/ncruces/go-sqlite3/vfs/readervfs"
 
 	"github.com/Loufe/grmps/internal/collection"
 	"github.com/Loufe/grmps/internal/fileinput"
@@ -31,7 +35,7 @@ func Read(ctx context.Context, path string, options collection.ReadOptions) (*co
 	if err != nil {
 		return nil, err
 	}
-	db, err := openSnapshot(path)
+	db, err := openSnapshot(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -226,25 +230,43 @@ func readNativeValue(row *sqlite3.Stmt, index int, budget *readBudget) (any, err
 	}
 }
 
-// openSnapshot opens only an existing file. The initializer applies safeguards
-// to every connection, including a replacement opened by database/sql.
-func openSnapshot(path string) (*sql.DB, error) {
-	return driver.Open(snapshotFileURI(filepath.ToSlash(path)), func(conn *sqlite3.Conn) error {
+var snapshots atomic.Uint64
+
+// snapshotDB is a database served by the reader VFS from its own open file,
+// under a name of its own.
+type snapshotDB struct {
+	*sql.DB
+	file *os.File
+	name string
+}
+
+// Close closes the database, then releases its name and file.
+func (s snapshotDB) Close() error {
+	err := s.DB.Close()
+	readervfs.Delete(s.name)
+	return errors.Join(err, s.file.Close())
+}
+
+// openSnapshot serves the file at path to SQLite as an immutable read-only main
+// database. SQLite never opens a path, so it takes no locks and never opens or
+// creates -shm, -wal or -journal sidecars; it would also ignore a pending WAL,
+// so Read first rejects nonempty sidecars, and its hash check detects later
+// changes. The initializer applies safeguards to every connection, including a
+// replacement opened by database/sql.
+func openSnapshot(ctx context.Context, path string) (snapshotDB, error) {
+	file, err := fileinput.Open(ctx, path)
+	if err != nil {
+		return snapshotDB{}, err
+	}
+	name := "rootsmagic-" + strconv.FormatUint(snapshots.Add(1), 10)
+	readervfs.Create(name, ioutil.NewSizeReaderAt(file))
+	db, err := driver.Open("file:"+name+"?vfs=reader", func(conn *sqlite3.Conn) error {
 		conn.Limit(sqlite3.LIMIT_LENGTH, maxValueBytes)
 		return conn.Exec("PRAGMA trusted_schema = OFF; PRAGMA query_only = ON")
 	})
-}
-
-// snapshotFileURI accepts a path with native separators already converted to
-// slashes, so Windows drive handling and escaping have the same testable rules
-// on every build target. Path data can never supply URI query options.
-// Immutable snapshots take no locks and never open or create -shm and -wal
-// sidecars, even in WAL mode. They would also ignore a pending WAL, so Read
-// first rejects nonempty sidecars, and its hash check detects later changes.
-func snapshotFileURI(path string) string {
-	if len(path) >= 3 && path[1] == ':' && path[2] == '/' {
-		path = "/" + path
+	if err != nil {
+		readervfs.Delete(name)
+		return snapshotDB{}, errors.Join(err, file.Close())
 	}
-	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro&immutable=1"}
-	return u.String()
+	return snapshotDB{db, file, name}, nil
 }

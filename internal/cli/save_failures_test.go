@@ -47,7 +47,7 @@ func TestSaveFailuresRetainCompletedWriteAndCapturedOutput(t *testing.T) {
 					stdout = brokenOutput{}
 				}
 				err := Run(t.Context(), "test", args, Streams{Out: stdout, Err: &diagnostic}, environment(t))
-				assertCompletedSaveWrite(t, fake, &diagnostic, err)
+				report := assertCompletedSaveWrite(t, fake, &diagnostic, err)
 				if failure != "publication" && !errors.Is(err, io.ErrClosedPipe) {
 					t.Fatal("stdout error cause lost", err)
 				}
@@ -63,7 +63,7 @@ func TestSaveFailuresRetainCompletedWriteAndCapturedOutput(t *testing.T) {
 					data = output.Bytes()
 				case "both":
 					captures, err := filepath.Glob(filepath.Join(directory, ".grmps-*"))
-					if err != nil || len(captures) != 1 || !strings.Contains(diagnostic.String(), captures[0]) {
+					if err != nil || len(captures) != 1 || !strings.Contains(report.Obj("error").Str("message"), captures[0]) {
 						t.Fatal("failed replay lost recovery file", captures, diagnostic.String(), err)
 					}
 					data, readErr = os.ReadFile(captures[0])
@@ -83,7 +83,9 @@ func TestSaveFailuresRetainCompletedWriteAndCapturedOutput(t *testing.T) {
 	}
 }
 
-func assertCompletedSaveWrite(t *testing.T, fake *grampsfake.Server, diagnostic *bytes.Buffer, err error) {
+// assertCompletedSaveWrite returns the decoded report, whose messages hold
+// paths as written rather than JSON-escaped.
+func assertCompletedSaveWrite(t *testing.T, fake *grampsfake.Server, diagnostic *bytes.Buffer, err error) resource.Object {
 	t.Helper()
 	var report resource.Object
 	if ExitCode(err) != ExitFailure || jsoninput.Decode(diagnostic.Bytes(), &report) != nil || report.Obj("error").Str("code") != "output" || report["execution_completed"] != true || report.Str("outcome") != "created" || report["verified"] != true || len(fake.Records(resource.Sources)) != 1 {
@@ -94,6 +96,7 @@ func assertCompletedSaveWrite(t *testing.T, fake *grampsfake.Server, diagnostic 
 	if len(affected) != 1 || affected[0].Str("handle") != fake.Records(resource.Sources)[0].Str("handle") || len(recovery) == 0 {
 		t.Fatal("write identity or recovery missing", report)
 	}
+	return report
 }
 
 func assertCapturedSaveOutput(t *testing.T, mode string, data []byte) {
