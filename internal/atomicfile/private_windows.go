@@ -2,6 +2,7 @@ package atomicfile
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,11 +45,38 @@ func createPrivateFile(path string) (*os.File, error) {
 		}
 		return nil, errors.New("destination cannot guarantee private regular-file storage")
 	}
-	dacl := security.String()
-	if !strings.HasPrefix(dacl, "D:P") || strings.Count(dacl, "(") != 1 || !strings.Contains(dacl, ";;;"+sid+")") {
+	if err := OwnerOnly(security); err != nil {
 		_ = windows.CloseHandle(handle)
 		_ = os.Remove(path)
-		return nil, errors.New("destination did not retain its owner-only ACL")
+		return nil, err
 	}
 	return os.NewFile(uintptr(handle), path), nil
+}
+
+// OwnerOnly fails unless security has a protected DACL whose one entry allows
+// the current user. It compares SIDs rather than SDDL text, which names some
+// accounts by alias, such as LA for the built-in administrator.
+func OwnerOnly(security *windows.SECURITY_DESCRIPTOR) error {
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return err
+	}
+	control, _, err := security.Control()
+	if err != nil {
+		return err
+	}
+	dacl, _, err := security.DACL()
+	if err != nil {
+		return err
+	}
+	if control&windows.SE_DACL_PROTECTED != 0 && dacl != nil && dacl.AceCount == 1 {
+		var ace *windows.ACCESS_ALLOWED_ACE
+		if err := windows.GetAce(dacl, 0, &ace); err != nil {
+			return err
+		}
+		if ace.Header.AceType == windows.ACCESS_ALLOWED_ACE_TYPE && (*windows.SID)(unsafe.Pointer(&ace.SidStart)).Equals(user.User.Sid) {
+			return nil
+		}
+	}
+	return fmt.Errorf("destination did not retain its owner-only ACL: %s", security)
 }
