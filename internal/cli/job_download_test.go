@@ -94,13 +94,13 @@ func TestJobDownloadTimeoutAndFailureNeverRestartWork(t *testing.T) {
 				}
 				select {
 				case <-r.Context().Done():
-				case <-time.After(200 * time.Millisecond):
+				case <-time.After(time.Minute):
 					testcheck.Check(t).Result(fmt.Fprint(w, "late artifact"))
 				}
 			}))
 			defer server.Close()
 			destination := filepath.Join(t.TempDir(), "result.zip")
-			out, _, err := execute(t, "", "--url", server.URL, "--config", filepath.Join(t.TempDir(), "absent.json"), "--timeout", "1s", "server-job", "download", "t1", "--output", destination, "--wait", "--max-wait", "20ms", "--poll-interval", "5ms")
+			out, _, err := execute(t, "", "--url", server.URL, "--config", filepath.Join(t.TempDir(), "absent.json"), "--timeout", "10s", "server-job", "download", "t1", "--output", destination, "--wait", "--max-wait", "1s", "--poll-interval", "5ms")
 			if err == nil || !strings.Contains(out, `"job_id":"t1"`) || !strings.Contains(out, `"downloaded":false`) {
 				t.Fatal("job failure lost its receipt", out, err)
 			}

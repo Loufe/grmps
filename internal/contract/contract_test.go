@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -109,17 +108,6 @@ func (s *session) control(t *testing.T, rawURL string, timeout time.Duration, to
 	s.tokens, s.observe = &tokens, new(func(gramps.RequestMetric))
 	s.writer = open(t, rawURL, timeout, s.tokens, s.observe)
 	s.client = s.writer.Client()
-}
-
-// processEnv is the same isolated environment for a CLI binary run.
-func (s session) processEnv() []string {
-	env := []string{"GRAMPS_CONFIG_DIR=" + s.configDir}
-	for _, item := range os.Environ() {
-		if !strings.HasPrefix(item, "GRAMPS_") {
-			env = append(env, item)
-		}
-	}
-	return env
 }
 
 func (s session) sharedWriteLockPath() string {
