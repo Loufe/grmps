@@ -2,30 +2,35 @@ package atomicfile
 
 import (
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"golang.org/x/sys/windows"
 )
 
-func TestPrivateFileHasProtectedOwnerOnlyACL(t *testing.T) {
-	file, err := createPrivateFile(filepath.Join(t.TempDir(), "device.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { testcheck.Check(t).Error(file.Close()) }()
-	sd, err := windows.GetSecurityInfo(windows.Handle(file.Fd()), windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestOwnerOnlyAcceptsOnlyAProtectedEntryForTheUser(t *testing.T) {
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
 		t.Fatal(err)
 	}
-	dacl := sd.String()
-	if !strings.HasPrefix(dacl, "D:P") || strings.Count(dacl, "(") != 1 || !strings.Contains(dacl, ";;;"+user.User.Sid.String()+")") {
-		t.Fatal("sync credential inherited access beyond its owner", dacl)
+	sid := user.User.Sid.String()
+	for _, tc := range []struct {
+		sddl string
+		ok   bool
+	}{
+		{"D:P(A;;FA;;;" + sid + ")", true},
+		{"D:(A;;FA;;;" + sid + ")", false},
+		{"D:P(A;;FA;;;WD)", false},
+		{"D:P(D;;FA;;;" + sid + ")", false},
+		{"D:P(A;;FA;;;" + sid + ")(A;;FA;;;WD)", false},
+	} {
+		security, err := windows.SecurityDescriptorFromString(tc.sddl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := OwnerOnly(security); (err == nil) != tc.ok {
+			t.Error(tc.sddl, err)
+		}
 	}
 }
 
