@@ -1,0 +1,377 @@
+package write
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+
+	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/planmodel"
+	"github.com/Loufe/grmps/internal/resource"
+)
+
+// EventLinks plans native participation metadata separately for each subject.
+type EventLinks []planmodel.EventLinkInput
+
+func (links EventLinks) Validate() error {
+	for _, link := range links {
+		if strings.TrimSpace(link.Input.Str("role")) == "" {
+			return fault.InvalidInput(errors.New("event role cannot be empty"))
+		}
+		if link.Primary != "" && link.Primary != "birth" && link.Primary != "death" {
+			return fault.InvalidInput(errors.New("--primary must be birth or death"))
+		}
+		target, _, err := resource.ParseTarget(link.To)
+		if err != nil || !target.HasEvents() {
+			return fault.InvalidInput(fmt.Errorf("event subject %q must be person:ID or family:ID", link.To))
+		}
+		if link.Primary != "" && target != resource.People {
+			return fault.InvalidInput(errors.New("primary birth/death selections require person subjects"))
+		}
+		if _, found := link.Input["ref"]; found {
+			return fault.InvalidInput(errors.New("event link input must omit ref; the event supplies its target"))
+		}
+	}
+	return nil
+}
+
+func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource.Object, links EventLinks) ([]Step, []string, error) {
+	if err := links.Validate(); err != nil {
+		return nil, nil, err
+	}
+	edits := StepEdits{}
+	linked := []string{}
+	seen := map[string]bool{}
+	for _, link := range links {
+		kind, before, err := lookup.Target(ctx, link.To)
+		if err != nil {
+			return nil, nil, err
+		}
+		input, err := resource.Clone(link.Input)
+		if err != nil {
+			return nil, nil, err
+		}
+		if err := resource.ResolveReferences(ctx, lookup, input, resource.Type{}); err != nil {
+			return nil, nil, err
+		}
+		if err := edits.Apply(kind, link.To, before, func(after resource.Object) error { return resource.AttachEvent(after, event, input, link.Primary) }); err != nil {
+			return nil, nil, err
+		}
+		key := kind.Name + "/" + before.Str("handle")
+		if !seen[key] {
+			linked = append(linked, link.To)
+			seen[key] = true
+		}
+	}
+	return edits.changed(), linked, nil
+}
+
+func PlanEvent(ctx context.Context, lookup *resource.Lookup, options MutationInput, links EventLinks) (MutationPlan, error) {
+	if err := links.Validate(); err != nil {
+		return MutationPlan{}, err
+	}
+	plan, err := PlanRecord(ctx, lookup, options)
+	if err != nil {
+		return MutationPlan{}, err
+	}
+	event := plan.Result.Record
+	if plan.RecordStep >= 0 {
+		event = plan.Steps[plan.RecordStep].After
+	}
+	steps, linked, err := eventLinkSteps(ctx, lookup, event, links)
+	if err != nil {
+		return MutationPlan{}, err
+	}
+	plan.Steps = append(plan.Steps, steps...)
+	plan.Result.Linked = linked
+	return plan, nil
+}
+
+// EventCreate creates an event over the generic creation and links it to the
+// people or families in Links.
+type EventCreate struct {
+	MutationInput
+
+	Links EventLinks
+}
+
+// Validate checks the creation's links without contacting the server.
+func (o EventCreate) Validate() error {
+	if o.Kind != resource.Events || o.Ref != "" {
+		return errors.New("event creation requires event mutation options without a record reference")
+	}
+	return o.Links.Validate()
+}
+
+// CreateEvent creates the event and its links, or previews them with DryRun.
+func (runtime Runtime) CreateEvent(ctx context.Context, options EventCreate) (MutationResult, error) {
+	if err := options.Validate(); err != nil {
+		return MutationResult{}, err
+	}
+	plan, err := PlanEvent(ctx, resource.NewLookup(runtime.Client()), options.MutationInput, options.Links)
+	if err != nil {
+		return MutationResult{}, err
+	}
+	return runtime.ApplyMutationPlan(ctx, plan, options.DryRun)
+}
+
+// EventAttach links the existing Event to the people or families in Links,
+// keeping their other event references.
+type EventAttach struct {
+	Event  string
+	Links  EventLinks
+	DryRun bool
+}
+
+// Validate checks the event and links without contacting the server.
+func (o EventAttach) Validate() error {
+	if o.Event == "" || len(o.Links) == 0 {
+		return fault.InvalidInput(errors.New("supply an event and at least one subject"))
+	}
+	return o.Links.Validate()
+}
+
+// AttachEvent links the event, or previews the links with DryRun.
+func (runtime Runtime) AttachEvent(ctx context.Context, options EventAttach) (MutationResult, error) {
+	if err := options.Validate(); err != nil {
+		return MutationResult{}, err
+	}
+	plan, err := PlanEvent(ctx, resource.NewLookup(runtime.Client()), MutationInput{Kind: resource.Events, Ref: options.Event}, options.Links)
+	if err != nil {
+		return MutationResult{}, err
+	}
+	return runtime.ApplyMutationPlan(ctx, plan, options.DryRun)
+}
+
+// PlanEventTransfer moves one complete event reference between subjects: its
+// role, privacy, notes, attributes with their citations and unknown metadata
+// stay exact. Both subjects become ordinary guarded updates whose stored
+// states are verified, so resuming a plan never repeats the move.
+func PlanEventTransfer(ctx context.Context, lookup *resource.Lookup, op planmodel.Operation) (MutationPlan, error) {
+	transfer := *op.Transfer
+	event, err := lookup.Find(ctx, resource.Events, op.Ref)
+	if err != nil {
+		return MutationPlan{}, err
+	}
+	handle := event.Str("handle")
+	fromKind, from, err := lookup.Target(ctx, transfer.From)
+	if err != nil {
+		return MutationPlan{}, err
+	}
+	toKind, to, err := lookup.Target(ctx, transfer.To)
+	if err != nil {
+		return MutationPlan{}, err
+	}
+	if fromKind.Name == toKind.Name && from.Str("handle") == to.Str("handle") {
+		return MutationPlan{}, fault.InvalidInput(fmt.Errorf("transfer needs two different subjects"))
+	}
+	var moved resource.Object
+	for _, ref := range resource.List(from["event_ref_list"]) {
+		if ref.Str("ref") != handle || transfer.Role != "" && ref.Str("role") != transfer.Role {
+			continue
+		}
+		if moved != nil {
+			return MutationPlan{}, fault.Ambiguous(fmt.Errorf("%s references event %s more than once; select the reference with role", transfer.From, op.Ref))
+		}
+		moved = ref
+	}
+	if moved == nil {
+		return MutationPlan{}, fault.InvalidInput(fmt.Errorf("%s has no matching reference to event %s", transfer.From, op.Ref))
+	}
+	role := moved.Str("role")
+	if err := resource.ValidateEventSelection(event.Str("type"), role, transfer.Primary); err != nil {
+		return MutationPlan{}, err
+	}
+	fromAfter, err := resource.Clone(from)
+	if err != nil {
+		return MutationPlan{}, err
+	}
+	if err := unlinkEvent(ctx, lookup, EventUnlinkOptions{Role: role, ClearPrimary: transfer.ClearPrimary}, handle, from, fromAfter); err != nil {
+		return MutationPlan{}, fmt.Errorf("%s: %w", transfer.From, err)
+	}
+	toAfter, err := resource.Clone(to)
+	if err != nil {
+		return MutationPlan{}, err
+	}
+	refs, _, err := toAfter.ArrayField("event_ref_list")
+	if err != nil {
+		return MutationPlan{}, err
+	}
+	index := -1
+	for i, ref := range resource.List(to["event_ref_list"]) {
+		if ref.Str("ref") == handle && ref.Str("role") == role {
+			if !reflect.DeepEqual(ref, moved) {
+				return MutationPlan{}, fault.InvalidInput(fmt.Errorf("%s already references event %s as %s with different metadata; reconcile the references first", transfer.To, op.Ref, role))
+			}
+			index = i
+		}
+	}
+	if index < 0 {
+		copy, err := resource.Clone(moved)
+		if err != nil {
+			return MutationPlan{}, err
+		}
+		index = len(refs)
+		toAfter["event_ref_list"] = append(refs, map[string]any(copy))
+	}
+	if transfer.Primary != "" {
+		if err := resource.SelectPrimaryEventReference(toAfter, transfer.Primary, index); err != nil {
+			return MutationPlan{}, err
+		}
+	}
+	plan := MutationPlan{Result: MutationResult{Record: event, Linked: []string{transfer.To}}, Steps: []Step{}, RecordStep: -1}
+	for _, subject := range []Step{{Type: fromKind, Before: from, After: fromAfter, Ref: transfer.From}, {Type: toKind, Before: to, After: toAfter, Ref: transfer.To}} {
+		if len(resource.Changes(subject.Before, subject.After)) > 0 {
+			plan.Steps = append(plan.Steps, subject)
+		}
+	}
+	return plan, nil
+}
+
+// EventUnlinkOptions detach Event from each subject in From, or clear the
+// Primary birth/death selections of the listed people when Primary is set.
+type EventUnlinkOptions struct {
+	Event, Role, Primary           string
+	From                           []string
+	AllRoles, ClearPrimary, DryRun bool
+}
+
+func (o EventUnlinkOptions) Validate() error {
+	if len(o.From) == 0 {
+		return fault.InvalidInput(errors.New("supply at least one --from person:ID or family:ID"))
+	}
+	if o.Primary == "" {
+		if o.Event == "" {
+			return fault.InvalidInput(errors.New("supply an event"))
+		}
+		if strings.TrimSpace(o.Role) == "" {
+			return fault.InvalidInput(errors.New("event role cannot be empty"))
+		}
+	}
+	for _, ref := range o.From {
+		t, _, err := resource.ParseTarget(ref)
+		if err != nil || !t.HasEvents() {
+			return fault.InvalidInput(fmt.Errorf("event subject %q must be person:ID or family:ID", ref))
+		}
+		if o.Primary != "" && t != resource.People {
+			return fault.InvalidInput(errors.New("clearing primary selections requires a person"))
+		}
+	}
+	return nil
+}
+
+// planEventUnlink resolves every subject before planning. It returns steps for
+// changed subjects and the planned state of every distinct subject.
+func planEventUnlink(ctx context.Context, lookup *resource.Lookup, o EventUnlinkOptions) (resource.Object, []Step, []resource.Object, error) {
+	if err := o.Validate(); err != nil {
+		return nil, nil, nil, err
+	}
+	event := resource.Object{}
+	if o.Primary == "" {
+		var err error
+		event, err = lookup.Find(ctx, resource.Events, o.Event)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	steps := []Step{}
+	records := []resource.Object{}
+	seen := map[string]bool{}
+	for _, ref := range o.From {
+		kind, before, err := lookup.Target(ctx, ref)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		key := kind.Name + "/" + before.Str("handle")
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		step, err := editStep(kind, ref, before, func(after resource.Object) error {
+			return unlinkEvent(ctx, lookup, o, event.Str("handle"), before, after)
+		})
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("%s: %w", ref, err)
+		}
+		records = append(records, step.After)
+		if step.changed() {
+			steps = append(steps, step)
+		}
+	}
+	return event, steps, records, nil
+}
+
+func unlinkEvent(ctx context.Context, lookup *resource.Lookup, o EventUnlinkOptions, event string, before, after resource.Object) error {
+	if o.Primary != "" {
+		return clearPrimary(ctx, lookup, after, o.Primary)
+	}
+	if err := resource.DetachEvent(after, event, o.Role, o.AllRoles, o.ClearPrimary); err != nil || !o.ClearPrimary {
+		return err
+	}
+	for _, primary := range []string{"birth", "death"} {
+		field := primary + "_ref_index"
+		if before.Str(field) != "-1" && after.Str(field) == "-1" {
+			if err := clearPrimary(ctx, lookup, after, primary); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// clearPrimary demotes the record's Primary vital events after reading them.
+func clearPrimary(ctx context.Context, lookup *resource.Lookup, record resource.Object, primary string) error {
+	handles := []string{}
+	for _, ref := range resource.List(record["event_ref_list"]) {
+		if ref.Str("role") == "Primary" {
+			handles = append(handles, ref.Str("ref"))
+		}
+	}
+	kind := resource.Events
+	if err := lookup.Batch(ctx, kind, handles); err != nil {
+		return err
+	}
+	events := map[string]resource.Object{}
+	for _, handle := range handles {
+		event, err := lookup.ByHandle(ctx, kind, handle)
+		if err != nil {
+			return err
+		}
+		events[handle] = event
+	}
+	return resource.ClearPrimaryEvent(record, primary, events)
+}
+
+func (runtime Runtime) UnlinkEvent(ctx context.Context, o EventUnlinkOptions) (Result, error) {
+	event, steps, records, err := planEventUnlink(ctx, resource.NewLookup(runtime.Client()), o)
+	if err != nil {
+		return Result{}, err
+	}
+	if o.DryRun {
+		preview, err := Preview(steps)
+		return Result{Value: preview}, err
+	}
+	execution, err := runtime.Execute(ctx, steps)
+	if err != nil {
+		return Result{}, err
+	}
+	for i, record := range records {
+		for _, current := range execution.Records {
+			if current.Str("handle") == record.Str("handle") {
+				records[i] = current
+				break
+			}
+		}
+	}
+	value := EventUnlinkResult{EventHandle: event.Str("handle"), Subjects: o.From, Primary: o.Primary}
+	return Result{Value: value, Record: resource.Object{"records": records}, Outcome: execution.Outcome, Diff: execution.Diff}, nil
+}
+
+// EventUnlinkResult names the event unlinked, when one was, the records it was unlinked from and the primary selection cleared.
+type EventUnlinkResult struct {
+	EventHandle string   `json:"event_handle,omitempty"`
+	Subjects    []string `json:"subjects"`
+	Primary     string   `json:"primary"`
+}

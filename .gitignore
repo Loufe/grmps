@@ -1,0 +1,76 @@
+/.worktrees/
+/bin/
+/grmps
+/dist/
+# Generated from command help by make docs and the release build.
+/docs/cli.md
+/AGENTS.local.md
+/.claude/
+/.codex/
+/local/
+.env
+.env.*
+config.json
+credentials.json
+/accounts/
+*.token
+*.key
+*.pem
+
+# Private genealogy inputs belong outside the source checkout.
+*.rmtree
+*.rmtree-wal
+*.rmtree-shm
+*.ged
+*.gedcom
+# Synthetic GEDCOM fixtures exercise native protocol tags.
+!internal/collection/gedcom/testdata/wrong-kind-pointers.ged
+!internal/importplan/testdata/gedcom-facts.ged
+*.gramps
+*.gpkg
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+*.db-wal
+*.db-shm
+*.msg
+*.eml
+*.csv
+*.tsv
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.pdf
+*.avif
+*.webp
+*.heic
+# Synthetic codec fixtures with upstream provenance and licensing beside them.
+!internal/resource/testdata/avif/alpha-444.avif
+!internal/resource/testdata/avif/yuv444-10.avif
+!internal/resource/testdata/avif/mono-12.avif
+*.zip
+*.7z
+*.rar
+
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool, specifically when used with LiteIDE
+*.out
+
+# Go workspace file
+go.work
+go.work.sum

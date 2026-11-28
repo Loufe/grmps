@@ -1,0 +1,60 @@
+{
+  "manifest_version": "0.3",
+  "name": "grmps",
+  "display_name": "Gramps Web (grmps)",
+  "description": "Research and edit a Gramps Web family tree through your own account.",
+  "author": {
+    "name": "grmps contributors",
+    "url": "https://github.com/Loufe/grmps"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Loufe/grmps"
+  },
+  "homepage": "https://github.com/Loufe/grmps",
+  "support": "https://github.com/Loufe/grmps/issues",
+  "license": "AGPL-3.0-or-later",
+  "keywords": ["genealogy", "gramps", "family tree"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/grmps",
+    "mcp_config": {
+      "command": "${__dirname}/server/grmps",
+      "args": ["mcp"],
+      "env": {
+        "GRAMPS_URL": "${user_config.url}",
+        "GRAMPS_USERNAME": "${user_config.username}",
+        "GRAMPS_PASSWORD": "${user_config.password}"
+      },
+      "platform_overrides": {
+        "win32": {
+          "command": "${__dirname}/server/grmps.exe"
+        }
+      }
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32"]
+  },
+  "user_config": {
+    "url": {
+      "type": "string",
+      "title": "Gramps Web URL",
+      "description": "Address of your Gramps Web server, such as https://gramps.example.com",
+      "required": true
+    },
+    "username": {
+      "type": "string",
+      "title": "Username",
+      "description": "Your Gramps Web username",
+      "required": true
+    },
+    "password": {
+      "type": "string",
+      "title": "Password",
+      "description": "Your Gramps Web password",
+      "required": true,
+      "sensitive": true
+    }
+  }
+}

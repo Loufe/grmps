@@ -1,0 +1,27 @@
+0 HEAD
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Alex /Example/
+1 NOTE @I2@
+1 SOUR @N1@
+2 PAGE p. 4
+1 OBJE @S1@
+1 ASSO @N1@
+2 RELA Godparent
+1 BIRT
+2 ASSO @F1@
+3 RELA Witness
+0 @I2@ INDI
+1 NAME Sam /Example/
+0 @F1@ FAM
+1 HUSB @N1@
+1 WIFE @I2@
+1 CHIL @S1@
+0 @S1@ SOUR
+1 TITL Example register
+1 REPO @I1@
+0 @N1@ NOTE Shared note
+0 TRLR

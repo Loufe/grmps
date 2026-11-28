@@ -1,0 +1,58 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Alex /van Example/
+2 SPFX van
+1 ALIA Sandy /Sample/
+1 ALIA @I2@
+1 ASSO @I2@
+2 ROLE GODP
+2 NOTE Sponsor at baptism
+1 ADDR 12 Example Street
+2 CONT Sampletown
+2 ADR1 12 Example Street
+2 CITY Sampletown
+1 NATI Examplish
+2 SOUR @S1@
+3 PAGE folio 7
+3 QUAY 3
+1 DSCR Tall
+1 IDNO 12345
+1 SSN 000-00-0000
+1 CONF
+2 DATE 1910
+2 AGE 12y
+1 CHRA
+1 FCOM
+1 ORDN
+1 BARM
+1 BASM
+1 TITL Baron
+1 PROP Farm
+1 DEAT
+2 DATE 1950
+2 CAUS Fever
+2 ADDR 1 Example Road
+3 CITY Sampletown
+2 ASSO @I2@
+3 ROLE WITN
+0 @I2@ INDI
+1 NAME Blair /Example/
+1 ASSO @I1@
+2 RELA Godchild
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 MARB
+2 HUSB
+3 AGE 25y
+2 WIFE
+3 AGE 23y
+1 MARC
+1 MARL
+1 MARS
+1 DIVF
+0 @S1@ SOUR
+1 TITL Register
+0 TRLR

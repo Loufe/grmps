@@ -1,0 +1,598 @@
+{
+  "citation-duplicate": [
+    {
+      "details": {
+        "basis": "equivalent metadata, with normalized import note text"
+      },
+      "id": "sha256:fd9ca5074792caf368432f4fb28640cc75dae627428452ea2521e0c518f13661",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "C1",
+          "handle": "c1",
+          "label": "Entry 4",
+          "path": "",
+          "record_hash": "sha256:d9d0d01ff2de81451d858898f732aa0ab9b4921c95b31a17ba0ddbf11f3677d5",
+          "type": "citation"
+        },
+        {
+          "gramps_id": "C2",
+          "handle": "c2",
+          "label": "Entry 4",
+          "path": "",
+          "record_hash": "sha256:14db3d6d884142198e2e396b6701eadc8d14851a2989fc4dce9c72c6c1f04991",
+          "type": "citation"
+        }
+      ],
+      "rule": "citation-duplicate",
+      "suggestion": "Review supported claims and all incoming links; use citations merge --dry-run, retaining distinctions between records and accepting losses only after preservation."
+    }
+  ],
+  "citation-image-reference": [
+    {
+      "details": {
+        "other_attachments_require_search": true,
+        "relevance_and_access_not_checked": true,
+        "urls": [
+          "https://example.org/register/scan.jpg"
+        ]
+      },
+      "id": "sha256:4b8b0564148a1d46ff990496c7a0491fba1f379ad346274ced1ba2bd9ae5413a",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "C1",
+          "handle": "c1",
+          "label": "https://example.org/register/scan.jpg",
+          "path": "media_list",
+          "record_hash": "sha256:92386a952515da426f9d66c9855e0a1cee73e299a26102dcaacc7162dda6b1b5",
+          "type": "citation"
+        }
+      ],
+      "rule": "citation-image-reference",
+      "suggestion": "Inspect the link and search existing media before downloading. Determine whether it is relevant evidence, a finding aid or a blank form; preserve available relevant originals and attach checked native text where appropriate."
+    }
+  ],
+  "citation-locator-empty": [
+    {
+      "details": {
+        "notes_may_supply_locator": false
+      },
+      "id": "sha256:6fc77488e8811f644f8b61499b381b202a5e63a0d26867f83e417d9aee91cd74",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "C1",
+          "handle": "c1",
+          "label": "",
+          "path": "page",
+          "record_hash": "sha256:e94ce334d7be3e9c82644c78ba027377e034316a2ed5a9b65ca0a6d91781457d",
+          "type": "citation"
+        }
+      ],
+      "rule": "citation-locator-empty",
+      "suggestion": "Inspect notes, original URLs and media for an existing locator; add the precise entry without inventing details."
+    }
+  ],
+  "citation-locator-generic": [
+    {
+      "details": {
+        "page": "Parish register"
+      },
+      "id": "sha256:2d0ed4669ba48110411a0e62cb8463164d6699c40e6eb93921bc22cc7abdc237",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "C1",
+          "handle": "c1",
+          "label": "Parish register",
+          "path": "page",
+          "record_hash": "sha256:fb200ecabfee61f371a053c925db20aab99aee66dbee0583bd7398bbfb86da79",
+          "type": "citation"
+        }
+      ],
+      "rule": "citation-locator-generic",
+      "suggestion": "Identify the particular register, page, entry or image; a collection homepage alone does not locate the claim."
+    }
+  ],
+  "event-duplicate": [
+    {
+      "details": {
+        "all_owners_require_review": true,
+        "basis": "complete event claims and native participation metadata",
+        "merge_previews": [
+          [
+            "events",
+            "merge",
+            "handle:e1",
+            "handle:e2",
+            "--dry-run"
+          ]
+        ],
+        "participation_hash": "22a1ba3fe242e15cd8465556d4e7012c0e3af9a75368a8f8a6ecb0db1b2b6001",
+        "profile": {
+          "gramps_id": "I1",
+          "handle": "p1",
+          "label": "",
+          "type": "person"
+        },
+        "references": [
+          {
+            "ref": "e1",
+            "role": "Primary"
+          },
+          {
+            "ref": "e2",
+            "role": "Primary"
+          }
+        ],
+        "survivor_requires_review": true
+      },
+      "id": "sha256:b151e5c8f7f5063e0c09aba3a7aa60a77f8fa6e7e5cffdf5ee23bf2214938c68",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "E1",
+          "handle": "e1",
+          "label": "Residence",
+          "path": "event_ref_list",
+          "record_hash": "sha256:b2d4b0083af0448b77f7ce604576740ca00903e3a24d169bcca71e775307a776",
+          "type": "event"
+        },
+        {
+          "gramps_id": "E2",
+          "handle": "e2",
+          "label": "Residence",
+          "path": "event_ref_list",
+          "record_hash": "sha256:f74aeea7bf241b5eaa472f737a5c3f66a25421e2ebec2b87de2cdafce55ad479",
+          "type": "event"
+        },
+        {
+          "gramps_id": "I1",
+          "handle": "p1",
+          "label": "",
+          "path": "event_ref_list",
+          "record_hash": "sha256:8b6109b22005a545a4f80f8fc172e71bb95ba5ff19b0b2f87979f54ca898d868",
+          "type": "person"
+        }
+      ],
+      "rule": "event-duplicate",
+      "suggestion": "Review complete claims, dates, roles, qualifiers, evidence and all owners; choose an explicit survivor and use events merge --dry-run before accepting any losses or merging confirmed duplicates."
+    }
+  ],
+  "event-place-empty": [
+    {
+      "details": {
+        "citation_count": 1,
+        "date": "",
+        "description": "",
+        "type": "Birth"
+      },
+      "id": "sha256:60d80e6cb050be202fff1e870a8647899d2ce4dc08c48837b7260be949efcaf0",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "E1",
+          "handle": "e1",
+          "label": "Birth",
+          "path": "place",
+          "record_hash": "sha256:6f8084681169ddc360a1f8ef9bc91a9bb393aaa66d519a5e7fcd831f0052997f",
+          "type": "event"
+        }
+      ],
+      "rule": "event-place-empty",
+      "suggestion": "Inspect the event's citations, notes and subject evidence for an explicitly stated location. Record only the supported place; a residence, burial site or publication place does not establish where another event occurred. The location may be unknown or inapplicable."
+    }
+  ],
+  "event-uncited": [
+    {
+      "details": {
+        "date": "",
+        "place_handle": "pl",
+        "type": "Birth"
+      },
+      "id": "sha256:aeb62f54bc40bf5262958521e6dae05ebdcc2a0262e5952b4b371f003d28b9c2",
+      "kind": "structural",
+      "records": [
+        {
+          "gramps_id": "E1",
+          "handle": "e1",
+          "label": "Birth",
+          "path": "citation_list",
+          "record_hash": "sha256:41b45ee2186b61482ae2b7bfa8220571f3571d2ba8be11acfc7a725d75d58e9d",
+          "type": "event"
+        }
+      ],
+      "rule": "event-uncited",
+      "suggestion": "Inspect subject, relationship and reference evidence; attach the citation supporting this event or qualify the unsupported claim."
+    }
+  ],
+  "event-vital-repeated": [
+    {
+      "details": {
+        "complementary": false,
+        "dates_agree": true,
+        "events": [
+          {
+            "citation_count": 0,
+            "date": "",
+            "description": "",
+            "gramps_id": "E1",
+            "handle": "e1",
+            "place_handle": "a",
+            "selected": false
+          },
+          {
+            "citation_count": 0,
+            "date": "",
+            "description": "",
+            "gramps_id": "E2",
+            "handle": "e2",
+            "place_handle": "b",
+            "selected": false
+          }
+        ],
+        "merge_previews": [
+          [
+            "events",
+            "merge",
+            "handle:e1",
+            "handle:e2",
+            "--dry-run"
+          ]
+        ],
+        "survivor_requires_review": true,
+        "type": "Birth"
+      },
+      "id": "sha256:33d55f1437e11206469c708af7fe1ecaa793b7ecb713a692701ff7335bda234f",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "E1",
+          "handle": "e1",
+          "label": "Birth",
+          "path": "event_ref_list",
+          "record_hash": "sha256:57dcf28828ab19794aad92d9a4f9757f27d910149e1e01f81268d9ee5b61ce5c",
+          "type": "event"
+        },
+        {
+          "gramps_id": "E2",
+          "handle": "e2",
+          "label": "Birth",
+          "path": "event_ref_list",
+          "record_hash": "sha256:e079acaf7dabf7a077360d40e30730db4feac83ad99d3d9521894dc51d87f581",
+          "type": "event"
+        },
+        {
+          "gramps_id": "I1",
+          "handle": "p1",
+          "label": "",
+          "path": "event_ref_list",
+          "record_hash": "sha256:8b6109b22005a545a4f80f8fc172e71bb95ba5ff19b0b2f87979f54ca898d868",
+          "type": "person"
+        }
+      ],
+      "rule": "event-vital-repeated",
+      "suggestion": "Compare each event's evidence. Keep genuinely conflicting claims as separate events, explain the conflict and accept the finding; merge import copies of one claim with events merge --dry-run, keeping only a place, date or description that the surviving evidence supports."
+    }
+  ],
+  "media-duplicate": [
+    {
+      "details": {
+        "basis": "stored checksum and MIME type; original bytes not compared"
+      },
+      "id": "sha256:fa30cbdd0f4529079d5d39da189c934ee1a6dd00372f169569199358ac5c6960",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "O1",
+          "handle": "m1",
+          "label": "Scan",
+          "path": "",
+          "record_hash": "sha256:374f0612a59b802a3f21128d83d3502459f0a71ba18f1c5d5a3e20f72c1ce716",
+          "type": "media"
+        },
+        {
+          "gramps_id": "O2",
+          "handle": "m2",
+          "label": "Scan copy",
+          "path": "",
+          "record_hash": "sha256:dc39df8e6b2bc630f29c19f24a7a4b4f3c64e361d5b02e13d0e3f0ddfe09267e",
+          "type": "media"
+        }
+      ],
+      "rule": "media-duplicate",
+      "suggestion": "Review original bytes, crops, titles, transcriptions and owners; media merge --dry-run verifies identical originals before a reviewed merge."
+    }
+  ],
+  "media-metadata-review": [
+    {
+      "details": {
+        "declarations_not_verified": true,
+        "linked_context_only": true,
+        "missing": [
+          "date",
+          "original_filename",
+          "provenance"
+        ],
+        "native_date": "",
+        "represented_record_date": "",
+        "title": "Register page",
+        "title_year_hints": null
+      },
+      "id": "sha256:f419d1dd20aa823b0fb306ee6d56c77a674872ff27bf3501e4b832765b6d7de3",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "O1",
+          "handle": "m1",
+          "label": "Register page",
+          "path": "metadata",
+          "record_hash": "sha256:622b5d5ca439a39587c7b662afd4da3912476f82deaf2e9047ed8ad46afb2296",
+          "type": "media"
+        }
+      ],
+      "rule": "media-metadata-review",
+      "suggestion": "Review the original and exactly linked evidence. Preserve native date precision and distinguish the media's date from a represented record, access or publication date. Fill only supported metadata and explicitly document unknown dates, filenames and provenance; supplied or private originals need no individual URL. Declarations are not checked for correctness."
+    }
+  ],
+  "media-title-empty": [
+    {
+      "details": {
+        "path": ""
+      },
+      "id": "sha256:37e598c3a014bc0fa96c28aa753cf03064cdc9e5c50acebee552356fe4676c9c",
+      "kind": "structural",
+      "records": [
+        {
+          "gramps_id": "O1",
+          "handle": "m1",
+          "label": "",
+          "path": "desc",
+          "record_hash": "sha256:9a418bf0a5293fc4c20ed1e86f53d42f2e22aa33ccd21db739006b91362f7aa2",
+          "type": "media"
+        }
+      ],
+      "rule": "media-title-empty",
+      "suggestion": "Inspect the original and its owners; give it a title identifying the record, date, page and subject where known."
+    }
+  ],
+  "media-transcription-review": [
+    {
+      "details": {
+        "content_requires_visual_review": true,
+        "status": "no_text_note",
+        "text_notes": []
+      },
+      "id": "sha256:cffd251b271b6c56c80c27290a1350ed78af66cd823d46b78390b304dcf3a661",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "O1",
+          "handle": "m1",
+          "label": "Register page",
+          "path": "note_list",
+          "record_hash": "sha256:3177fb29f07bd9b4bf8d42a26f1127c2528315216ce624ad0aa1aeb90209f61a",
+          "type": "media"
+        }
+      ],
+      "rule": "media-transcription-review",
+      "suggestion": "View the original first. If relevant text is present, check or create a native transcription on the media or citation; preserve uncertainty and distinguish summaries, translation and OCR."
+    }
+  ],
+  "media-unattached": [
+    {
+      "details": {
+        "path": ""
+      },
+      "id": "sha256:8048e70692cacbdaab6edc21f8f8895dca49e6e1c6560883414c87ebbd2503d1",
+      "kind": "structural",
+      "records": [
+        {
+          "gramps_id": "O1",
+          "handle": "m1",
+          "label": "Letter",
+          "path": "backlinks",
+          "record_hash": "sha256:8c162582f52c2fb1ce6d58c6d845641ed6ce7c54c162cd2c3f4493f7cdacd675",
+          "type": "media"
+        }
+      ],
+      "rule": "media-unattached",
+      "suggestion": "Recheck authoritative backlinks and identify the intended evidence record before attaching or removing anything."
+    }
+  ],
+  "note-duplicate": [
+    {
+      "details": {
+        "basis": "exact text",
+        "metadata_requires_review": true,
+        "shared_evidence_context": true
+      },
+      "id": "sha256:4b6397dd95817389ebf5ed5b02dc048e764cdabcc5e7bc22fe85be68f913449c",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "N1",
+          "handle": "n1",
+          "label": "The inspected marriage entry identifies Anne as Robert's wife and names both parents. The exact bir…",
+          "path": "text.string",
+          "record_hash": "sha256:19829ee3420757021683c5192e04568b218a37b02dce9ce7825463610589870e",
+          "type": "note"
+        },
+        {
+          "gramps_id": "N2",
+          "handle": "n2",
+          "label": "The inspected marriage entry identifies Anne as Robert's wife and names both parents. The exact bir…",
+          "path": "text.string",
+          "record_hash": "sha256:63a5dd418c09fa6e5c286984e402926c661139fcfd1d70770f784873a9b16926",
+          "type": "note"
+        }
+      ],
+      "rule": "note-duplicate",
+      "suggestion": "Review full text, note types, privacy, styles and all owners; use notes merge --dry-run with an explicit survivor after preserving useful differences."
+    }
+  ],
+  "note-html-entities": [
+    {
+      "details": {
+        "excerpt": "Smith \u0026amp; Sons"
+      },
+      "id": "sha256:6489ab63f6a9a395aaf7323534693979d395a456630f5310b6e011231f5d94af",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "N1",
+          "handle": "n1",
+          "label": "Smith \u0026amp; Sons",
+          "path": "text.string",
+          "record_hash": "sha256:0d82ff82e1df70ba199f907bfc8905cc4a5f9b003ce837ccd90ce0c0f61cef2d",
+          "type": "note"
+        }
+      ],
+      "rule": "note-html-entities",
+      "suggestion": "Check whether escaping is literal source content. If cleaning it, preserve formatting and adjust Unicode style ranges with the changed text."
+    }
+  ],
+  "note-import-date": [
+    {
+      "details": {
+        "code": "D.+18281123..+00000000..",
+        "owners": [],
+        "relation": "no_dated_owner"
+      },
+      "id": "sha256:a90705080d72bb1ecf0d71a297dca0b2ec5ca00777f4eae91474e4bcee78bbc7",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "N1",
+          "handle": "n1",
+          "label": "Original date: D.+18281123..+00000000..",
+          "path": "text.string",
+          "record_hash": "sha256:3b878aed40aed8757a52ef31faca9a1ea35df057e5baefd1326ba1a89d76347b",
+          "type": "note"
+        }
+      ],
+      "rule": "note-import-date",
+      "suggestion": "A note whose decoded date matches every owner's native date repeats it; remove such copies after review with notes delete --findings. A date that differs, stays text or has other owners may preserve information: compare it before removal."
+    }
+  ],
+  "note-type-variant": [
+    {
+      "details": {
+        "counts": {
+          "Source Text": 1,
+          "Source text": 1
+        },
+        "examples": {
+          "Source Text": [
+            "N1"
+          ],
+          "Source text": [
+            "N2"
+          ]
+        },
+        "normalized_type": "source text"
+      },
+      "id": "sha256:7293dee7a58c3089c7599cb35920a1d83885309352405b02f2185839a8101067",
+      "kind": "review",
+      "records": [],
+      "rule": "note-type-variant",
+      "suggestion": "Choose one spelling for the note type and retype the variants, checking any custom type meaning first."
+    }
+  ],
+  "person-evidence-empty": [
+    {
+      "details": {
+        "family_evidence_not_excluded": true
+      },
+      "id": "sha256:ddf33e02438c62e7f21a1b90f2c1e053a214a152726430316e445cbe4d878bb2",
+      "kind": "structural",
+      "records": [
+        {
+          "gramps_id": "I1",
+          "handle": "p1",
+          "label": "Anna",
+          "path": "citation_list",
+          "record_hash": "sha256:47a090ac92981e353ab0fe106e3367d406ac320f7b89cbd7fc581a32ee0676ba",
+          "type": "person"
+        }
+      ],
+      "rule": "person-evidence-empty",
+      "suggestion": "Inspect family and research-note evidence before treating the profile as unsourced."
+    }
+  ],
+  "person-name-embedded": [
+    {
+      "details": {
+        "fields": {
+          "first_name": "Anna (Nan)"
+        },
+        "name": "Anna (Nan)"
+      },
+      "id": "sha256:db0c6cc4f8745b2e754607717b5ce374b56d35e61cb9e8bebb631564a9240461",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "I1",
+          "handle": "p1",
+          "label": "Anna (Nan)",
+          "path": "primary_name",
+          "record_hash": "sha256:0c9b939409326616ca2d4d6928e9ffa2c5ddec0ab8a221b14ef2c36001aa3802",
+          "type": "person"
+        }
+      ],
+      "rule": "person-name-embedded",
+      "suggestion": "Interpret each case: move a nickname to the native nick field and a spelling variant, maiden or married surname to an alternate name, preserving the verbatim imported text in a note before cleaning."
+    }
+  ],
+  "person-name-marker": [
+    {
+      "details": {
+        "name": "Anna*"
+      },
+      "id": "sha256:9cbbc4aaaa6abf9aecdae8ffeb00851f3c8220f47fb51e3abd0d53c92d8928d4",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "I1",
+          "handle": "p1",
+          "label": "Anna*",
+          "path": "primary_name",
+          "record_hash": "sha256:ab3625f11bf57db90df0a1b3a4f2f3528bdaae7734874c8375d8b3546660dbcb",
+          "type": "person"
+        }
+      ],
+      "rule": "person-name-marker",
+      "suggestion": "Determine the imported annotation's meaning; preserve it in an appropriate attribute or note before cleaning the name."
+    }
+  ],
+  "source-duplicate": [
+    {
+      "details": {
+        "basis": "equivalent metadata, with normalized import note text"
+      },
+      "id": "sha256:3602674ec20e2c5aed24fbda16982b4c12b1adbb06d4d72077e7569bbc03b502",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "S1",
+          "handle": "s1",
+          "label": "Parish register of Synthetic",
+          "path": "",
+          "record_hash": "sha256:060e80c2307285a2f011c4cd6d3eb10cefc5eb343062db1b71e57a71c9af71c0",
+          "type": "source"
+        },
+        {
+          "gramps_id": "S2",
+          "handle": "s2",
+          "label": "Parish register of Synthetic",
+          "path": "",
+          "record_hash": "sha256:25c749a29b2fe7816d67830c661ae7fb6a5c72a935295814ace740f84723dff9",
+          "type": "source"
+        }
+      ],
+      "rule": "source-duplicate",
+      "suggestion": "Review editions, repositories, publication and citation owners; use sources merge --dry-run if they identify the same source."
+    }
+  ]
+}

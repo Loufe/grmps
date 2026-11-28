@@ -1,0 +1,570 @@
+{
+  "version": 5,
+  "origin": {
+    "format": "gramps",
+    "path": "",
+    "sha256": "62cf336f5196c473edbbc6351764f14e16d2dad1aca4d9cfe54aacc5a6551e0f",
+    "bytes": 4220
+  },
+  "schema": [],
+  "tables": [],
+  "records": [
+    {
+      "ref": "event:_e1",
+      "kind": "event",
+      "label": "Birth",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"event\",\"attrs\":{\"change\":\"1\",\"handle\":\"_e1\",\"id\":\"E0001\"},\"children\":[{\"tag\":\"type\",\"text\":\"Birth\"},{\"tag\":\"dateval\",\"attrs\":{\"type\":\"about\",\"val\":\"1880-01-01\"}},{\"tag\":\"place\",\"attrs\":{\"hlink\":\"_pl1\"}},{\"tag\":\"description\",\"text\":\"Birth of Alice Example\"},{\"tag\":\"citationref\",\"attrs\":{\"hlink\":\"_c1\"}}]}"
+      },
+      "event": {
+        "description": "Birth of Alice Example"
+      },
+      "date": {
+        "raw": "\u003cdateval type=\"about\" val=\"1880-01-01\"/\u003e",
+        "kind": "gramps",
+        "text": "about 1880-01-01"
+      }
+    },
+    {
+      "ref": "event:_e2",
+      "kind": "event",
+      "label": "Marriage",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"event\",\"attrs\":{\"change\":\"1\",\"handle\":\"_e2\",\"id\":\"E0002\"},\"children\":[{\"tag\":\"type\",\"text\":\"Marriage\"},{\"tag\":\"daterange\",\"attrs\":{\"quality\":\"estimated\",\"start\":\"1878\",\"stop\":\"1879\"}},{\"tag\":\"attribute\",\"attrs\":{\"type\":\"Witness\",\"value\":\"Example witness\"},\"children\":[{\"tag\":\"noteref\",\"attrs\":{\"hlink\":\"_n1\"}}]}]}"
+      },
+      "event": {},
+      "date": {
+        "raw": "\u003cdaterange quality=\"estimated\" start=\"1878\" stop=\"1879\"/\u003e",
+        "kind": "gramps",
+        "text": "estimated between 1878 and 1879"
+      }
+    },
+    {
+      "ref": "attribute:event:_e2:1",
+      "kind": "attribute",
+      "label": "Witness",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"attribute\",\"attrs\":{\"type\":\"Witness\",\"value\":\"Example witness\"},\"children\":[{\"tag\":\"noteref\",\"attrs\":{\"hlink\":\"_n1\"}}]}"
+      },
+      "attribute": {
+        "type": "Witness",
+        "value": "Example witness"
+      }
+    },
+    {
+      "ref": "event:_e3",
+      "kind": "event",
+      "label": "Birth",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"event\",\"attrs\":{\"change\":\"1\",\"handle\":\"_e3\",\"id\":\"E0003\"},\"children\":[{\"tag\":\"type\",\"text\":\"Birth\"},{\"tag\":\"dateval\",\"attrs\":{\"dualdated\":\"1\",\"val\":\"1700-03-01\"}}]}"
+      },
+      "event": {},
+      "date": {
+        "raw": "\u003cdateval dualdated=\"1\" val=\"1700-03-01\"/\u003e",
+        "kind": "unrecognized"
+      }
+    },
+    {
+      "ref": "person:_p1",
+      "kind": "person",
+      "label": "Alice Example",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"person\",\"attrs\":{\"change\":\"1\",\"handle\":\"_p1\",\"id\":\"I0001\"},\"children\":[{\"tag\":\"gender\",\"text\":\"F\"},{\"tag\":\"name\",\"attrs\":{\"type\":\"Birth Name\"},\"children\":[{\"tag\":\"first\",\"text\":\"Alice\"},{\"tag\":\"call\",\"text\":\"Al\"},{\"tag\":\"surname\",\"text\":\"Example\"},{\"tag\":\"citationref\",\"attrs\":{\"hlink\":\"_c1\"}}]},{\"tag\":\"name\",\"attrs\":{\"alt\":\"1\",\"type\":\"Married Name\"},\"children\":[{\"tag\":\"first\",\"text\":\"Alice\"},{\"tag\":\"surname\",\"attrs\":{\"prefix\":\"van\"},\"text\":\"Sample\"}]},{\"tag\":\"eventref\",\"attrs\":{\"hlink\":\"_e1\",\"role\":\"Primary\"}},{\"tag\":\"eventref\",\"attrs\":{\"hlink\":\"_e3\",\"role\":\"Witness\"},\"children\":[{\"tag\":\"attribute\",\"attrs\":{\"type\":\"Age\",\"value\":\"30\"}}]},{\"tag\":\"objref\",\"attrs\":{\"hlink\":\"_m1\",\"priv\":\"1\"},\"children\":[{\"tag\":\"region\",\"attrs\":{\"corner1_x\":\"10\",\"corner1_y\":\"20\",\"corner2_x\":\"60\",\"corner2_y\":\"80\"}}]},{\"tag\":\"address\",\"attrs\":{\"priv\":\"1\"},\"children\":[{\"tag\":\"dateval\",\"attrs\":{\"val\":\"1901\"}},{\"tag\":\"street\",\"text\":\"2 Example Lane\"},{\"tag\":\"city\",\"text\":\"Example town\"},{\"tag\":\"postal\",\"text\":\"00001\"},{\"tag\":\"citationref\",\"attrs\":{\"hlink\":\"_c1\"}}]},{\"tag\":\"attribute\",\"attrs\":{\"type\":\"FamilySearch ID\",\"value\":\"test-123\"}},{\"tag\":\"attribute\",\"attrs\":{\"priv\":\"1\",\"type\":\"Occupation\",\"value\":\"Weaver\"},\"children\":[{\"tag\":\"citationref\",\"attrs\":{\"hlink\":\"_c1\"}}]},{\"tag\":\"url\",\"attrs\":{\"description\":\"Profile\",\"href\":\"https://example.org/alice\",\"type\":\"Web Home\"}},{\"tag\":\"childof\",\"attrs\":{\"hlink\":\"_f1\"}},{\"tag\":\"personref\",\"attrs\":{\"hlink\":\"_p3\",\"rel\":\"Godmother\"},\"children\":[{\"tag\":\"citationref\",\"attrs\":{\"hlink\":\"_c1\"}}]},{\"tag\":\"noteref\",\"attrs\":{\"hlink\":\"_n1\"}},{\"tag\":\"tagref\",\"attrs\":{\"hlink\":\"_t1\"}},{\"tag\":\"futuretag\",\"attrs\":{\"value\":\"kept\"}}]}"
+      },
+      "person": {
+        "gender": "female"
+      },
+      "identities": [
+        {
+          "provider": "familysearch",
+          "tree": "family-tree",
+          "id": "TEST-123",
+          "raw": {
+            "GrampsXML": "{\"tag\":\"attribute\",\"attrs\":{\"type\":\"FamilySearch ID\",\"value\":\"test-123\"}}"
+          }
+        }
+      ]
+    },
+    {
+      "ref": "name:_p1:2",
+      "kind": "name",
+      "label": "Alice Example",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"name\",\"attrs\":{\"type\":\"Birth Name\"},\"children\":[{\"tag\":\"first\",\"text\":\"Alice\"},{\"tag\":\"call\",\"text\":\"Al\"},{\"tag\":\"surname\",\"text\":\"Example\"},{\"tag\":\"citationref\",\"attrs\":{\"hlink\":\"_c1\"}}]}"
+      },
+      "name": {
+        "given": "Alice",
+        "surname": "Example",
+        "type": "Birth Name",
+        "primary": true
+      }
+    },
+    {
+      "ref": "name:_p1:3",
+      "kind": "name",
+      "label": "Alice van Sample",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"name\",\"attrs\":{\"alt\":\"1\",\"type\":\"Married Name\"},\"children\":[{\"tag\":\"first\",\"text\":\"Alice\"},{\"tag\":\"surname\",\"attrs\":{\"prefix\":\"van\"},\"text\":\"Sample\"}]}"
+      },
+      "name": {
+        "given": "Alice",
+        "surname": "Sample",
+        "surname_prefix": "van",
+        "type": "Married Name"
+      }
+    },
+    {
+      "ref": "address:person:_p1:1",
+      "kind": "address",
+      "label": "2 Example Lane, Example town, 00001",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"address\",\"attrs\":{\"priv\":\"1\"},\"children\":[{\"tag\":\"dateval\",\"attrs\":{\"val\":\"1901\"}},{\"tag\":\"street\",\"text\":\"2 Example Lane\"},{\"tag\":\"city\",\"text\":\"Example town\"},{\"tag\":\"postal\",\"text\":\"00001\"},{\"tag\":\"citationref\",\"attrs\":{\"hlink\":\"_c1\"}}]}"
+      },
+      "private": true,
+      "address": {
+        "street": "2 Example Lane",
+        "locality": "",
+        "city": "Example town",
+        "state": "",
+        "postal": "00001",
+        "country": "",
+        "phone": ""
+      }
+    },
+    {
+      "ref": "attribute:person:_p1:1",
+      "kind": "attribute",
+      "label": "Occupation",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"attribute\",\"attrs\":{\"priv\":\"1\",\"type\":\"Occupation\",\"value\":\"Weaver\"},\"children\":[{\"tag\":\"citationref\",\"attrs\":{\"hlink\":\"_c1\"}}]}"
+      },
+      "private": true,
+      "attribute": {
+        "type": "Occupation",
+        "value": "Weaver"
+      }
+    },
+    {
+      "ref": "url:person:_p1:1",
+      "kind": "url",
+      "label": "Profile",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"url\",\"attrs\":{\"description\":\"Profile\",\"href\":\"https://example.org/alice\",\"type\":\"Web Home\"}}"
+      },
+      "url": {
+        "path": "https://example.org/alice",
+        "type": "Web Home"
+      }
+    },
+    {
+      "ref": "association:person:_p1:1",
+      "kind": "association",
+      "label": "Godmother",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"personref\",\"attrs\":{\"hlink\":\"_p3\",\"rel\":\"Godmother\"},\"children\":[{\"tag\":\"citationref\",\"attrs\":{\"hlink\":\"_c1\"}}]}"
+      },
+      "association": {
+        "relationship": "Godmother"
+      }
+    },
+    {
+      "ref": "person:_p2",
+      "kind": "person",
+      "label": "Pat Example",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"person\",\"attrs\":{\"change\":\"1\",\"handle\":\"_p2\",\"id\":\"I0002\"},\"children\":[{\"tag\":\"gender\",\"text\":\"M\"},{\"tag\":\"name\",\"children\":[{\"tag\":\"first\",\"text\":\"Pat\"},{\"tag\":\"surname\",\"text\":\"Example\"}]},{\"tag\":\"parentin\",\"attrs\":{\"hlink\":\"_f1\"}}]}"
+      },
+      "person": {
+        "gender": "male"
+      }
+    },
+    {
+      "ref": "name:_p2:2",
+      "kind": "name",
+      "label": "Pat Example",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"name\",\"children\":[{\"tag\":\"first\",\"text\":\"Pat\"},{\"tag\":\"surname\",\"text\":\"Example\"}]}"
+      },
+      "name": {
+        "given": "Pat",
+        "surname": "Example",
+        "primary": true
+      }
+    },
+    {
+      "ref": "person:_p3",
+      "kind": "person",
+      "label": "Jo Example",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"person\",\"attrs\":{\"change\":\"1\",\"handle\":\"_p3\",\"id\":\"I0003\"},\"children\":[{\"tag\":\"gender\",\"text\":\"U\"},{\"tag\":\"name\",\"children\":[{\"tag\":\"first\",\"text\":\"Jo\"},{\"tag\":\"surname\",\"text\":\"Example\"}]}]}"
+      },
+      "person": {
+        "gender": "unknown"
+      }
+    },
+    {
+      "ref": "name:_p3:2",
+      "kind": "name",
+      "label": "Jo Example",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"name\",\"children\":[{\"tag\":\"first\",\"text\":\"Jo\"},{\"tag\":\"surname\",\"text\":\"Example\"}]}"
+      },
+      "name": {
+        "given": "Jo",
+        "surname": "Example",
+        "primary": true
+      }
+    },
+    {
+      "ref": "family:_f1",
+      "kind": "family",
+      "label": "",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"family\",\"attrs\":{\"change\":\"1\",\"handle\":\"_f1\",\"id\":\"F0001\"},\"children\":[{\"tag\":\"rel\",\"attrs\":{\"type\":\"Married\"}},{\"tag\":\"father\",\"attrs\":{\"hlink\":\"_p2\"}},{\"tag\":\"mother\",\"attrs\":{\"hlink\":\"_p3\"}},{\"tag\":\"eventref\",\"attrs\":{\"hlink\":\"_e2\"}},{\"tag\":\"childref\",\"attrs\":{\"hlink\":\"_p1\",\"mrel\":\"Adopted\"}},{\"tag\":\"attribute\",\"attrs\":{\"type\":\"Number of Children\",\"value\":\"1\"}}]}"
+      },
+      "family": {
+        "type": "Married"
+      }
+    },
+    {
+      "ref": "citation:_c1",
+      "kind": "citation",
+      "label": "Entry 42",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"citation\",\"attrs\":{\"change\":\"1\",\"handle\":\"_c1\",\"id\":\"C0001\"},\"children\":[{\"tag\":\"page\",\"text\":\"Entry 42\"},{\"tag\":\"confidence\",\"text\":\"3\"},{\"tag\":\"sourceref\",\"attrs\":{\"hlink\":\"_s1\"}}]}"
+      },
+      "citation": {
+        "confidence": 3
+      },
+      "fields": [
+        {
+          "name": "Page",
+          "value": "Entry 42"
+        }
+      ]
+    },
+    {
+      "ref": "source:_s1",
+      "kind": "source",
+      "label": "Example register",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"source\",\"attrs\":{\"change\":\"1\",\"handle\":\"_s1\",\"id\":\"S0001\"},\"children\":[{\"tag\":\"stitle\",\"text\":\"Example register\"},{\"tag\":\"sauthor\",\"text\":\"Example parish\"},{\"tag\":\"reporef\",\"attrs\":{\"callno\":\"Book 8\",\"hlink\":\"_r1\",\"medium\":\"Book\"}}]}"
+      },
+      "fields": [
+        {
+          "name": "Author",
+          "value": "Example parish"
+        },
+        {
+          "name": "Publication",
+          "value": ""
+        },
+        {
+          "name": "Abbreviation",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "ref": "place:_pl1",
+      "kind": "place",
+      "label": "Example town",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"placeobj\",\"attrs\":{\"change\":\"1\",\"handle\":\"_pl1\",\"id\":\"P0001\",\"type\":\"Town\"},\"children\":[{\"tag\":\"pname\",\"attrs\":{\"value\":\"Example town\"}},{\"tag\":\"coord\",\"attrs\":{\"lat\":\"45.5\",\"long\":\"-73.5\"}},{\"tag\":\"placeref\",\"attrs\":{\"hlink\":\"_pl2\"}}]}"
+      },
+      "place": {
+        "name": "Example town",
+        "type": "Town",
+        "latitude": "45.5",
+        "longitude": "-73.5"
+      }
+    },
+    {
+      "ref": "place:_pl2",
+      "kind": "place",
+      "label": "Example country",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"placeobj\",\"attrs\":{\"change\":\"1\",\"handle\":\"_pl2\",\"id\":\"P0002\",\"type\":\"Country\"},\"children\":[{\"tag\":\"pname\",\"attrs\":{\"value\":\"Example country\"}}]}"
+      },
+      "place": {
+        "name": "Example country",
+        "type": "Country"
+      }
+    },
+    {
+      "ref": "media:_m1",
+      "kind": "media",
+      "label": "Register scan",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"object\",\"attrs\":{\"change\":\"1\",\"handle\":\"_m1\",\"id\":\"O0001\"},\"children\":[{\"tag\":\"file\",\"attrs\":{\"checksum\":\"0123\",\"description\":\"Register scan\",\"mime\":\"text/plain\",\"src\":\"scans/page.txt\"}}]}"
+      },
+      "media": {
+        "file": "scans/page.txt",
+        "checksum": "0123",
+        "mime": "text/plain"
+      }
+    },
+    {
+      "ref": "repository:_r1",
+      "kind": "repository",
+      "label": "Example archive",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"repository\",\"attrs\":{\"change\":\"1\",\"handle\":\"_r1\",\"id\":\"R0001\"},\"children\":[{\"tag\":\"rname\",\"text\":\"Example archive\"},{\"tag\":\"type\",\"text\":\"Archive\"},{\"tag\":\"address\",\"children\":[{\"tag\":\"street\",\"text\":\"1 Example Road\"},{\"tag\":\"city\",\"text\":\"Example town\"},{\"tag\":\"postal\",\"text\":\"00000\"}]}]}"
+      },
+      "address": {
+        "street": "1 Example Road",
+        "city": "Example town",
+        "state": "",
+        "postal": "00000",
+        "country": "",
+        "phone": ""
+      },
+      "repository": {
+        "type": "Archive"
+      }
+    },
+    {
+      "ref": "note:_n1",
+      "kind": "note",
+      "label": "",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"note\",\"attrs\":{\"change\":\"1\",\"handle\":\"_n1\",\"id\":\"N0001\",\"type\":\"Transcript\"},\"children\":[{\"tag\":\"text\",\"text\":\"  Line one\\nLine two \\u0026 more\"}]}"
+      },
+      "note": {
+        "text": "  Line one\nLine two \u0026 more",
+        "type": "Transcript"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "event:_e1",
+      "to": "place:_pl1",
+      "kind": "place"
+    },
+    {
+      "from": "event:_e1",
+      "to": "citation:_c1",
+      "kind": "citation"
+    },
+    {
+      "from": "event:_e2",
+      "to": "attribute:event:_e2:1",
+      "kind": "attribute"
+    },
+    {
+      "from": "attribute:event:_e2:1",
+      "to": "note:_n1",
+      "kind": "note"
+    },
+    {
+      "from": "person:_p1",
+      "to": "name:_p1:2",
+      "kind": "name"
+    },
+    {
+      "from": "name:_p1:2",
+      "to": "citation:_c1",
+      "kind": "citation"
+    },
+    {
+      "from": "person:_p1",
+      "to": "name:_p1:3",
+      "kind": "name"
+    },
+    {
+      "from": "person:_p1",
+      "to": "event:_e1",
+      "kind": "event",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"eventref\",\"attrs\":{\"hlink\":\"_e1\",\"role\":\"Primary\"}}"
+      },
+      "private": false,
+      "event": {
+        "role": "Primary",
+        "preferred": true,
+        "order": 0
+      }
+    },
+    {
+      "from": "person:_p1",
+      "to": "event:_e3",
+      "kind": "event",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"eventref\",\"attrs\":{\"hlink\":\"_e3\",\"role\":\"Witness\"},\"children\":[{\"tag\":\"attribute\",\"attrs\":{\"type\":\"Age\",\"value\":\"30\"}}]}"
+      },
+      "private": false,
+      "event": {
+        "role": "Witness",
+        "order": 1
+      }
+    },
+    {
+      "from": "person:_p1",
+      "to": "media:_m1",
+      "kind": "media",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"objref\",\"attrs\":{\"hlink\":\"_m1\",\"priv\":\"1\"},\"children\":[{\"tag\":\"region\",\"attrs\":{\"corner1_x\":\"10\",\"corner1_y\":\"20\",\"corner2_x\":\"60\",\"corner2_y\":\"80\"}}]}"
+      },
+      "private": true,
+      "media": {
+        "region": {
+          "left": 10,
+          "top": 20,
+          "right": 60,
+          "bottom": 80
+        }
+      }
+    },
+    {
+      "from": "person:_p1",
+      "to": "address:person:_p1:1",
+      "kind": "address"
+    },
+    {
+      "from": "address:person:_p1:1",
+      "to": "citation:_c1",
+      "kind": "citation"
+    },
+    {
+      "from": "person:_p1",
+      "to": "attribute:person:_p1:1",
+      "kind": "attribute"
+    },
+    {
+      "from": "attribute:person:_p1:1",
+      "to": "citation:_c1",
+      "kind": "citation"
+    },
+    {
+      "from": "person:_p1",
+      "to": "url:person:_p1:1",
+      "kind": "url"
+    },
+    {
+      "from": "person:_p1",
+      "to": "association:person:_p1:1",
+      "kind": "association"
+    },
+    {
+      "from": "association:person:_p1:1",
+      "to": "person:_p3",
+      "kind": "associate"
+    },
+    {
+      "from": "association:person:_p1:1",
+      "to": "citation:_c1",
+      "kind": "citation"
+    },
+    {
+      "from": "person:_p1",
+      "to": "note:_n1",
+      "kind": "note"
+    },
+    {
+      "from": "person:_p2",
+      "to": "name:_p2:2",
+      "kind": "name"
+    },
+    {
+      "from": "person:_p3",
+      "to": "name:_p3:2",
+      "kind": "name"
+    },
+    {
+      "from": "family:_f1",
+      "to": "person:_p2",
+      "kind": "father"
+    },
+    {
+      "from": "family:_f1",
+      "to": "person:_p3",
+      "kind": "mother"
+    },
+    {
+      "from": "family:_f1",
+      "to": "event:_e2",
+      "kind": "event",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"eventref\",\"attrs\":{\"hlink\":\"_e2\"}}"
+      },
+      "private": false,
+      "event": {
+        "role": "Primary",
+        "order": 0
+      }
+    },
+    {
+      "from": "family:_f1",
+      "to": "person:_p1",
+      "kind": "child",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"childref\",\"attrs\":{\"hlink\":\"_p1\",\"mrel\":\"Adopted\"}}"
+      },
+      "private": false,
+      "child": {
+        "father": {
+          "type": "Birth"
+        },
+        "mother": {
+          "type": "Adopted"
+        }
+      }
+    },
+    {
+      "from": "citation:_c1",
+      "to": "source:_s1",
+      "kind": "source"
+    },
+    {
+      "from": "source:_s1",
+      "to": "repository:_r1",
+      "kind": "repository",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"reporef\",\"attrs\":{\"callno\":\"Book 8\",\"hlink\":\"_r1\",\"medium\":\"Book\"}}"
+      },
+      "private": false,
+      "repository": {
+        "call_number": "Book 8",
+        "media_type": "Book"
+      }
+    },
+    {
+      "from": "place:_pl1",
+      "to": "place:_pl2",
+      "kind": "parent_place",
+      "raw": {
+        "GrampsXML": "{\"tag\":\"placeref\",\"attrs\":{\"hlink\":\"_pl2\"}}"
+      },
+      "private": false
+    }
+  ],
+  "media": [
+    {
+      "ref": "media:_m1",
+      "stored_path": "scans/page.txt",
+      "status": "not_checked",
+      "candidates": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "code": "unconverted",
+      "ref": "person:_p1",
+      "message": "Gramps XML address/dateval, eventref/attribute, futuretag, name/call, tagref retained in the native element; not converted"
+    },
+    {
+      "severity": "warning",
+      "code": "unconverted",
+      "ref": "family:_f1",
+      "message": "Gramps XML attribute retained in the native element; not converted"
+    },
+    {
+      "severity": "info",
+      "code": "unconverted_section",
+      "message": "Gramps XML tags/tag (1) has no collection record; it remains only in the original file"
+    }
+  ],
+  "complete": false
+}

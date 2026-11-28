@@ -1,0 +1,94 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/planmodel"
+	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/write"
+	"github.com/spf13/cobra"
+)
+
+// eventLinkFlags owns human conveniences; native workflow inputs stay exact.
+type eventLinkFlags struct {
+	To            []string
+	Role, Primary string
+}
+
+func eventRoleName(value string) string {
+	for _, known := range []string{"Primary", "Family", "Witness", "Celebrant", "Informant", "Aide", "Unknown"} {
+		if strings.EqualFold(value, known) {
+			return known
+		}
+	}
+	return value
+}
+
+func (o eventLinkFlags) links() write.EventLinks {
+	role := eventRoleName(o.Role)
+	links := write.EventLinks{}
+	for _, subject := range o.To {
+		links = append(links, planmodel.EventLinkInput{To: subject, Input: resource.Object{"role": role}, Primary: o.Primary})
+	}
+	return links
+}
+func (o eventLinkFlags) Validate() error {
+	if o.Primary != "" && len(o.To) == 0 {
+		return fault.InvalidInput(errors.New("--primary requires a person subject"))
+	}
+	return o.links().Validate()
+}
+
+func attachEventFlags(cmd *cobra.Command, options *eventLinkFlags, subjects bool) {
+	if subjects {
+		cmd.Flags().StringArrayVar(&options.To, "to", nil, "Subject as person:ID or family:ID (repeatable)")
+	}
+	cmd.Flags().StringVar(&options.Role, "role", "Primary", "Event reference role; existing references with other roles survive")
+	enumFlag(cmd, &options.Primary, "primary", "", "Main event to select for person subjects, preserving alternate events", []string{"birth", "death"})
+}
+
+const eventAttachHelp = "Link an existing event with the selected --role, keeping existing links. --primary birth or death also makes it the person's main birth or death event; other events of that type stay linked."
+
+const eventAttachExample = "  grmps events attach E0001 --to person:I0001 --role Witness --dry-run"
+
+const peopleAttachEventExample = "  grmps people attach-event I0001 --event E0001 --primary birth --dry-run"
+
+func (a *app) eventAttachCommand(person bool) *cobra.Command {
+	var options write.EventAttach
+	var links eventLinkFlags
+	use, short, example := "attach GRAMPS_ID|HANDLE --to TYPE:ID", "Attach an existing event to people or families", eventAttachExample
+	if person {
+		use, short, example = "attach-event GRAMPS_ID|HANDLE --event EVENT_ID|HANDLE", "Attach an event and optionally make it the person's main birth or death", peopleAttachEventExample
+	}
+	cmd := &cobra.Command{
+		Annotations: map[string]string{"write": "true"},
+		Use:         use,
+		Short:       short,
+		Example:     example,
+		Long:        eventAttachHelp,
+		Args:        cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if person {
+				links.To = []string{"person:" + args[0]}
+			} else {
+				options.Event = args[0]
+			}
+			options.Links = links.links()
+			if err := options.Validate(); err != nil {
+				return err
+			}
+			return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
+				return runtime.AttachEvent(ctx, options)
+			}, linkedSummary)
+		},
+	}
+	attachEventFlags(cmd, &links, !person)
+	if person {
+		cmd.Flags().StringVar(&options.Event, "event", "", "Event ID or handle to attach")
+	}
+	attachReviewFlags(cmd, previewOnly, &options.DryRun, nil, "Preview event references and primary selections without writing")
+	return cmd
+}

@@ -1,0 +1,754 @@
+{
+  "api_version": "3.23.1",
+  "gramps_version": "6.0.8",
+  "operators": [
+    "contains",
+    "eq",
+    "gt",
+    "gte",
+    "in",
+    "like",
+    "lt",
+    "lte",
+    "ne",
+    "regex"
+  ],
+  "query_model_version": "0.5.4",
+  "records": {
+    "citation": {
+      "collections": [
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        },
+        {
+          "condition_scope": "record",
+          "name": "media",
+          "select": "count(media)",
+          "target": "media"
+        },
+        {
+          "condition_scope": "record",
+          "name": "notes",
+          "select": "count(notes)",
+          "target": "note"
+        },
+        {
+          "condition_scope": "record",
+          "name": "tags",
+          "select": "count(tags)",
+          "target": "tag"
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": false,
+          "name": "confidence",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "gramps_id",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "page",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "private",
+          "type": "boolean"
+        },
+        {
+          "locale_sort": true,
+          "name": "source_handle",
+          "type": "string"
+        }
+      ],
+      "relationships": [
+        {
+          "name": "source",
+          "target": "source"
+        }
+      ]
+    },
+    "event": {
+      "collections": [
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        },
+        {
+          "condition_scope": "record",
+          "name": "citations",
+          "select": "count(citations)",
+          "target": "citation"
+        },
+        {
+          "condition_scope": "record",
+          "name": "media",
+          "select": "count(media)",
+          "target": "media"
+        },
+        {
+          "condition_scope": "record",
+          "name": "notes",
+          "select": "count(notes)",
+          "target": "note"
+        },
+        {
+          "condition_scope": "record",
+          "name": "tags",
+          "select": "count(tags)",
+          "target": "tag"
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "description",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "gramps_id",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "place",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "private",
+          "type": "boolean"
+        }
+      ],
+      "relationships": [
+        {
+          "name": "place",
+          "target": "place"
+        }
+      ]
+    },
+    "family": {
+      "collections": [
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        },
+        {
+          "condition_scope": "record",
+          "name": "children",
+          "select": "count(children)",
+          "target": "person"
+        },
+        {
+          "condition_scope": "record",
+          "name": "citations",
+          "select": "count(citations)",
+          "target": "citation"
+        },
+        {
+          "condition_scope": "record",
+          "name": "events",
+          "select": "count(events)",
+          "target": "event"
+        },
+        {
+          "condition_scope": "record",
+          "name": "media",
+          "select": "count(media)",
+          "target": "media"
+        },
+        {
+          "condition_scope": "record",
+          "name": "notes",
+          "select": "count(notes)",
+          "target": "note"
+        },
+        {
+          "condition_scope": "record",
+          "name": "tags",
+          "select": "count(tags)",
+          "target": "tag"
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "father_handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "gramps_id",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "mother_handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "private",
+          "type": "boolean"
+        }
+      ],
+      "relationships": [
+        {
+          "name": "father",
+          "target": "person"
+        },
+        {
+          "name": "mother",
+          "target": "person"
+        }
+      ]
+    },
+    "media": {
+      "collections": [
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        },
+        {
+          "condition_scope": "record",
+          "name": "citations",
+          "select": "count(citations)",
+          "target": "citation"
+        },
+        {
+          "condition_scope": "record",
+          "name": "notes",
+          "select": "count(notes)",
+          "target": "note"
+        },
+        {
+          "condition_scope": "record",
+          "name": "tags",
+          "select": "count(tags)",
+          "target": "tag"
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "checksum",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "desc",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "gramps_id",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "mime",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "private",
+          "type": "boolean"
+        }
+      ],
+      "relationships": []
+    },
+    "note": {
+      "collections": [
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        },
+        {
+          "condition_scope": "record",
+          "name": "tags",
+          "select": "count(tags)",
+          "target": "tag"
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": false,
+          "name": "format",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "gramps_id",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "private",
+          "type": "boolean"
+        }
+      ],
+      "relationships": []
+    },
+    "person": {
+      "collections": [
+        {
+          "condition_scope": "record",
+          "name": "associations",
+          "select": "count(associations)",
+          "target": "person"
+        },
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        },
+        {
+          "condition_fields": [
+            "_class",
+            "citation_list",
+            "frel",
+            "mrel",
+            "note_list",
+            "private",
+            "ref"
+          ],
+          "condition_scope": "reference",
+          "name": "child_refs",
+          "select": "count(child_refs)",
+          "self_link_field": "child_ref_list",
+          "target": "family"
+        },
+        {
+          "condition_scope": "record",
+          "name": "citations",
+          "select": "count(citations)",
+          "target": "citation"
+        },
+        {
+          "condition_scope": "record",
+          "name": "events",
+          "select": "count(events)",
+          "target": "event"
+        },
+        {
+          "condition_scope": "record",
+          "name": "families",
+          "select": "count(families)",
+          "target": "family"
+        },
+        {
+          "condition_scope": "record",
+          "name": "media",
+          "select": "count(media)",
+          "target": "media"
+        },
+        {
+          "condition_scope": "record",
+          "name": "notes",
+          "select": "count(notes)",
+          "target": "note"
+        },
+        {
+          "condition_scope": "record",
+          "name": "parent_families",
+          "select": "count(parent_families)",
+          "target": "family"
+        },
+        {
+          "condition_scope": "record",
+          "name": "tags",
+          "select": "count(tags)",
+          "target": "tag"
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": false,
+          "name": "birth_ref_index",
+          "type": "integer"
+        },
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": false,
+          "name": "death_ref_index",
+          "type": "integer"
+        },
+        {
+          "locale_sort": false,
+          "name": "gender",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "given_name",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "gramps_id",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "private",
+          "type": "boolean"
+        },
+        {
+          "locale_sort": true,
+          "name": "surname",
+          "type": "string"
+        }
+      ],
+      "relationships": [
+        {
+          "name": "birth",
+          "target": "event"
+        },
+        {
+          "name": "death",
+          "target": "event"
+        }
+      ]
+    },
+    "place": {
+      "collections": [
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        },
+        {
+          "condition_scope": "record",
+          "name": "citations",
+          "select": "count(citations)",
+          "target": "citation"
+        },
+        {
+          "condition_scope": "record",
+          "name": "enclosing_places",
+          "select": "count(enclosing_places)",
+          "target": "place"
+        },
+        {
+          "condition_scope": "record",
+          "name": "media",
+          "select": "count(media)",
+          "target": "media"
+        },
+        {
+          "condition_scope": "record",
+          "name": "notes",
+          "select": "count(notes)",
+          "target": "note"
+        },
+        {
+          "condition_scope": "record",
+          "name": "tags",
+          "select": "count(tags)",
+          "target": "tag"
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "code",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "enclosed_by",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "gramps_id",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "lat",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "long",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "private",
+          "type": "boolean"
+        },
+        {
+          "locale_sort": true,
+          "name": "title",
+          "type": "string"
+        }
+      ],
+      "relationships": [
+        {
+          "name": "enclosed_by",
+          "target": "place"
+        }
+      ]
+    },
+    "repository": {
+      "collections": [
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        },
+        {
+          "condition_scope": "record",
+          "name": "notes",
+          "select": "count(notes)",
+          "target": "note"
+        },
+        {
+          "condition_scope": "record",
+          "name": "tags",
+          "select": "count(tags)",
+          "target": "tag"
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "gramps_id",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "private",
+          "type": "boolean"
+        }
+      ],
+      "relationships": []
+    },
+    "source": {
+      "collections": [
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        },
+        {
+          "condition_scope": "record",
+          "name": "media",
+          "select": "count(media)",
+          "target": "media"
+        },
+        {
+          "condition_scope": "record",
+          "name": "notes",
+          "select": "count(notes)",
+          "target": "note"
+        },
+        {
+          "condition_scope": "record",
+          "name": "repositories",
+          "select": "count(repositories)",
+          "target": "repository"
+        },
+        {
+          "condition_scope": "record",
+          "name": "tags",
+          "select": "count(tags)",
+          "target": "tag"
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": true,
+          "name": "abbrev",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "author",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "gramps_id",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "private",
+          "type": "boolean"
+        },
+        {
+          "locale_sort": true,
+          "name": "pubinfo",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "title",
+          "type": "string"
+        }
+      ],
+      "relationships": []
+    },
+    "tag": {
+      "collections": [
+        {
+          "condition_scope": "backlinks",
+          "name": "backlinks",
+          "select": "count(backlinks)",
+          "target": null
+        }
+      ],
+      "columns": [
+        {
+          "locale_sort": false,
+          "name": "change",
+          "type": "integer"
+        },
+        {
+          "locale_sort": true,
+          "name": "color",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "handle",
+          "type": "string"
+        },
+        {
+          "locale_sort": true,
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "locale_sort": false,
+          "name": "priority",
+          "type": "integer"
+        }
+      ],
+      "relationships": []
+    }
+  }
+}

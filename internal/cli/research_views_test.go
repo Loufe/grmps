@@ -1,0 +1,86 @@
+package cli
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/Loufe/grmps/internal/resource"
+)
+
+func TestExpandedResearchViewsPreserveReferencesProvenanceAndBoundaries(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "people", `{"handle":"person","gramps_id":"I1","primary_name":{"first_name":"Witness"},"event_ref_list":[{"ref":"event","role":"Witness","private":true,"citation_list":["citation"],"note_list":["note"],"unknown":9007199254740993}],"media_list":[{"ref":"media","rect":[10,20,30,40],"private":true,"citation_list":["citation"],"unknown":9007199254740993}]}`)
+	fake.SeedJSON(t, "people", `{"handle":"second","gramps_id":"I2","primary_name":{"first_name":"Participant"},"event_ref_list":[{"ref":"event","role":"Primary"}]}`)
+	fake.SeedJSON(t, "places", `{"handle":"town","gramps_id":"P1","title":"Town, County","name":{"value":"Town","lang":"en","date":{"dateval":[0,0,1880,false]}},"place_type":"Town","alt_loc":[{"city":"Town","county":"County","unknown":9007199254740993}],"urls":[{"path":"https://example.org/town","type":"Web Home","desc":"Gazetteer","private":true,"unknown":9007199254740993}],"lat":"43.1","long":"-79.1","placeref_list":[{"ref":"county","date":{"dateval":[0,0,1880,false]},"private":true,"unknown":9007199254740993}]}`)
+	fake.SeedJSON(t, "places", `{"handle":"county","gramps_id":"P2","title":"County","placeref_list":[]}`)
+	fake.SeedJSON(t, "repositories", `{"handle":"repository","gramps_id":"R1","name":"Archive","type":"Archive"}`)
+	fake.SeedJSON(t, "sources", `{"handle":"source","gramps_id":"S1","title":"Register","author":"Recorder","pubinfo":"Published 1850","reporef_list":[{"ref":"repository","call_number":"A12","media_type":"Book","unknown":9007199254740993}]}`)
+	fake.SeedJSON(t, "citations", `{"handle":"citation","gramps_id":"C1","page":"42","source_handle":"source","media_list":[{"ref":"media","rect":[10,20,30,40],"unknown":9007199254740993}]}`)
+	fake.SeedJSON(t, "notes", `{"handle":"note","gramps_id":"N1","type":"Event Note","text":{"string":"Evidence context"}}`)
+	fake.SeedJSON(t, "media", `{"handle":"media","gramps_id":"O1","desc":"Register page","checksum":"original-checksum","mime":"image/png","path":"original.png"}`)
+	fake.SeedJSON(t, "events", `{"handle":"event","gramps_id":"E1","type":"Birth","date":{"dateval":[0,0,1880,false]},"place":"town","description":"Claim","citation_list":["citation"],"note_list":["note"],"media_list":[{"ref":"media","rect":[0,0,100,100],"citation_list":["citation"],"note_list":["note"],"unknown":9007199254740993}]}`)
+	start := len(fake.Requests())
+	event := executeImport(t, base, "events", "show", "E1")
+	participants := resource.List(event.Obj("participants")["records"])
+	if len(participants) != 2 || participants[0].Obj("owner").Str("name") != "Witness" || resource.List(participants[0]["references"])[0].Obj("metadata").Str("unknown") != "9007199254740993" {
+		t.Fatal("participants or reference metadata lost", event)
+	}
+	mediaRefs := resource.List(event.Obj("media")["records"])
+	if len(mediaRefs) != 1 || mediaRefs[0].Obj("reference").Str("unknown") != "9007199254740993" || len(resource.List(mediaRefs[0]["evidence"])) != 1 {
+		t.Fatal("linked image reference evidence lost", event)
+	}
+	citation := executeImport(t, base, "citations", "show", "C1")
+	if citation.Str("page") != "42" || citation.Obj("source").Str("author") != "Recorder" || resource.List(citation.Obj("source")["repositories"])[0].Obj("reference").Str("unknown") != "9007199254740993" {
+		t.Fatal("citation provenance lost", citation)
+	}
+	media := executeImport(t, base, "media", "show", "O1", "--sections", "provenance", "--evidence", "repositories")
+	if media.Obj("original").Str("checksum") != "original-checksum" || media.Obj("owners").Str("count") != "3" {
+		t.Fatal("original/ownership context lost", media)
+	}
+	startPlace := len(fake.Requests())
+	placeMetadata := executeImport(t, base, "places", "show", "P1", "--sections", "attributes", "--evidence", "none", "--keys", "name,type,local_name,alternate_locations,urls")
+	urls := resource.List(placeMetadata["urls"])
+	locations := resource.List(placeMetadata["alternate_locations"])
+	if placeMetadata.Str("name") != "Town, County" || placeMetadata.Str("type") != "Town" || placeMetadata.Obj("local_name").Str("value") != "Town" || placeMetadata.Obj("local_name").Str("lang") != "en" {
+		t.Fatal("native place type or local name lost", placeMetadata)
+	}
+	if len(urls) != 1 || urls[0].Str("path") != "https://example.org/town" || urls[0]["private"] != true || urls[0].Str("unknown") != "9007199254740993" || len(locations) != 1 || locations[0].Str("unknown") != "9007199254740993" {
+		t.Fatal("place links or alternate location metadata lost", placeMetadata)
+	}
+	if len(fake.Requests()[startPlace:]) != 1 {
+		t.Fatal("native place metadata fetched unrelated records", fake.Requests()[startPlace:])
+	}
+	place := executeImport(t, base, "places", "show", "P1", "--sections", "hierarchy", "--hierarchy-depth", "0", "--keys", "hierarchy.nodes.name")
+	if place["sections_complete"] != false || place.Obj("section_status").Obj("hierarchy")["complete"] != false || !strings.Contains(string(mustJSON(t, place)), "county") {
+		t.Fatal("hierarchy bound disappeared under projection", place)
+	}
+	limited := executeImport(t, base, "events", "show", "E1", "--sections", "participants", "--linked-limit", "1", "--keys", "participants.records.owner.name")
+	if limited["sections_complete"] != false || limited.Obj("section_status").Obj("participants").Str("total") != "2" {
+		t.Fatal("owner bound disappeared under projection", limited)
+	}
+	if len(mutations(fake.Requests()[start:])) != 0 {
+		t.Fatal("research views wrote records")
+	}
+}
+
+func TestResearchSectionsAvoidUnusedReadsAndRawViewBypassesExpansion(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "events", `{"handle":"event","gramps_id":"E1","type":"Birth","place":"unread-place","citation_list":["unread-citation"],"note_list":["unread-note"],"media_list":[{"ref":"unread-media"}],"unknown":9007199254740993}`)
+	fake.SeedJSON(t, "people", `{"handle":"person","gramps_id":"I1","primary_name":{"first_name":"Witness"},"event_ref_list":[{"ref":"event","role":"Witness"}]}`)
+	result := executeImport(t, base, "events", "show", "E1", "--sections", "participants")
+	if result.Obj("participants").Str("count") != "1" {
+		t.Fatal("participant missing", result)
+	}
+	for _, request := range fake.Requests() {
+		if request.Path != "/api/events/" && request.Path != "/api/events/event" && request.Path != "/api/people/" {
+			t.Fatal("unselected section fetched", request)
+		}
+	}
+	start := len(fake.Requests())
+	result = executeImport(t, base, "events", "show", "E1", "--result", "record")
+	if result.Str("unknown") != "9007199254740993" || len(fake.Requests()[start:]) != 1 {
+		t.Fatal("raw view expanded related records or lost native fields", result)
+	}
+}

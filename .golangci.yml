@@ -1,0 +1,38 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - copyloopvar
+    - errorlint
+    - funlen
+    - gocritic
+    - gocyclo
+    - intrange
+    - misspell
+    - musttag
+    - nestif
+    - nolintlint
+    - unconvert
+    - unparam
+    - wastedassign
+  settings:
+    funlen:
+      lines: 100
+      statements: 60
+      ignore-comments: true
+    gocyclo:
+      min-complexity: 30
+    nestif:
+      min-complexity: 8
+    staticcheck:
+      checks: ["all"]
+
+formatters:
+  enable:
+    - gofmt
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false

@@ -1,0 +1,2 @@
+go test fuzz v1
+string("BEF 2 FEB 1800")

@@ -1,0 +1,46 @@
+{
+  "Gregorian": [
+    "JAN",
+    "FEB",
+    "MAR",
+    "APR",
+    "MAY",
+    "JUN",
+    "JUL",
+    "AUG",
+    "SEP",
+    "OCT",
+    "NOV",
+    "DEC"
+  ],
+  "Hebrew": [
+    "TSH",
+    "CSH",
+    "KSL",
+    "TVT",
+    "SHV",
+    "ADR",
+    "ADS",
+    "NSN",
+    "IYR",
+    "SVN",
+    "TMZ",
+    "AAV",
+    "ELL"
+  ],
+  "French Republican": [
+    "VEND",
+    "BRUM",
+    "FRIM",
+    "NIVO",
+    "PLUV",
+    "VENT",
+    "GERM",
+    "FLOR",
+    "PRAI",
+    "MESS",
+    "THER",
+    "FRUC",
+    "COMP"
+  ]
+}
