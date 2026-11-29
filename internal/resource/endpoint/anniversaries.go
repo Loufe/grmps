@@ -119,13 +119,29 @@ func CredentialRequestError(err error) error {
 	return err
 }
 
-func anniversaryCalendar(ctx context.Context, client *gramps.Client, token string, types []string, anchor string, generations int) ([]byte, error) {
+// anniversaryCalendar reads the feed; opts.Anchor holds the anchor's Gramps ID.
+func anniversaryCalendar(ctx context.Context, client *gramps.Client, token string, opts AnniversaryExportOptions) ([]byte, error) {
 	if token == "" || strings.ContainsAny(token, "\r\n\x00") {
 		return nil, errors.New("invalid calendar credential")
 	}
-	options := resource.Object{"event_types": types, "generation_depth": json.Number(strconv.Itoa(generations))}
-	if anchor != "" {
-		options["anchor_gramps_id"] = anchor
+	options := resource.Object{"event_types": opts.Types, "generation_depth": json.Number(strconv.Itoa(opts.Generations))}
+	if opts.Anchor != "" {
+		options["anchor_gramps_id"] = opts.Anchor
+	}
+	// The server's defaults stay the server's: each option is sent only when set.
+	if opts.IncludeDeceased {
+		options["living_only"] = false
+	}
+	if opts.AllRoles {
+		options["primary_participants_only"] = false
+	}
+	for key, value := range map[string]string{"filter": opts.Filter, "rules": opts.Rules, "person_filter": opts.PersonFilter, "person_rules": opts.PersonRules, "locale": opts.Locale} {
+		if value != "" {
+			options[key] = value
+		}
+	}
+	if opts.DateFormat != nil {
+		options["date_format"] = json.Number(strconv.Itoa(*opts.DateFormat))
 	}
 	query, err := resource.EncodeQueryOptions(options)
 	if err != nil {
@@ -154,12 +170,18 @@ func (options AnniversaryOptions) Selection(now time.Time, defaultToday bool) (d
 }
 
 // AnniversaryExportOptions selects the saved calendar credential and the
-// feed's event types and relatives.
+// feed's event types, relatives and filters. Rules and PersonRules hold encoded
+// inline filter JSON; the server checks every value.
 type AnniversaryExportOptions struct {
-	Types       []string
-	Anchor      string
-	Generations int
-	Credential  []byte
+	Types                     []string
+	Anchor                    string
+	Generations               int
+	IncludeDeceased, AllRoles bool
+	Filter, Rules             string
+	PersonFilter, PersonRules string
+	Locale                    string
+	DateFormat                *int
+	Credential                []byte
 }
 
 func (opts AnniversaryExportOptions) Validate() error { return checkEventTypes(opts.Types) }
@@ -188,18 +210,17 @@ func AnniversaryExport(ctx context.Context, client *gramps.Client, opts Annivers
 		if err != nil {
 			return err
 		}
-		anchor := ""
+		feed := opts
 		if opts.Anchor != "" {
 			person, err := resource.NewLookup(client).Find(ctx, resource.People, opts.Anchor)
 			if err != nil {
 				return err
 			}
-			anchor = person.Str("gramps_id")
-			if anchor == "" {
+			if feed.Anchor = person.Str("gramps_id"); feed.Anchor == "" {
 				return errors.New("native anchor has no Gramps ID")
 			}
 		}
-		body, err := anniversaryCalendar(ctx, client, token, opts.Types, anchor, opts.Generations)
+		body, err := anniversaryCalendar(ctx, client, token, feed)
 		var apiErr *gramps.APIError
 		if errors.As(err, &apiErr) && apiErr.Fields["query.generation_depth"] != nil {
 			return fmt.Errorf("--generations: %w", err)

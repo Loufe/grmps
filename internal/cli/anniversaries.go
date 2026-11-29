@@ -6,6 +6,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/settings"
@@ -64,10 +65,11 @@ func (a *app) anniversariesCommand() *cobra.Command {
 
 type anniversaryExportOptions struct {
 	endpoint.AnniversaryExportOptions
-	output, token string
+	output, token, rules, personRules string
+	dateFormat                        int
 }
 
-const anniversaryExportHelp = `Read the credential file saved by anniversaries token create with --token @FILE or @-; raw calendar tokens are refused, because only the saved file records which tree the feed reads. The server's calendar is written unchanged, with one yearly recurring event per anniversary. It includes what the token's owner may see, by default only living people's Birth and Marriage events in primary roles; --type selects other event types, or all, and --anchor and --generations narrow it to one person's relatives. Existing files are never overwritten.`
+const anniversaryExportHelp = `Read the credential file saved by anniversaries token create with --token @FILE or @-; raw calendar tokens are refused, because only the file records which tree the feed reads. The server's calendar is written unchanged, one yearly recurring event per anniversary, as the token's owner may see it. By default it has only living people's Birth and Marriage events in primary roles; --type, --include-deceased and --all-roles widen it, while --anchor, --generations, --filter, --person-filter and their rules narrow it. --locale and --date-format set the text. Existing files are never overwritten.`
 
 const anniversaryExportExample = "  grmps anniversaries export --token @calendar-token.json --output anniversaries.ics\n  grmps anniversaries export --token @calendar-token.json --type Birth --anchor I0001 --generations 2 --output births.ics"
 
@@ -91,6 +93,15 @@ func (a *app) anniversaryExportCommand() *cobra.Command {
 				return err
 			}
 			opts.Credential = data
+			if opts.Rules, err = feedRules(cmd, "rules", opts.rules); err != nil {
+				return err
+			}
+			if opts.PersonRules, err = feedRules(cmd, "person-rules", opts.personRules); err != nil {
+				return err
+			}
+			if cmd.Flags().Changed("date-format") {
+				opts.DateFormat = &opts.dateFormat
+			}
 			if _, err := endpoint.ParseCalendarCredential(data); err != nil {
 				return fault.InvalidInput(err)
 			}
@@ -103,6 +114,16 @@ func (a *app) anniversaryExportCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&opts.Types, "type", nil, "Event type to include (repeatable), or all; default Birth and Marriage")
 	cmd.Flags().StringVar(&opts.Anchor, "anchor", "", "Person ID or handle whose ancestors' and descendants' families to include")
 	cmd.Flags().IntVar(&opts.Generations, "generations", 4, "Generations around --anchor (1–9)")
+	cmd.Flags().BoolVar(&opts.IncludeDeceased, "include-deceased", false, "Include deceased people and death events (default living people only)")
+	cmd.Flags().BoolVar(&opts.AllRoles, "all-roles", false, "Include secondary participant roles (default primary roles only)")
+	cmd.Flags().StringVar(&opts.Filter, "filter", "", "Name of a saved Gramps event filter")
+	inputFlag(cmd, &opts.rules, "rules", "Inline event filter object, @FILE or @-")
+	cmd.Flags().StringVar(&opts.PersonFilter, "person-filter", "", "Name of a saved Gramps person filter")
+	inputFlag(cmd, &opts.personRules, "person-rules", "Inline person filter object, @FILE or @-")
+	cmd.MarkFlagsMutuallyExclusive("filter", "rules")
+	cmd.MarkFlagsMutuallyExclusive("person-filter", "person-rules")
+	cmd.Flags().StringVar(&opts.Locale, "locale", "", "Translation code for calendar names and event text (1–5 characters)")
+	cmd.Flags().IntVar(&opts.dateFormat, "date-format", 0, "Gramps date format index for descriptions; 0 is YYYY-MM-DD")
 	inputFlag(cmd, &opts.token, "token", "Private credential file saved by anniversaries token create as @FILE, or @- for standard input")
 	requireFlags(cmd, "token")
 	outputFlag(cmd, &opts.output, "New private calendar file, or - for calendar bytes on stdout")
@@ -180,4 +201,20 @@ func calendarTokenHelp(action string) string {
 		return text + " The token is shown only once, so it is saved to a new private --output file. Replacing an active token needs --rotate and breaks existing calendar subscriptions."
 	}
 	return text + " Existing calendar subscriptions stop working."
+}
+
+// feedRules reads one inline filter flag, when given, as the encoded JSON the feed takes.
+func feedRules(cmd *cobra.Command, flag, value string) (string, error) {
+	if !cmd.Flags().Changed(flag) {
+		return "", nil
+	}
+	body, err := readInput(cmd, value)
+	if err != nil {
+		return "", err
+	}
+	inline, err := resource.FilterInput(body)
+	if err != nil {
+		return "", err
+	}
+	return resource.EncodeText(inline)
 }
