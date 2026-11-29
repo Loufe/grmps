@@ -27,6 +27,9 @@ func TestCalendarCredentialSurvivesReadbackFailureAndNeverLeaks(t *testing.T) {
 	active, writes := false, 0
 	secret := "synthetic-calendar-secret"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		mu.Lock()
 		defer mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -142,6 +145,9 @@ func TestAnniversaryExportWritesTheNativeCalendarUnchanged(t *testing.T) {
 	secret := "synthetic-calendar-secret"
 	calendar := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:e1@one.anniversaries.gramps-web\r\nDTSTART;VALUE=DATE:19000229\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:" + strings.Repeat("Ä", 100) + "\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:e2@one.anniversaries.gramps-web\r\nDTSTART;VALUE=DATE:19701010\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:Birth of Example\\, Alex\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		switch r.URL.Path {
 		case "/api/users/-/":
 			w.Header().Set("Content-Type", "application/json")
@@ -190,6 +196,9 @@ func TestAnniversaryGenerationsAreCheckedByTheServer(t *testing.T) {
 	cleanEnvironment(t)
 	secret := "synthetic-calendar-secret"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/users/-/":

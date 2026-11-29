@@ -21,6 +21,9 @@ func TestSearchIndexDispatchAndJobRecovery(t *testing.T) {
 			setEnv(t, "GRAMPS_TOKEN", "token")
 			var posts, gets atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if serveServerVersion(t, w, r) {
+					return
+				}
 				switch r.Method + " " + r.URL.Path {
 				case "GET /api/metadata/":
 					testcheck.Check(t).Result(fmt.Fprint(w, `{"gramps_webapi":{"version":"3.26.1"},"database":{"name":"Native tree"},"search":{"sifts":{"version":"3.26.1","count":2},"building":true},"object_counts":{"people":2}}`))

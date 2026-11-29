@@ -99,7 +99,7 @@ func TestResearchSectionsAvoidUnusedReadsAndRawViewBypassesExpansion(t *testing.
 	if result.Obj("participants").Str("count") != "1" {
 		t.Fatal("participant missing", result)
 	}
-	for _, request := range fake.Requests() {
+	for _, request := range commandRequests(fake.Requests()) {
 		if request.Path != "/api/events/" && request.Path != "/api/events/event" && request.Path != "/api/people/" {
 			t.Fatal("unselected section fetched", request)
 		}

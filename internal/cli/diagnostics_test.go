@@ -69,8 +69,8 @@ func TestJSONDiagnosticsAndFinalErrorAreSeparateObjects(t *testing.T) {
 			requests++
 		case "stats":
 			stats++
-			if line.Str("requests") != "2" {
-				t.Fatal("request summary disagrees with ID/handle reads", line)
+			if line.Str("requests") != "3" {
+				t.Fatal("request summary disagrees with the version read and ID/handle reads", line)
 			}
 		}
 		if line.Obj("error") != nil {
@@ -80,7 +80,7 @@ func TestJSONDiagnosticsAndFinalErrorAreSeparateObjects(t *testing.T) {
 			failures++
 		}
 	}
-	if scanner.Err() != nil || requests != 2 || stats != 1 || failures != 1 {
+	if scanner.Err() != nil || requests != 3 || stats != 1 || failures != 1 {
 		t.Fatalf("missing diagnostic or duplicated final error: %s", notices)
 	}
 }

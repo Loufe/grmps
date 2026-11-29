@@ -36,6 +36,9 @@ func newSavedFilterServer(t *testing.T) (*savedFilterServer, []string) {
 	sessionPath := filepath.Join(t.TempDir(), "session.json")
 	state.lockPath = testSharedWriteLockPath(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		state.mu.Lock()
 		defer state.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")

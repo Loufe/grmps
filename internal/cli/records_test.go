@@ -17,6 +17,9 @@ func TestReadBooleanFlagsOverrideQuery(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	queries := make(chan url.Values, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		queries <- r.URL.Query()
 		testcheck.Check(t).Result(fmt.Fprint(w, `[]`))
 	}))

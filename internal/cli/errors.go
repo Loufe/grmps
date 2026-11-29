@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/Loufe/grmps/internal/connect"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
@@ -32,6 +33,9 @@ type Streams struct {
 // reading settings only from env. New remains available for command discovery
 // and generated documentation.
 func Run(ctx context.Context, version string, args []string, streams Streams, env Environment) error {
+	if env.TokenVersions == nil {
+		env.TokenVersions = &connect.TokenVersions{}
+	}
 	a := &app{env: env}
 	defer func() {
 		if a.cancel != nil {

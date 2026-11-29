@@ -23,6 +23,9 @@ func TestCommandDeadlineSpansMultipleRequests(t *testing.T) {
 	_, base := recordServer(t)
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		calls.Add(1)
 		select {
 		case <-r.Context().Done():

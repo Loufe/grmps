@@ -17,6 +17,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
@@ -288,7 +289,7 @@ func TestMergeReviewsFemaleGenderAndConflictingChildRelationships(t *testing.T) 
 	fake, base := recordServer(t)
 	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","gender":1,"primary_name":{"first_name":"A"}}`)
 	fake.SeedJSON(t, "people", `{"handle":"p2","gramps_id":"I2","gender":0,"primary_name":{"first_name":"B"}}`)
-	fake.SetMetadata(resource.Object{"database": map[string]any{"id": "fake-tree"}, "default_person": "p2"})
+	fake.SetMetadata(resource.Object{"database": map[string]any{"id": "fake-tree"}, "default_person": "p2", "gramps_webapi": map[string]any{"version": schema.OpenAPIVersion}})
 	preview := executeImport(t, base, "people", "merge", "I1", "I2", "--dry-run")
 	if fmt.Sprint(preview["discarded"]) != "[map[field:gender kept:1 lost:0]]" {
 		t.Fatal("female gender silently discarded", preview)

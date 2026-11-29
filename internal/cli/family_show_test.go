@@ -55,7 +55,7 @@ func TestFamilyShowManyKeepsOrderedReferencesAndSharesEvidenceReads(t *testing.T
 		t.Fatal("family section counts lost", view)
 	}
 	batches := map[string]int{}
-	for _, request := range fake.Requests() {
+	for _, request := range commandRequests(fake.Requests()) {
 		if request.Method != "GET" || !request.Query.Has("handles") {
 			t.Fatal("family research scanned a collection or bypassed shared handle batches", request)
 		}
@@ -87,7 +87,7 @@ func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotals(t *testing.T
 	if view["sections_complete"] != false || resource.List(view.Obj("children")["records"])[0].Obj("reference").Str("future") != "9007199254740993" {
 		t.Fatal("bounded child metadata or overall completeness lost", view)
 	}
-	for _, request := range fake.Requests() {
+	for _, request := range commandRequests(fake.Requests()) {
 		if request.Method != "GET" || !request.Query.Has("handles") {
 			t.Fatal("bounded view scanned a collection", request)
 		}

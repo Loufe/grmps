@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/Loufe/grmps/internal/config"
+	"github.com/Loufe/grmps/internal/connect"
 	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
@@ -21,6 +22,9 @@ type testEnvironment struct {
 	values    map[string]string
 	configDir string
 	cgndb     string
+	// versions makes the test one process, whose commands share the server
+	// versions GRAMPS_TOKEN sessions read, as grmps mcp's tool calls do.
+	versions *connect.TokenVersions
 }
 
 // environments maps test names to their environments; subtests inherit their
@@ -31,7 +35,7 @@ var environments sync.Map
 // GRAMPS_CONFIG_DIR and OS configuration directory set.
 func cleanEnvironment(t *testing.T) *testEnvironment {
 	t.Helper()
-	env := &testEnvironment{values: map[string]string{"GRAMPS_CONFIG_DIR": t.TempDir()}, configDir: t.TempDir()}
+	env := &testEnvironment{values: map[string]string{"GRAMPS_CONFIG_DIR": t.TempDir()}, configDir: t.TempDir(), versions: &connect.TokenVersions{}}
 	environments.Store(t.Name(), env)
 	t.Cleanup(func() { environments.Delete(t.Name()) })
 	return env
@@ -61,7 +65,7 @@ func ownEnv(t *testing.T) *testEnvironment {
 		return env
 	}
 	env.mu.Lock()
-	copied := &testEnvironment{values: map[string]string{}, configDir: env.configDir, cgndb: env.cgndb}
+	copied := &testEnvironment{values: map[string]string{}, configDir: env.configDir, cgndb: env.cgndb, versions: env.versions}
 	for key, value := range env.values {
 		copied.values[key] = value
 	}
@@ -111,7 +115,7 @@ func environment(t *testing.T) Environment {
 	env := testEnv(t)
 	env.mu.Lock()
 	defer env.mu.Unlock()
-	return Environment{Getenv: env.getenv, ConfigDir: env.configDir, CGNDBURL: env.cgndb}
+	return Environment{Getenv: env.getenv, ConfigDir: env.configDir, CGNDBURL: env.cgndb, TokenVersions: env.versions}
 }
 
 // accountPath is the named account's session file in t's environment.

@@ -62,6 +62,9 @@ func TestNativeTimelineExactCategoryUnionPaginationAndProfiles(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	var pages []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.Method != "GET" {
 			t.Errorf("timeline wrote %s", r.Method)
 		}

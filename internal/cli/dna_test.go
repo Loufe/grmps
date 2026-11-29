@@ -22,6 +22,9 @@ func TestDNAParserAndGenericParserPOSTReadWhileWriteLockIsHeld(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "opaque")
 	text := "\t1,100,200,12.5,300,P,évidence\n"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.Method != "POST" || r.URL.Path != "/api/parsers/dna-match" {
 			t.Error("incorrect parser endpoint", r.Method, r.URL.Path)
 		}

@@ -15,7 +15,7 @@ func TestSelectedSectionsAndEvidenceAvoidUnusedReads(t *testing.T) {
 	if result.Obj("primary_name").Str("name") != "Maria" || resource.List(result.Obj("primary_name")["evidence"])[0].Str("page") != "42" {
 		t.Fatal(result)
 	}
-	for _, request := range fake.Requests() {
+	for _, request := range commandRequests(fake.Requests()) {
 		if request.Path != "/api/people/" && request.Path != "/api/citations/" {
 			t.Fatal("unselected data fetched", request)
 		}
@@ -55,7 +55,7 @@ func TestTimelineLimitExpandsOnlyReturnedEvidence(t *testing.T) {
 	if result["complete"] != false || result.Str("total") != "2" || resource.List(result["records"])[0].Str("type") != "Birth" {
 		t.Fatal(result)
 	}
-	for _, request := range fake.Requests() {
+	for _, request := range commandRequests(fake.Requests()) {
 		if request.Path == "/api/places/" || request.Path == "/api/sources/" {
 			t.Fatal("unreturned timeline evidence expanded", request)
 		}

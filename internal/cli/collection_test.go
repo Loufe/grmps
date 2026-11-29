@@ -21,6 +21,9 @@ func TestSearchAllPreservesFiltersAndDifferentRecordTypes(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "test-token")
 	var pages []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		query := r.URL.Query()
 		pages = append(pages, query.Get("page"))
 		if query.Get("query") != "Register" || query.Get("type") != "person,source" || query.Get("profile") != "self" {

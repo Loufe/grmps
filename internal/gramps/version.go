@@ -102,6 +102,18 @@ func (c *Client) ServerVersion(ctx context.Context) (string, error) {
 	return version, err
 }
 
+// readVersion takes the server's version from Config.ReadVersion before the
+// client's first authenticated request, unless the client already knows it; a
+// failed read is tried again by the next request.
+func (c *Client) readVersion(ctx context.Context) error {
+	if c.config.ReadVersion == nil || c.serverVersion != "" {
+		return nil
+	}
+	version, err := c.config.ReadVersion(ctx, c.ServerVersion)
+	c.serverVersion = version
+	return err
+}
+
 // refreshedVersion reads the server's version with a refreshed access token
 // when Config.VerifiedVersion is set. Only a reported older version stops
 // the refresh; one that cannot be read, a 404 included, keeps the one

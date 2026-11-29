@@ -29,6 +29,9 @@ func TestListAndSearchSummariesAndPageNotice(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	var keys, profile []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		keys, profile = append(keys, r.URL.Query().Get("keys")), append(profile, r.URL.Query().Get("profile"))
 		w.Header().Set("X-Total-Count", "45")
 		if r.URL.Query().Get("page") == "4" {
@@ -92,6 +95,9 @@ func TestWriteResponseSummary(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	response := `[{"_class":"Note","handle":"h1","new":null,"old":{"_class":"Note","gramps_id":"N0108","handle":"h1","text":{"string":"long text"}},"type":"delete"}]`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		testcheck.Check(t).Result(fmt.Fprint(w, response))
 	}))
 	defer srv.Close()
@@ -151,6 +157,9 @@ func TestDryRunAndRecordReplacementChecks(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	requests := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		testcheck.Check(t).Result(fmt.Fprint(w, `{}`))
 	}))
@@ -189,6 +198,9 @@ func TestJobWaitAndBackup(t *testing.T) {
 	testcheck.Require(t).Error(zw.Close())
 	treeExport := compressedTree(t, strings.Replace(validTreeXML, "<people/>", `<objects><object handle="m1" id="O1"><file src="photo.jpg"/></object><object handle="m2" id="O2"><file src="photo.jpg"/></object><object handle="m3" id="O3"><file src="photo.jpg"/></object></objects>`, 1))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/exporters/gramps/file":
 			testcheck.Check(t).Result(w.Write(treeExport))
@@ -238,6 +250,9 @@ func TestAuthStatusCheckShowsRole(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"name":"bob","role":4}`))
 	}))
 	defer srv.Close()
@@ -259,6 +274,9 @@ func TestBinaryUploadAndDownload(t *testing.T) {
 	}
 	requests := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		if r.Method == "POST" {
 			body, _ := io.ReadAll(r.Body)
@@ -306,6 +324,9 @@ func TestFailedBinaryDownloadRemovesOutput(t *testing.T) {
 	cleanEnvironment(t)
 	requests := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		w.WriteHeader(500)
 	}))

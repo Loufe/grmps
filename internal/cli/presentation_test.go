@@ -25,6 +25,9 @@ func TestQueryTextPreservesUserAliases(t *testing.T) {
 	selections := []string{"gender as gender_code", "given_name as source_raw"}
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		body, err := io.ReadAll(r.Body)
 		if err != nil {

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -301,6 +302,64 @@ func TestServerVersionIsRecordedAtSignInAndRefresh(t *testing.T) {
 			_, _, err := execute(t, "", "people", "list")
 			if err == nil || !strings.Contains(err.Error(), test.message) || len(environmentSessions(t)) != 0 {
 				t.Fatal("sign-in was not refused", err)
+			}
+		})
+	}
+}
+
+func TestTokenSessionReadsServerVersionOnceBeforeItsFirstRequest(t *testing.T) {
+	t.Parallel()
+	server, base := recordServer(t)
+	server.SetMetadata(resource.Object{"gramps_webapi": map[string]any{"version": "3.27.0"}})
+	note := "the server runs Gramps Web API 3.27.0; grmps is verified against " + schema.OpenAPIVersion
+	// Concurrent first uses, as grmps mcp's tool calls can be, read the
+	// version once, before any other request, and warn once.
+	const runs = 4
+	var wg sync.WaitGroup
+	results := make(chan string, runs)
+	for range runs {
+		wg.Go(func() {
+			_, diagnostics, err := execute(t, "", append(base, "people", "list")...)
+			results <- fmt.Sprint(diagnostics, err)
+		})
+	}
+	wg.Wait()
+	close(results)
+	var reported strings.Builder
+	for result := range results {
+		reported.WriteString(result)
+	}
+	if calls := requestCalls(server.Requests()); fmt.Sprint(calls) != "[GET /api/metadata/server/"+strings.Repeat(" GET /api/people/", runs)+"]" || strings.Count(reported.String(), "Warning: "+note+".") != 1 || strings.Count(reported.String(), "<nil>") != runs {
+		t.Fatal("token session did not read the server version first, once", calls, reported.String())
+	}
+	server.Override("GET /api/people/{$}", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		testcheck.Check(t).Result(w.Write([]byte(`{"error":{"code":422,"message":"Unknown field"}}`)))
+	})
+	_, diagnostics, err := execute(t, "", append(base, "people", "list")...)
+	if calls := requestCalls(server.Requests()); err == nil || !strings.HasSuffix(err.Error(), "HTTP 422: Unknown field ("+note+")") || len(calls) != runs+2 || strings.Contains(diagnostics, "Warning:") {
+		t.Fatal("a later command read the version again, warned again or lost the note", calls, diagnostics, err)
+	}
+
+	for _, test := range []struct {
+		name    string
+		change  func(*grampsfake.Server)
+		message string
+	}{
+		{"older", func(server *grampsfake.Server) {
+			server.SetMetadata(resource.Object{"gramps_webapi": map[string]any{"version": "3.23.1"}})
+		}, "the server runs Gramps Web API 3.23.1, older than " + schema.OpenAPIVersion},
+		{"before 3.23.0", func(server *grampsfake.Server) {
+			server.Override("GET /api/metadata/server/{$}", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) { w.WriteHeader(http.StatusNotFound) })
+		}, "the server runs Gramps Web API before 3.23.0"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			server, base := recordServer(t)
+			test.change(server)
+			_, _, err := execute(t, "", append(base, "people", "list")...)
+			if calls := requestCalls(server.Requests()); err == nil || !strings.Contains(err.Error(), test.message) || fmt.Sprint(calls) != "[GET /api/metadata/server/]" {
+				t.Fatal("token session was not refused before its first request", calls, err)
 			}
 		})
 	}

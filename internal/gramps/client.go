@@ -92,6 +92,11 @@ type Config struct {
 	// SignIn obtains and saves a new session when the server refuses the
 	// refresh token, once per client, under LockRefresh.
 	SignIn func(context.Context) (Session, error)
+	// ReadVersion gives the server's version before the client's first
+	// authenticated request, for a session that never signs in or refreshes,
+	// such as a GRAMPS_TOKEN access token. It is handed the read,
+	// Client.ServerVersion, so the caller can share one result among clients.
+	ReadVersion func(ctx context.Context, read func(context.Context) (string, error)) (string, error)
 	// OnRequest receives timings and safe metadata only, including auth/refresh
 	// requests. Headers, query strings, credentials and bodies are excluded.
 	OnRequest func(RequestMetric)
@@ -561,6 +566,9 @@ func (c *Client) exchange(ctx context.Context, r Request) (*Response, error) {
 		}
 	}
 	if err := c.checkTree(c.tokens.Access); err != nil {
+		return nil, &BeforeDispatchError{err}
+	}
+	if err := c.readVersion(ctx); err != nil {
 		return nil, &BeforeDispatchError{err}
 	}
 	resp, err := c.send(ctx, r, c.tokens.Access)

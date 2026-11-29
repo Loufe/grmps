@@ -28,6 +28,9 @@ func TestSaveStreamsLargeBinaryDownloadWithBoundedMemory(t *testing.T) {
 	const size = 32 << 20
 	block := bytes.Repeat([]byte{0, 0xff, 0x1a, '\n'}, 16<<10)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return
@@ -79,6 +82,9 @@ func TestSavePublishesPartialOutputAfterCancellation(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "synthetic-token")
 	block := bytes.Repeat([]byte("synthetic partial binary\x00"), 4096)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return
@@ -153,6 +159,9 @@ func TestSaveReplaysBinaryAfterPublicationFailure(t *testing.T) {
 	path := filepath.Join(directory, "original.bin")
 	payload := bytes.Repeat([]byte{0, 0xff, '\n', 0x1a}, 2048)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return

@@ -22,6 +22,9 @@ func TestTypedQueryFlagsOverrideInputWithoutWriteLock(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		body, _ := io.ReadAll(r.Body)
 		var query resource.StructuredQuery
@@ -74,9 +77,9 @@ func TestQueryGrammarIsLeftToTheServer(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
 	for _, args := range [][]string{{"--input", `{"limit":0}`}, {"--input", `{"limit":1001}`}, {"--select", "handle", "--where-expr", "gramps_id in Env.IDS"}} {
-		start := len(fake.Requests())
+		start := len(commandRequests(fake.Requests()))
 		_, _, err := execute(t, "", append(slices.Clone(base), append([]string{"people", "query", "--count=false"}, args...)...)...)
-		if ExitCode(err) != ExitUsage || len(fake.Requests()) != start+1 || args[0] == "--select" && !strings.Contains(err.Error(), "unknown Env value: Env.IDS") {
+		if ExitCode(err) != ExitUsage || len(commandRequests(fake.Requests())) != start+1 || args[0] == "--select" && !strings.Contains(err.Error(), "unknown Env value: Env.IDS") {
 			t.Fatal("server query rejection lost its input category or message", args, err, fake.Requests()[start:])
 		}
 	}

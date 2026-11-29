@@ -19,6 +19,9 @@ func TestNativeKinshipNamesAncestorsUnknownFieldsAndBounds(t *testing.T) {
 			setEnv(t, "GRAMPS_TOKEN", "token")
 			calls := []string{}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if serveServerVersion(t, w, r) {
+					return
+				}
 				calls = append(calls, r.Method+" "+r.URL.Path)
 				serveKinshipFixture(t, mode, w, r)
 			}))

@@ -169,6 +169,9 @@ func TestRecordCommandsAndSearch(t *testing.T) {
 	var path string
 	var query url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		path, query = r.URL.Path, r.URL.Query()
 		if r.Header.Get("Authorization") != "Bearer external-token" {
 			t.Error("missing token")
@@ -261,6 +264,9 @@ func TestGenericAPI(t *testing.T) {
 	cleanEnvironment(t)
 	var method, body, authorization string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		method, authorization = r.Method, r.Header.Get("Authorization")
 		var buffer bytes.Buffer
 		testcheck.Check(t).Result(buffer.ReadFrom(r.Body))
@@ -352,6 +358,9 @@ func TestCLIRequestsUseSuppliedVersion(t *testing.T) {
 	cleanEnvironment(t)
 	const version = "v1.2.3-4-gabcdef"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if got := r.Header.Get("User-Agent"); got != "grmps/"+version {
 			t.Errorf("User-Agent = %q; want grmps/%s", got, version)
 		}

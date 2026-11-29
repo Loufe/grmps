@@ -60,6 +60,9 @@ func TestSavedFilterAndTypeDiscovery(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "fake")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.Method != "GET" {
 			t.Error("discovery attempted mutation")
 		}

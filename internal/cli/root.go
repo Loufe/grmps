@@ -71,6 +71,10 @@ type Environment struct {
 	CGNDBURL string
 	// Scope narrows what the run may do; the zero value allows everything.
 	Scope Scope
+	// TokenVersions shares the server versions GRAMPS_TOKEN sessions read
+	// among the runs given it, such as grmps mcp's tool calls; Run makes one
+	// for itself when it is nil.
+	TokenVersions *connect.TokenVersions
 }
 
 // ProcessEnvironment is this process's environment, OS configuration
@@ -280,7 +284,7 @@ func (a *app) outputWriteOutcome(cmd *cobra.Command, execution *write.OutcomeErr
 func (a *app) connection(timeout time.Duration) connect.Options {
 	options := connect.Options{
 		Getenv: a.env.Getenv, ConfigDir: a.env.ConfigDir, Account: a.account, ConfigPath: a.configPath, URL: a.serverURL,
-		Version: a.version, VerifiedVersion: schema.OpenAPIVersion, Timeout: timeout, LockTimeout: a.lockTimeout, Limits: a.limits, Diagnostics: a.notices,
+		Version: a.version, VerifiedVersion: schema.OpenAPIVersion, TokenVersions: a.env.TokenVersions, Timeout: timeout, LockTimeout: a.lockTimeout, Limits: a.limits, Diagnostics: a.notices,
 	}
 	if a.reporter != nil && a.verbose {
 		options.OnRequest = a.reporter.request

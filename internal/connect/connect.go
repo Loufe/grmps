@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Loufe/grmps/internal/config"
@@ -43,14 +44,18 @@ type Options struct {
 	// Version names the CLI to the server, and VerifiedVersion is the Gramps
 	// Web API version it is verified against.
 	Version, VerifiedVersion string
+	// TokenVersions shares the server versions GRAMPS_TOKEN sessions read
+	// among the clients given it; nil reads one per client.
+	TokenVersions *TokenVersions
 	// Timeout bounds each request; LockTimeout bounds each wait for the session or write lock.
 	Timeout, LockTimeout time.Duration
 	// Anonymous makes Client and Runtime open clients without credentials.
 	Anonymous bool
 	// OnRequest observes every request a client sends.
 	OnRequest func(gramps.RequestMetric)
-	// Diagnostics receives notices: waits for the write lock and the warning
-	// before a sign-in sends a password over plain HTTP.
+	// Diagnostics receives notices: waits for the write lock, the warning
+	// before a sign-in sends a password over plain HTTP and the warning about
+	// a server version grmps is not verified against.
 	Diagnostics io.Writer
 	// Operation names the write lock owner's command and Limits bound the
 	// writes of a runtime.
@@ -263,7 +268,7 @@ func (o Options) open(ctx context.Context) (*gramps.Client, gramps.Writer, error
 	switch token := o.externalToken(); {
 	case o.Anonymous:
 	case token != "":
-		config.Session.Tokens.Access = token
+		config.Session.Tokens.Access, config.ReadVersion = token, o.tokenVersion(server)
 	case pair != nil:
 		config, err = login.signedIn(ctx, server, *pair)
 	default:
@@ -273,6 +278,50 @@ func (o Options) open(ctx context.Context) (*gramps.Client, gramps.Writer, error
 		return nil, gramps.Writer{}, err
 	}
 	return o.newClient(config)
+}
+
+// TokenVersions holds the server versions that GRAMPS_TOKEN sessions read,
+// so the runs that share it, such as grmps mcp's tool calls, read each
+// server's version once. The zero value is ready to use.
+type TokenVersions struct {
+	// mu is held across a read, so concurrent first uses read once; the
+	// request timeout bounds the wait.
+	mu       sync.Mutex
+	versions map[string]string
+}
+
+// tokenVersion gives a GRAMPS_TOKEN client, which never signs in or
+// refreshes, the version of server before its first request, read once per
+// TokenVersions: an older server is refused as at a sign-in, and another
+// release warns when first read (docs/design.md#rules).
+func (o Options) tokenVersion(server string) func(context.Context, func(context.Context) (string, error)) (string, error) {
+	versions := cmp.Or(o.TokenVersions, &TokenVersions{})
+	return func(ctx context.Context, read func(context.Context) (string, error)) (string, error) {
+		versions.mu.Lock()
+		defer versions.mu.Unlock()
+		if version, ok := versions.versions[server]; ok {
+			return version, nil
+		}
+		version, err := read(ctx)
+		if err != nil {
+			return "", err
+		}
+		o.warnVersion("", version)
+		if versions.versions == nil {
+			versions.versions = map[string]string{}
+		}
+		versions.versions[server] = version
+		return version, nil
+	}
+}
+
+// warnVersion prints gramps.VersionNote as a warning when the server's
+// version is first recorded or changes from previous.
+func (o Options) warnVersion(previous, version string) {
+	if note := gramps.VersionNote(version, o.VerifiedVersion); version != previous && note != "" && o.Diagnostics != nil {
+		// The warning is advisory; a closed diagnostics stream must not stop the command.
+		_, _ = fmt.Fprintf(o.Diagnostics, "Warning: %s.\n", note)
+	}
 }
 
 // Login is the selected session file and the login saved in it.
@@ -374,14 +423,10 @@ func (l *Login) CheckServer(ctx context.Context, client *gramps.Client) error {
 	return err
 }
 
-// record keeps the server version read with the login's tokens and prints
-// gramps.VersionNote as a warning when the version is first recorded or
-// changes (docs/design.md#rules).
+// record keeps the server version read with the login's tokens, with the
+// warning when it is first recorded or changes (docs/design.md#rules).
 func (l *Login) record(version string) {
-	if note := gramps.VersionNote(version, l.options.VerifiedVersion); version != l.ServerVersion && note != "" && l.options.Diagnostics != nil {
-		// The warning is advisory; a closed diagnostics stream must not stop the command.
-		_, _ = fmt.Fprintf(l.options.Diagnostics, "Warning: %s.\n", note)
-	}
+	l.options.warnVersion(l.ServerVersion, version)
 	l.ServerVersion = version
 }
 

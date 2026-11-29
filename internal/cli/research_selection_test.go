@@ -33,7 +33,7 @@ func TestShowManyPeopleCollectsDistinctLinkedRecordsAcrossAllRoots(t *testing.T)
 			t.Fatal("cross-root batching changed order, roles or evidence", view)
 		}
 	}
-	assertResearchBatches(t, fake.Requests(), map[string]int{"people": 2, "families": 1, "events": 1, "places": 1, "citations": 1, "sources": 1, "repositories": 1, "notes": 1})
+	assertResearchBatches(t, commandRequests(fake.Requests()), map[string]int{"people": 2, "families": 1, "events": 1, "places": 1, "citations": 1, "sources": 1, "repositories": 1, "notes": 1})
 }
 
 func TestShowManyFamiliesApplyEachSectionBoundBeforeCombinedReads(t *testing.T) {
@@ -59,7 +59,7 @@ func TestShowManyFamiliesApplyEachSectionBoundBeforeCombinedReads(t *testing.T) 
 			t.Fatal("native reference metadata lost", view)
 		}
 	}
-	assertResearchBatches(t, fake.Requests(), map[string]int{"families": 1, "people": 1, "events": 1, "citations": 1, "notes": 1, "media": 1})
+	assertResearchBatches(t, commandRequests(fake.Requests()), map[string]int{"families": 1, "people": 1, "events": 1, "citations": 1, "notes": 1, "media": 1})
 }
 
 func TestShowManyIncomingEvidenceRespectsEachRootsSelectedOwners(t *testing.T) {
@@ -82,7 +82,7 @@ func TestShowManyIncomingEvidenceRespectsEachRootsSelectedOwners(t *testing.T) {
 	if views[1].Obj("participants").Str("total") != "2" || views[1]["sections_complete"] != false {
 		t.Fatal("incoming boundary lost", views[1])
 	}
-	assertResearchBatches(t, fake.Requests(), map[string]int{"events": 1, "events backlinks": 1, "people": 1, "citations": 1})
+	assertResearchBatches(t, commandRequests(fake.Requests()), map[string]int{"events": 1, "events backlinks": 1, "people": 1, "citations": 1})
 }
 
 func TestShowManyHierarchiesBatchEachDepthAndKeepUnreadBoundaries(t *testing.T) {
@@ -101,7 +101,7 @@ func TestShowManyHierarchiesBatchEachDepthAndKeepUnreadBoundaries(t *testing.T) 
 	// Each depth reads its places in one batch, with backlinks only for the
 	// roots, since parents are followed only upward; repeated roots and
 	// rendering reuse them.
-	assertResearchBatches(t, fake.Requests(), map[string]int{"places": 2, "places backlinks": 1})
+	assertResearchBatches(t, commandRequests(fake.Requests()), map[string]int{"places": 2, "places backlinks": 1})
 }
 
 func TestShowCompleteHierarchyKeepsAnEmptyBoundaryList(t *testing.T) {
