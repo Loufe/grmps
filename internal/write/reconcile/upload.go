@@ -159,7 +159,7 @@ func bindVerifiedUpload(ctx context.Context, client *gramps.Client, path string,
 // uploadResults includes new dispatches even when their identity or bytes could
 // not be verified. Previously saved uploads belong to earlier invocations.
 func uploadResults(before, after []planmodel.SavedUpload) planmodel.Outcome {
-	outcome := write.Unchanged()
+	records := []planmodel.Outcome{}
 	for i, upload := range after {
 		previous := before[i]
 		if previous.Sent == upload.Sent && previous.Handle == upload.Handle && previous.Verified == upload.Verified || !upload.Sent {
@@ -169,9 +169,9 @@ func uploadResults(before, after []planmodel.SavedUpload) planmodel.Outcome {
 		if upload.Verified {
 			record = write.Receipt(write.Step{Type: resource.Media, After: upload.Original}, upload.Original, true)
 		}
-		outcome = write.CombineOutcomes(outcome, planmodel.Single(record))
+		records = append(records, planmodel.Single(record))
 	}
-	return outcome
+	return write.Unchanged().Add(records...)
 }
 
 func bindUpload(plan *planmodel.Reconciliation, index int) error {

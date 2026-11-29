@@ -50,7 +50,7 @@ func attachEventFlags(cmd *cobra.Command, options *eventLinkFlags, subjects bool
 	enumFlag(cmd, &options.Primary, "primary", "", "Main event to select for person subjects, preserving alternate events", []string{"birth", "death"})
 }
 
-const eventAttachHelp = "Link an existing event with the selected --role, keeping existing links. --primary birth or death also makes it the person's main birth or death event; other events of that type stay linked."
+const eventAttachHelp = "Link an existing event with the selected --role, keeping existing links. --primary birth or death also makes it the person's main birth or death event; other events of that type stay linked. With --primary, a person's link to the event with the Unknown role, as clear-primary leaves it, becomes Primary, keeping its citations and notes."
 
 const eventAttachExample = "  grmps events attach E0001 --to person:I0001 --role Witness --dry-run"
 

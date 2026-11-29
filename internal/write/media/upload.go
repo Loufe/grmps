@@ -170,11 +170,10 @@ func mediaWorkflowFailure(stage string, err error, outcome planmodel.Outcome, cr
 	result := outcome
 	var execution *write.OutcomeError
 	if errors.As(err, &execution) {
-		result = write.CombineOutcomes(result, execution.Result)
+		result = result.Add(execution.Result)
 	}
 	result = result.Failed()
 	result.Recovery = []string{fmt.Sprintf("Resume media upload %q --resume %s with the same metadata and attachment flags", file, handle)}
-	result = write.DedupAffected(result)
 	diff := write.ExecutionDiff(err)
 	if creation != nil {
 		_, diff = write.EffectResults(write.MergeEffects([]planmodel.RecordEffect{*creation}, effects))
@@ -347,7 +346,7 @@ func previewMediaUpload(o UploadOptions, original resource.MediaOriginal, plan m
 		return write.Result{}, err
 	}
 	steps := append([]write.Step{{Type: resource.Media, Before: plan.before, After: plan.after}}, links...)
-	preview, err := write.Preview(steps)
+	preview, err := write.PreviewPlanned(steps, nil, "")
 	if err != nil {
 		return write.Result{}, err
 	}
@@ -380,12 +379,11 @@ func completedMediaUpload(ctx context.Context, o UploadOptions, before resource.
 	if len(steps) > 0 && steps[0].Type == resource.Media {
 		stored, rendered = execution.Records[0], steps[0].After
 	}
-	outcome = write.CombineOutcomes(outcome, execution.Outcome)
+	outcome = outcome.Add(execution.Outcome)
 	diff := execution.Diff
 	if creation != nil {
 		diff = createdMediaDiff(stored, diff)
 	}
-	outcome = write.DedupAffected(outcome)
 	observe.Emit(ctx, observe.Event{Kind: "progress", Message: "Media: workflow complete"})
 	summary := UploadSummary{RecordRef: resource.RefOf(resource.Media, rendered), FileVerification: verification, Linked: o.To, Detail: resource.Media.Summary().Detail(rendered)}
 	return write.Result{Value: summary, Record: stored, Outcome: outcome, Diff: diff}

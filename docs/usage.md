@@ -79,10 +79,12 @@ grmps people items I1 --list alternate_names
 grmps people edit-item I1 --list alternate_names --select sha256:... --add citation_list=C1
 ```
 
-Events attach to people and families with a role. Detaching removes one role, and removing a selected birth or death needs `--clear-primary`; `people clear-primary` unsets a selection without removing references. Because the server recalculates a person's primary birth and death from event roles, the CLI refuses person writes that would change a reviewed selection (see [person primary events](design.md#server-gaps)).
+Events attach to people and families with a role. Detaching removes one role. To replace a person's selected birth or death, select the event to keep with `people attach-event --primary`, then detach the other; `--clear-primary` instead leaves none selected, and `people clear-primary` unsets a selection without removing references. Because the server recalculates a person's primary birth and death from event roles, the CLI refuses person writes that would change a reviewed selection (see [person primary events](design.md#server-gaps)).
 
 ```sh
 grmps events detach E0001 --from person:I0001 --role Witness --dry-run
+grmps people attach-event I0001 --event E0002 --primary death
+grmps people detach-event I0001 --event E0001 --dry-run
 grmps people clear-primary I0001 --primary birth --dry-run
 ```
 

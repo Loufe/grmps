@@ -280,42 +280,37 @@ func (initial invocationStart) outcome(plan planmodel.Reconciliation, path strin
 		steps = append(steps, write.Step{Type: step.Type, Before: step.Before, After: step.After})
 		stored = append(stored, step.Stored)
 	}
-	outcome := write.Unchanged()
 	invocationEffects := effectsSince(initial.effects, plan.NativeEffects)
 	effectOutcome, _ := write.EffectResults(invocationEffects)
-	outcome = write.CombineOutcomes(outcome, effectOutcome)
+	parts := []planmodel.Outcome{effectOutcome}
+	native := make(map[[2]string]bool, len(invocationEffects))
+	for _, effect := range invocationEffects {
+		native[[2]string{effect.Type.Name, effect.Handle}] = true
+	}
 	for i, step := range steps {
-		native := false
-		for _, effect := range invocationEffects {
-			if effect.Type == step.Type && effect.Handle == step.After.Str("handle") {
-				native = true
-			}
-		}
-		if !native {
-			outcome = write.CombineOutcomes(outcome, write.Written(step, stored[i]))
+		if !native[[2]string{step.Type.Name, step.After.Str("handle")}] {
+			parts = append(parts, write.Written(step, stored[i]))
 		}
 	}
-	outcome.DiffComplete = plan.NativeDiffComplete
 	for _, family := range plan.Families[initial.families:plan.FamiliesCompleted] {
-		native := false
-		for _, effect := range invocationEffects {
-			if effect.Type == resource.Families && effect.Handle == family.After.Str("handle") {
-				native = true
-			}
-		}
-		if !native {
-			outcome = write.CombineOutcomes(outcome, write.Written(write.Step{Type: resource.Families, Before: family.Before, After: family.After}, family.Stored))
+		if !native[[2]string{resource.Families.Name, family.After.Str("handle")}] {
+			parts = append(parts, write.Written(write.Step{Type: resource.Families, Before: family.Before, After: family.After}, family.Stored))
 		}
 	}
-	outcome = write.CombineOutcomes(outcome, uploadResults(initial.uploads, plan.Uploads))
+	parts = append(parts, uploadResults(initial.uploads, plan.Uploads))
 	for _, saved := range plan.Merges[initial.merges:plan.MergesCompleted] {
-		outcome = write.CombineOutcomes(outcome, *saved.Outcome)
+		parts = append(parts, *saved.Outcome)
 	}
+	var execution *write.OutcomeError
+	if errors.As(err, &execution) {
+		parts = append(parts, execution.Result)
+	}
+	// Effects and receipts carry no diff completeness, so the saved native
+	// diff's is the value later parts may lower.
+	outcome := write.Unchanged()
+	outcome.DiffComplete = plan.NativeDiffComplete
+	outcome = outcome.Add(parts...)
 	if err != nil {
-		var execution *write.OutcomeError
-		if errors.As(err, &execution) {
-			outcome = write.CombineOutcomes(outcome, execution.Result)
-		}
 		outcome = outcome.Failed()
 		resume := "Resume reconcile apply with the same plan file " + path
 		if plan.MergesCompleted < len(plan.Merges) && plan.Merges[plan.MergesCompleted].Pending != nil {
@@ -324,5 +319,5 @@ func (initial invocationStart) outcome(plan planmodel.Reconciliation, path strin
 			outcome.Recovery = []string{resume}
 		}
 	}
-	return write.DedupAffected(outcome)
+	return outcome
 }

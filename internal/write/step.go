@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
@@ -156,6 +157,78 @@ func Preview(steps []Step) (StepsPreview, error) {
 		preview.Steps = append(preview.Steps, item)
 	}
 	return preview, nil
+}
+
+// PreviewPlanned previews steps, their result record and review hash for a
+// plan that is prepared again when it runs, naming each record a step creates
+// created:N after its step: Create picks a new handle at each preparation. A
+// saved plan, whose handles apply uses, previews with Preview.
+func PreviewPlanned(steps []Step, record resource.Object, hash string) (StepsPreview, error) {
+	steps, record, err := nameCreated(steps, record)
+	if err != nil {
+		return StepsPreview{}, err
+	}
+	preview, err := Preview(steps)
+	preview.ReviewHash, preview.Record = hash, record
+	return preview, err
+}
+
+// createdNames maps the handle of each record a step creates to created:N,
+// N the step's position.
+func createdNames(steps []Step) map[string]string {
+	names := map[string]string{}
+	for i, step := range steps {
+		if step.Before == nil {
+			names[step.After.Str("handle")] = fmt.Sprintf("created:%d", i)
+		}
+	}
+	return names
+}
+
+// nameCreated renames created records as createdNames does wherever steps and
+// record hold their handles.
+func nameCreated(steps []Step, record resource.Object) ([]Step, resource.Object, error) {
+	names := createdNames(steps)
+	named := slices.Clone(steps)
+	var err error
+	for i := range named {
+		if named[i].Before, err = renamed(named[i].Before, names); err != nil {
+			return nil, nil, err
+		}
+		if named[i].After, err = renamed(named[i].After, names); err != nil {
+			return nil, nil, err
+		}
+	}
+	record, err = renamed(record, names)
+	return named, record, err
+}
+
+// renamed copies record with every string value found in names replaced.
+func renamed(record resource.Object, names map[string]string) (resource.Object, error) {
+	owned, err := resource.Clone(record)
+	if err != nil {
+		return nil, err
+	}
+	var rename func(any) any
+	rename = func(value any) any {
+		switch value := value.(type) {
+		case string:
+			if name, found := names[value]; found {
+				return name
+			}
+		case map[string]any:
+			for key, child := range value {
+				value[key] = rename(child)
+			}
+		case []any:
+			for i, child := range value {
+				value[i] = rename(child)
+			}
+		}
+		return value
+	}
+	rename(map[string]any(owned))
+	return owned, nil
 }
 
 func personInvariants(after resource.Object, changes []resource.Object) *PersonInvariants {

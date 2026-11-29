@@ -117,7 +117,7 @@ func intendedFields(step Step) (resource.Object, error) {
 // EffectResults reports the outcome and diff of each effect. Unknown effects
 // are uncertain; their diff shows the planned change.
 func EffectResults(effects []planmodel.RecordEffect) (planmodel.Outcome, []planmodel.RecordDiff) {
-	outcome := Unchanged()
+	receipts := make([]planmodel.Outcome, 0, len(effects))
 	diffs := []planmodel.RecordDiff{}
 	for _, effect := range effects {
 		kind := effect.Type
@@ -145,9 +145,9 @@ func EffectResults(effects []planmodel.RecordEffect) (planmodel.Outcome, []planm
 			diff.Uncertain = effect.Unknown
 			diffs = append(diffs, diff)
 		}
-		outcome = CombineOutcomes(outcome, planmodel.Single(receipt))
+		receipts = append(receipts, planmodel.Single(receipt))
 	}
-	return outcome, diffs
+	return Unchanged().Add(receipts...), diffs
 }
 
 // MergeEffects folds later effects into earlier ones, keeping each record's

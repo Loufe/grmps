@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -48,6 +49,32 @@ func TestEventDetachRemapsPrimaryIndexesAndPreservesEvidence(t *testing.T) {
 	executeImport(t, base, "people", "clear-primary", "I1", "--primary", "both")
 	if len(mutations(fake.Requests()[start:])) != 0 {
 		t.Fatal("repeat clear wrote")
+	}
+}
+
+func TestAttachPrimaryReselectsTheMainEventBeforeItsDuplicateIsDetached(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "citations", `{"handle":"c","gramps_id":"C1"}`)
+	fake.SeedJSON(t, "events", `{"handle":"a","gramps_id":"E1","type":"Death"}`)
+	fake.SeedJSON(t, "events", `{"handle":"b","gramps_id":"E2","type":"Death"}`)
+	fake.SeedJSON(t, "people", `{"handle":"p","gramps_id":"I1","birth_ref_index":-1,"death_ref_index":0,"event_ref_list":[{"ref":"b","role":"Primary"},{"ref":"a","role":"Primary","citation_list":["c"]}]}`)
+	if _, _, err := execute(t, "", append(base, "people", "detach-event", "I1", "--event", "E2")...); err == nil || !strings.Contains(err.Error(), "people attach-event --primary death") {
+		t.Fatal("the refusal did not name the selection that keeps another death", err)
+	}
+	executeImport(t, base, "people", "attach-event", "I1", "--event", "E1", "--primary", "death")
+	executeImport(t, base, "people", "detach-event", "I1", "--event", "E2")
+	if person := fake.Record(resource.People, "p"); person.Str("death_ref_index") != "0" || fmt.Sprint(person["event_ref_list"]) != "[map[citation_list:[c] ref:a role:Primary]]" {
+		t.Fatal("the alternate was not kept as the main death", person)
+	}
+	executeImport(t, base, "people", "clear-primary", "I1", "--primary", "death")
+	executeImport(t, base, "people", "attach-event", "I1", "--event", "E1", "--primary", "death")
+	if person := fake.Record(resource.People, "p"); person.Str("death_ref_index") != "0" || fmt.Sprint(person["event_ref_list"]) != "[map[citation_list:[c] ref:a role:Primary]]" {
+		t.Fatal("selecting a demoted death added a reference instead of promoting it with its citations", person)
+	}
+	fake.SeedJSON(t, "people", `{"handle":"p","gramps_id":"I1","birth_ref_index":-1,"death_ref_index":-1,"event_ref_list":[{"ref":"a","role":"Unknown"},{"ref":"a","role":"Unknown","private":true}]}`)
+	if _, _, err := execute(t, "", append(base, "people", "attach-event", "I1", "--event", "E1", "--primary", "death")...); err == nil || !strings.Contains(err.Error(), "people items I1 --list event_ref_list") {
+		t.Fatal("two Unknown references were not refused with the route to remove one", err)
 	}
 }
 

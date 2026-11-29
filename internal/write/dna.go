@@ -142,7 +142,16 @@ func (runtime Runtime) DNAMatch(ctx context.Context, o DNAMatchOptions) (DNAResu
 		plan, err = prepareDNAMatch(ctx, client, o)
 		return plan.Mutation, plan.Hash, err
 	})
-	return DNAResult{MutationResult: result, Validation: DNAMatchReport{AssociationIndex: plan.Index, Segments: plan.Segments, Notes: plan.Notes}}, err
+	notes := slices.Clone(plan.Notes)
+	if result.Preview != nil {
+		names := createdNames(plan.Mutation.Steps)
+		for i, note := range notes {
+			if name, found := names[note.Handle]; found {
+				notes[i].Handle = name
+			}
+		}
+	}
+	return DNAResult{MutationResult: result, Validation: DNAMatchReport{AssociationIndex: plan.Index, Segments: plan.Segments, Notes: notes}}, err
 }
 
 func prepareDNAMatch(ctx context.Context, client *gramps.Client, o DNAMatchOptions) (dnaMatchPlan, error) {

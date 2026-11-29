@@ -192,12 +192,8 @@ func NameSettings(ctx context.Context, runtime write.Runtime, options NameSettin
 		},
 		Stale: "person, tree or installed name formats changed since review; no write sent",
 		Preview: func(plan NameSettingsPlan, hash string) (write.MutationResult, error) {
-			preview, err := write.Preview(plan.Mutation.Steps)
-			if err != nil {
-				return write.MutationResult{}, err
-			}
-			preview.ReviewHash, preview.Record = hash, plan.Mutation.Result.Record
-			return write.MutationResult{Preview: nameSettingsPreview{StepsPreview: preview, Formats: plan.Formats}}, nil
+			preview, err := write.PreviewPlanned(plan.Mutation.Steps, plan.Mutation.Result.Record, hash)
+			return write.MutationResult{Preview: nameSettingsPreview{StepsPreview: preview, Formats: plan.Formats}}, err
 		},
 		Send: func(ctx context.Context, session *write.Session, plan NameSettingsPlan) (write.MutationResult, error) {
 			execution, err := session.Execute(ctx, plan.Mutation.Steps)

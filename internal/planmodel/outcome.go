@@ -1,6 +1,8 @@
 package planmodel
 
 import (
+	"slices"
+
 	"github.com/Loufe/grmps/internal/resource"
 )
 
@@ -62,6 +64,72 @@ type Record struct {
 // whole outcome's.
 func Single(r Record, recovery ...string) Outcome {
 	return Outcome{Outcome: r.Outcome, Affected: []Record{r}, Verified: r.Verified, Recovery: recovery}
+}
+
+// Add combines parts, later parts of the same workflow in order, into o in
+// one pass. A record several parts affected appears once, at its first
+// position: it is uncertain if any part left it so, verified only if every
+// part verified it, keeps a creation unless a later part deleted it, keeps its
+// outcome when a later part left it unchanged and lists every changed field.
+// A record without a handle is an uncertain creation, at which every workflow
+// stops, so it is one record of its type.
+func (o Outcome) Add(parts ...Outcome) Outcome {
+	affected := make([]Record, 0, len(o.Affected))
+	positions := make(map[[2]string]int, len(o.Affected))
+	record := func(r Record) {
+		key := [2]string{r.Type, r.Handle}
+		if i, found := positions[key]; found {
+			affected[i] = affected[i].add(r)
+			return
+		}
+		positions[key] = len(affected)
+		affected = append(affected, r)
+	}
+	for _, r := range o.Affected {
+		record(r)
+	}
+	for _, next := range parts {
+		for _, r := range next.Affected {
+			record(r)
+		}
+		o.Recovery = append(o.Recovery, next.Recovery...)
+		if next.DiffComplete != nil && (o.DiffComplete == nil || !*next.DiffComplete) {
+			o.DiffComplete = next.DiffComplete
+		}
+		o.Verified = o.Verified && next.Verified
+		switch {
+		case next.Outcome == Uncertain || o.Outcome == Uncertain:
+			o.Outcome = Uncertain
+		case next.Outcome == Partial || o.Outcome == Partial || !o.Verified && len(affected) > 0:
+			o.Outcome = Partial
+		case next.Outcome == Created || o.Outcome == Created:
+			o.Outcome = Created
+		case next.Outcome != Unchanged:
+			o.Outcome = next.Outcome
+		}
+	}
+	o.Affected = affected
+	return o
+}
+
+func (r Record) add(next Record) Record {
+	switch {
+	case r.Outcome == Uncertain || next.Outcome == Uncertain:
+		r.Outcome = Uncertain
+	case next.Outcome != Unchanged && (r.Outcome != Created || next.Outcome == Deleted):
+		r.Outcome = next.Outcome
+	}
+	r.Verified = r.Verified && next.Verified
+	if next.GrampsID != "" {
+		r.GrampsID = next.GrampsID
+	}
+	r.Changed = slices.Clone(r.Changed)
+	for _, field := range next.Changed {
+		if !slices.Contains(r.Changed, field) {
+			r.Changed = append(r.Changed, field)
+		}
+	}
+	return r
 }
 
 // Failed marks the outcome of a workflow that stopped with an error: nothing

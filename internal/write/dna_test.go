@@ -70,7 +70,7 @@ func TestDNAMatchWorkflowStoresCitedEvidenceAndReportsNativeParse(t *testing.T) 
 		t.Fatal(err)
 	}
 	report := preview.Validation.(DNAMatchReport)
-	if report.AssociationIndex != 1 || report.Segments.Segments != 2 || len(report.Notes) != 1 || report.Notes[0].Segments != 2 || len(preview.Preview.(StepsPreview).Steps) != 3 {
+	if report.AssociationIndex != 1 || report.Segments.Segments != 2 || len(report.Notes) != 1 || report.Notes[0].Segments != 2 || !strings.HasPrefix(report.Notes[0].Handle, "created:") || len(preview.Preview.(StepsPreview).Steps) != 3 {
 		t.Fatal("preview lacks the native parse, read notes or planned evidence", preview)
 	}
 	options.DryRun, options.Expect = false, preview.Preview.(StepsPreview).ReviewHash
