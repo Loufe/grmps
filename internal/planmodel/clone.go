@@ -107,13 +107,13 @@ func (c *cloner) mergePlan(plan MergePlan) MergePlan {
 	plan.Survivor, plan.Other = c.object(plan.Survivor), c.object(plan.Other)
 	plan.Incoming = cloneEach(plan.Incoming, func(entry MergeIncoming) MergeIncoming {
 		entry.Record = c.object(entry.Record)
-		entry.SurvivorPaths, entry.OtherPaths = slices.Clone(entry.SurvivorPaths), slices.Clone(entry.OtherPaths)
+		entry.Paths = slices.Clone(entry.Paths)
 		return entry
 	})
 	plan.Discarded, plan.Blockers = slices.Clone(plan.Discarded), slices.Clone(plan.Blockers)
 	plan.Arguments = c.object(plan.Arguments)
 	plan.Media = clonePointer(plan.Media)
-	plan.Vitals = slices.Clone(plan.Vitals)
+	plan.Vitals, plan.VitalShifts = slices.Clone(plan.Vitals), slices.Clone(plan.VitalShifts)
 	return plan
 }
 

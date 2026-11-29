@@ -3,6 +3,7 @@ package contract_test
 import (
 	"bytes"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -34,7 +35,10 @@ func nativeMergePersonFixture(t *testing.T, s session, refs []any, birth, death 
 	return current
 }
 
-func nativeMerge(t *testing.T, s session, kind resource.Type, first, second string, accepted ...string) resource.Object {
+// nativeMerge merges second into first and returns the stored survivor and
+// the merge's preview, whose record_changes must count exactly the records
+// its transaction commits.
+func nativeMerge(t *testing.T, s session, kind resource.Type, first, second string, accepted ...string) (resource.Object, resource.Object) {
 	t.Helper()
 	preview := s.command(t, "", kind.Name, "merge", first, second, "--dry-run")
 	args := []string{kind.Name, "merge", first, second, "--expect", preview.Str("review_hash")}
@@ -48,7 +52,27 @@ func nativeMerge(t *testing.T, s session, kind resource.Type, first, second stri
 	if _, err := resource.Stored(t.Context(), s.client, kind, second); !resource.IsNotFound(err) {
 		t.Fatal("removed candidate still exists", err)
 	}
-	return s.stored(t, kind, first)
+	if committed := newestTransactionRecords(t, s); preview.Str("record_changes") != strconv.Itoa(committed) {
+		t.Fatal("merge preview counted", preview["record_changes"], "records, but its transaction committed", committed, preview["incoming"])
+	}
+	return s.stored(t, kind, first), preview
+}
+
+// newestTransactionRecords counts the distinct records the newest
+// transaction in history commits, leaving out reference map entries.
+func newestTransactionRecords(t *testing.T, s session) int {
+	t.Helper()
+	rows, err := resource.ReadJSON[[]resource.Object](t.Context(), s.client, "transactions/history/", url.Values{"sort": {"-id"}, "page": {"1"}, "pagesize": {"1"}}, "invalid transaction history")
+	if err != nil || len(rows) != 1 {
+		t.Fatal("cannot read the newest transaction", rows, err)
+	}
+	records := map[string]bool{}
+	for _, change := range resource.List(rows[0]["changes"]) {
+		if class := change.Str("obj_class"); slices.ContainsFunc(resource.Types, func(kind resource.Type) bool { return resource.Class(kind) == class }) {
+			records[class+"/"+change.Str("obj_handle")] = true
+		}
+	}
+	return len(records)
 }
 
 func TestNativeMergeContract(t *testing.T) {
@@ -76,11 +100,17 @@ func TestNativeMergeContract(t *testing.T) {
 		family1 := s.written(t, "", "families", "create", "--father", first.Str("handle"), "--mother", spouse.Str("handle"))
 		family2 := s.written(t, "", "families", "create", "--father", second.Str("handle"), "--mother", spouse.Str("handle"), "--child", child.Str("handle"))
 		s.command(t, "", "notes", "create", "--text", "Evidence", "--to", "person:"+second.Str("handle"))
-		merged := nativeMerge(t, s, resource.People, first.Str("handle"), second.Str("handle"))
+		merged, preview := nativeMerge(t, s, resource.People, first.Str("handle"), second.Str("handle"))
 		if len(resource.List(merged["alternate_names"])) == 0 || len(resource.HandleValues(merged, "family_list")) != 2 {
 			t.Fatal("names or families lost", merged)
 		}
+		attribute := preview.Obj("carried").Obj("attribute")
+		if attribute.Str("value") != second.Str("gramps_id") || resource.AttributeValue(merged, attribute.Str("type")) != second.Str("gramps_id") {
+			t.Fatal("predicted Merged Gramps ID attribute differs from the stored one", attribute, merged["attribute_list"])
+		}
+		// The family merge also commits both chosen parents.
 		nativeMerge(t, s, resource.Families, family1.Str("handle"), family2.Str("handle"))
+		checkNativePersonMergeNames(t, s, preview, merged)
 	})
 	t.Run("person selected birth and death references", func(t *testing.T) {
 		checkNativeMergeVitalSelections(t, s)
@@ -106,22 +136,7 @@ func TestNativeMergeContract(t *testing.T) {
 		nativeMerge(t, s, resource.Citations, c1.Str("handle"), c2.Str("handle"))
 	})
 	t.Run("duplicate event removal renumbers incoming vital selections", func(t *testing.T) {
-		for _, selectedBirth := range []int{0, 1} {
-			birth := s.written(t, "", "events", "create", "--type", "Birth", "--date", "1858-09-23")
-			duplicate := s.written(t, "", "events", "create", "--type", "Birth", "--date", "1858-09-23")
-			death := s.written(t, "", "events", "create", "--type", "Death", "--date", "1884-03-01")
-			note := s.written(t, "", "notes", "create", "--text", "Reference evidence")
-			ref := func(event resource.Object) map[string]any {
-				return map[string]any{"ref": event.Str("handle"), "role": "Primary", "private": true, "note_list": []any{note.Str("handle")}}
-			}
-			person := nativeMergePersonFixture(t, s, []any{ref(birth), ref(duplicate), ref(death)}, selectedBirth, 2)
-			nativeMerge(t, s, resource.Events, birth.Str("handle"), duplicate.Str("handle"))
-			current := s.stored(t, resource.People, person.Str("handle"))
-			wantRefs := resource.List(person["event_ref_list"])
-			if current.Str("birth_ref_index") != "0" || current.Str("death_ref_index") != "1" || !reflect.DeepEqual(current["event_ref_list"], []any{map[string]any(wantRefs[0]), map[string]any(wantRefs[2])}) {
-				t.Fatal("event merge changed selected handles, reference order or metadata", current)
-			}
-		}
+		checkNativeEventRemovalRenumbering(t, s)
 	})
 	t.Run("event merge reselects a collapsed vital selection", func(t *testing.T) {
 		checkNativeEventMergeReselection(t, s)
@@ -139,13 +154,47 @@ func TestNativeMergeContract(t *testing.T) {
 			case resource.Places:
 				first = s.written(t, "", kind.Name, "create", "--set", "title=Town", "--set", "name.value=Town")
 				second = s.written(t, "", kind.Name, "create", "--set", "title=Town", "--set", "name.value=Historical Town")
+				// Events of both places; the merge commits only those of the removed one.
+				for _, place := range []resource.Object{first, second, second} {
+					s.written(t, "", "events", "create", "--type", "Residence", "--date", "1880", "--place", place.Str("handle"))
+				}
 			}
-			nativeMerge(t, s, kind, first.Str("handle"), second.Str("handle"))
+			merged, preview := nativeMerge(t, s, kind, first.Str("handle"), second.Str("handle"))
+			if name := preview.Obj("carried").Str("alternate_name"); kind == resource.Places && (preview.Str("record_changes") != "4" || !slices.ContainsFunc(resource.List(merged["alt_names"]), func(alt resource.Object) bool { return alt.Str("value") == name && name != "" })) {
+				t.Fatal("place merge preview differs from the stored merge", preview, merged["alt_names"])
+			}
 		}
 	})
 	t.Run("identical media originals", func(t *testing.T) {
 		checkNativeMergeMediaOriginals(t, s)
 	})
+}
+
+func checkNativeEventRemovalRenumbering(t *testing.T, s session) {
+	t.Helper()
+	for _, selectedBirth := range []int{0, 1} {
+		birth := s.written(t, "", "events", "create", "--type", "Birth", "--date", "1858-09-23")
+		duplicate := s.written(t, "", "events", "create", "--type", "Birth", "--date", "1858-09-23")
+		death := s.written(t, "", "events", "create", "--type", "Death", "--date", "1884-03-01")
+		note := s.written(t, "", "notes", "create", "--text", "Reference evidence")
+		ref := func(event resource.Object) map[string]any {
+			return map[string]any{"ref": event.Str("handle"), "role": "Primary", "private": true, "note_list": []any{note.Str("handle")}}
+		}
+		person := nativeMergePersonFixture(t, s, []any{ref(birth), ref(duplicate), ref(death)}, selectedBirth, 2)
+		_, preview := nativeMerge(t, s, resource.Events, birth.Str("handle"), duplicate.Str("handle"))
+		current := s.stored(t, resource.People, person.Str("handle"))
+		predicted := map[string]string{"birth_ref_index": strconv.Itoa(selectedBirth), "death_ref_index": "2"}
+		for _, shift := range resource.List(preview["vital_shifts"]) {
+			predicted[shift.Str("field")] = shift.Str("to")
+		}
+		if predicted["birth_ref_index"] != current.Str("birth_ref_index") || predicted["death_ref_index"] != current.Str("death_ref_index") {
+			t.Fatal("predicted vital indexes differ from the stored ones", preview["vital_shifts"], current)
+		}
+		wantRefs := resource.List(person["event_ref_list"])
+		if current.Str("birth_ref_index") != "0" || current.Str("death_ref_index") != "1" || !reflect.DeepEqual(current["event_ref_list"], []any{map[string]any(wantRefs[0]), map[string]any(wantRefs[2])}) {
+			t.Fatal("event merge changed selected handles, reference order or metadata", current)
+		}
+	}
 }
 
 func checkNativeMergeVitalSelections(t *testing.T, s session) {
@@ -188,7 +237,7 @@ func checkNativeMergeVitalSelections(t *testing.T, s session) {
 			second := nativeMergePersonFixture(t, s, test.secondRefs, test.secondBirth, test.secondDeath)
 			preview := s.command(t, "", "people", "merge", first.Str("handle"), second.Str("handle"), "--dry-run")
 			vitals := resource.List(preview["vital_selections"])
-			if len(vitals) != 2 || vitals[0].Str("chosen_handle") != test.wantBirth || vitals[1].Str("chosen_handle") != test.wantDeath || vitals[0].Str("chosen_from") != test.wantBirthFrom || vitals[1].Str("chosen_from") != test.wantDeathFrom || fmt.Sprint(preview["discarded_fields"]) != fmt.Sprint(test.wantDiscard) || preview["can_apply"] != (len(test.wantDiscard) == 0 && !test.blocked) {
+			if len(vitals) != 2 || vitals[0].Str("chosen_handle") != test.wantBirth || vitals[1].Str("chosen_handle") != test.wantDeath || vitals[0].Str("chosen_from") != test.wantBirthFrom || vitals[1].Str("chosen_from") != test.wantDeathFrom || fmt.Sprint(discardedFields(preview)) != fmt.Sprint(test.wantDiscard) || preview["can_apply"] != (len(test.wantDiscard) == 0 && !test.blocked) {
 				t.Fatal("vital selection review differs", preview)
 			}
 			if test.blocked {
@@ -217,9 +266,39 @@ func checkNativeMergeVitalSelections(t *testing.T, s session) {
 					t.Fatal("rejected conflict review changed merge candidates")
 				}
 			}
-			merged := nativeMerge(t, s, resource.People, first.Str("handle"), second.Str("handle"), test.wantDiscard...)
+			merged, _ := nativeMerge(t, s, resource.People, first.Str("handle"), second.Str("handle"), test.wantDiscard...)
 			assertMergedNativeEventReferences(t, first, second, merged, test.wantBirth, test.wantDeath)
 		})
+	}
+}
+
+func discardedFields(preview resource.Object) []string {
+	fields := []string{}
+	for _, discard := range resource.List(preview["discarded"]) {
+		fields = append(fields, discard.Str("field"))
+	}
+	return fields
+}
+
+// checkNativePersonMergeNames checks the predicted alternate name of a merge
+// whose names differ, then that an equal name joins no alternate names.
+func checkNativePersonMergeNames(t *testing.T, s session, preview, merged resource.Object) {
+	t.Helper()
+	stored := func(merged resource.Object) []string {
+		names := []string{}
+		for _, name := range resource.List(merged["alternate_names"]) {
+			names = append(names, resource.NameText(name))
+		}
+		return names
+	}
+	if name := preview.Obj("carried").Str("alternate_name"); name == "" || !slices.Contains(stored(merged), name) {
+		t.Fatal("predicted alternate name differs from the stored ones", name, merged["alternate_names"])
+	}
+	first := s.written(t, "", "people", "create", "--given", "Ada", "--surname", "Example")
+	second := s.written(t, "", "people", "create", "--given", "Ada", "--surname", "Example")
+	merged, preview = nativeMerge(t, s, resource.People, first.Str("handle"), second.Str("handle"))
+	if name := preview.Obj("carried").Str("alternate_name"); name != "" || len(stored(merged)) != 0 {
+		t.Fatal("an equal name was predicted or stored as an alternate name", name, merged["alternate_names"])
 	}
 }
 
@@ -251,6 +330,9 @@ func checkNativeEventMergeReselection(t *testing.T, s session) {
 	current := s.stored(t, resource.People, person.Str("handle"))
 	if current.Str("birth_ref_index") != "0" || len(resource.List(current["event_ref_list"])) != 2 {
 		t.Fatal("pinned API no longer reselects the earlier birth; review the event merge blocker and the design.md gap", current)
+	}
+	if shifts := resource.List(preview["vital_shifts"]); len(shifts) != 1 || shifts[0].Str("field") != "birth_ref_index" || shifts[0].Str("to") != current.Str("birth_ref_index") {
+		t.Fatal("predicted birth selection differs from the stored one", shifts, current)
 	}
 }
 

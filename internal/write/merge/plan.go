@@ -1,11 +1,13 @@
 package merge
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/planmodel"
@@ -48,7 +50,7 @@ func PrepareSaved(ctx context.Context, client *gramps.Client, saved planmodel.Sa
 // for a plan bound to server and tree, so a planning lookup reviews planned
 // states and guards what it read, and a batch binds once.
 func PrepareWith(ctx context.Context, client *gramps.Client, lookup *resource.Lookup, server, tree string, kind resource.Type, survivorRef, otherRef string) (planmodel.MergePlan, error) {
-	plan := planmodel.MergePlan{Type: kind, Server: server, Tree: tree, Incoming: []planmodel.MergeIncoming{}, Discarded: []string{}, Blockers: []string{}, Arguments: resource.Object{}}
+	plan := planmodel.MergePlan{Type: kind, Server: server, Tree: tree, Incoming: []planmodel.MergeIncoming{}, VitalShifts: []planmodel.MergeVitalShift{}, Discarded: []string{}, Blockers: []string{}, Arguments: resource.Object{}}
 	if Lists[kind] == nil {
 		return plan, fmt.Errorf("%s does not support merging", kind.Name)
 	}
@@ -65,16 +67,17 @@ func PrepareWith(ctx context.Context, client *gramps.Client, lookup *resource.Lo
 	if survivor == other {
 		return plan, fmt.Errorf("merge candidates must be different records")
 	}
-	plan.Incoming, err = mergeIncoming(ctx, client, lookup, kind, survivor, other)
-	if err != nil {
+	if kind == resource.Families {
+		// The chosen parents are committed too, so select them first.
+		checkFamilyMerge(&plan)
+	}
+	if plan.Incoming, err = mergeIncoming(ctx, client, lookup, plan); err != nil {
 		return plan, err
 	}
 	plan.Discarded = discardedMergeFields(kind, plan.Survivor, plan.Other)
 	switch kind {
 	case resource.People:
-		err = checkPersonMerge(&plan)
-	case resource.Families:
-		checkFamilyMerge(&plan)
+		err = checkPersonMerge(ctx, client, &plan)
 	case resource.Events:
 		err = checkEventMerge(ctx, lookup, &plan)
 	case resource.Places:
@@ -91,41 +94,69 @@ func PrepareWith(ctx context.Context, client *gramps.Client, lookup *resource.Lo
 	return plan, nil
 }
 
-// mergeIncoming reads every record referencing either candidate, in handle
-// order, with the paths that reference each.
-func mergeIncoming(ctx context.Context, client *gramps.Client, lookup *resource.Lookup, kind resource.Type, survivor, other string) ([]planmodel.MergeIncoming, error) {
-	incoming := map[string]resource.Reference{}
-	for _, handle := range []string{survivor, other} {
-		refs, err := resource.Incoming(ctx, client, kind, handle)
-		if err != nil {
-			return nil, err
-		}
-		for _, ref := range refs {
-			incoming[ref.Type.Name+"/"+ref.Handle] = ref
+// Committed decides which records besides the candidates merging plan.Other
+// into plan.Survivor commits, from backlinks, the records referencing the
+// removed record when the merge runs, each mapped through resolve when it is
+// not nil. Every Gramps merge query commits the survivor after
+// phoenix.merge(titanic), then each record referencing the removed record,
+// and removes the other, in one transaction. Most commit each record
+// find_backlink_handles(old_handle) returns (Gramps 6.0.8
+// gramps/gen/merge/mergeeventquery.py:59-98, mergeplacequery.py:60-95,
+// mergesourcequery.py:61-81, mergecitationquery.py:70-125,
+// mergerepositoryquery.py:59-79, mergemediaquery.py:59-104,
+// mergenotequery.py:68-122); the person and family queries filter those
+// backlinks to Person and Note records and reach the families and children
+// referencing the removed record through separate loops
+// (mergepersonquery.py:149-207, mergefamilyquery.py:194-223), and a family
+// merge also commits its chosen father and mother. A record referencing only
+// the survivor is never committed. The references are distinct and in type
+// and handle order.
+func Committed(plan planmodel.MergePlan, backlinks []resource.Reference, resolve func(resource.Reference) resource.Reference) []resource.Reference {
+	refs := slices.Clone(backlinks)
+	for _, field := range []string{"phoenix_father_handle", "phoenix_mother_handle"} {
+		if parent := plan.Arguments.Str(field); parent != "" {
+			refs = append(refs, resource.Reference{Type: resource.People, Handle: parent})
 		}
 	}
-	byType := map[resource.Type][]string{}
-	for _, ref := range incoming {
-		byType[ref.Type] = append(byType[ref.Type], ref.Handle)
-	}
-	for _, t := range slices.SortedFunc(maps.Keys(byType), resource.Type.Compare) {
-		slices.Sort(byType[t])
-		if err := lookup.Batch(ctx, t, byType[t]); err != nil {
-			return nil, err
+	candidates := []resource.Reference{{Type: plan.Type, Handle: plan.Survivor.Str("handle")}, {Type: plan.Type, Handle: plan.Other.Str("handle")}}
+	committed := []resource.Reference{}
+	for _, ref := range refs {
+		if resolve != nil {
+			ref = resolve(ref)
 		}
+		if !slices.Contains(candidates, ref) && !slices.Contains(committed, ref) {
+			committed = append(committed, ref)
+		}
+	}
+	slices.SortFunc(committed, func(a, b resource.Reference) int {
+		return cmp.Or(a.Type.Compare(b.Type), strings.Compare(a.Handle, b.Handle))
+	})
+	return committed
+}
+
+// mergeIncoming reads the records the merge commits besides the candidates,
+// with the paths that reference the removed record.
+func mergeIncoming(ctx context.Context, client *gramps.Client, lookup *resource.Lookup, plan planmodel.MergePlan) ([]planmodel.MergeIncoming, error) {
+	kind, other := plan.Type, plan.Other.Str("handle")
+	backlinks, err := resource.Incoming(ctx, client, kind, other)
+	if err != nil {
+		return nil, err
+	}
+	refs := Committed(plan, backlinks, nil)
+	if err := lookup.BatchReferences(ctx, refs); err != nil {
+		return nil, err
 	}
 	entries := []planmodel.MergeIncoming{}
-	for _, key := range slices.Sorted(maps.Keys(incoming)) {
-		ref := incoming[key]
+	for _, ref := range refs {
 		record, err := lookup.ByHandle(ctx, ref.Type, ref.Handle)
 		if err != nil {
 			return nil, err
 		}
-		first, second := resource.ReferenceLocations(record, kind, survivor), resource.ReferenceLocations(record, kind, other)
-		if len(first)+len(second) == 0 {
+		paths := resource.ReferenceLocations(record, kind, other)
+		if len(paths) == 0 && slices.Contains(backlinks, ref) {
 			return nil, fmt.Errorf("cannot locate authoritative backlink in %s %s; no merge sent", ref.Type.Singular, ref.Handle)
 		}
-		entries = append(entries, planmodel.MergeIncoming{Type: ref.Type, Record: record, SurvivorPaths: first, OtherPaths: second})
+		entries = append(entries, planmodel.MergeIncoming{Type: ref.Type, Record: record, Paths: paths})
 	}
 	return entries, nil
 }
@@ -165,8 +196,16 @@ func discardedMergeFields(kind resource.Type, survivor, other resource.Object) [
 }
 
 // checkPersonMerge blocks merges that would duplicate external identities,
-// invalidate a family's parents or lose vital selections.
-func checkPersonMerge(plan *planmodel.MergePlan) error {
+// invalidate the parents of a family referencing the removed person or lose
+// vital selections, and notes whether the removed person is the home person,
+// which the merge moves to the survivor (Gramps 6.0.8
+// gramps/gen/merge/mergepersonquery.py:200-205).
+func checkPersonMerge(ctx context.Context, client *gramps.Client, plan *planmodel.MergePlan) error {
+	metadata, err := endpoint.ServerMetadata(ctx, client)
+	if err != nil {
+		return err
+	}
+	plan.HomePerson = metadata.Str("default_person") == plan.Other.Str("handle")
 	kind := resource.People
 	survivor, other := plan.Survivor.Str("handle"), plan.Other.Str("handle")
 	plan.Arguments["family_merger"] = false

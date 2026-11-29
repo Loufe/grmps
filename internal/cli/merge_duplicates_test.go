@@ -154,9 +154,9 @@ func TestCitationDuplicateMergesReviewWholeSelectionAndCheckpoint(t *testing.T) 
 	}
 }
 
-// A group's later merges change every record that referenced an earlier
-// other, and its note merges change their owners, so the limit counts them
-// all rather than one record per merge.
+// Each merge in a group commits its two candidates and the records that
+// referenced the removed one, and its note merges their notes and owners, so
+// the limit counts them all rather than one record per merge.
 func TestCitationDuplicateMergesRefuseMoreRecordChangesThanTheLimit(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
@@ -164,15 +164,15 @@ func TestCitationDuplicateMergesRefuseMoreRecordChangesThanTheLimit(t *testing.T
 	posts := nativeMerges(t, fake, nil)
 	selection := []string{"citations", "merge-duplicates", "--group", "C2,C1,C10"}
 	preview := executeImport(t, base, append(selection, "--dry-run")...)
-	// C2 into C1 changes C1, C2, E1 and E2; C10 into C1 then also P1; N2 into N1 changes both notes and C1.
-	if preview["can_apply"] != true || preview.Str("record_changes") != "12" {
+	// C2 into C1 changes C1, C2 and E2, not E1, which cites only C1; C10 into C1 changes C1, C10 and P1; N2 into N1 changes both notes and C1.
+	if preview["can_apply"] != true || preview.Str("record_changes") != "9" {
 		t.Fatal("duplicate merge preview did not bound every changed record", preview)
 	}
 	args := append(append(slices.Clone(base), selection...), "--expect", preview.Str("review_hash"), "--max-record-changes")
-	if _, _, err := execute(t, "", append(slices.Clone(args), "11")...); err == nil || !strings.Contains(err.Error(), "--max-record-changes 11") || posts.Load() != 0 {
+	if _, _, err := execute(t, "", append(slices.Clone(args), "8")...); err == nil || !strings.Contains(err.Error(), "--max-record-changes 8") || posts.Load() != 0 {
 		t.Fatal("duplicate merges over the record-change limit were sent", err, posts.Load())
 	}
-	if out, diagnostics, err := execute(t, "", append(args, "12")...); err != nil || posts.Load() != 3 {
+	if out, diagnostics, err := execute(t, "", append(args, "9")...); err != nil || posts.Load() != 3 {
 		t.Fatal("duplicate merges within the record-change limit were refused", out, diagnostics, err)
 	}
 }

@@ -25,16 +25,16 @@ func mergeWrite(kind resource.Type, survivor, other string, accepted []string) w
 			if err != nil {
 				return mergeReview{MergePlan: plan}, err
 			}
-			ids, err := referenceIDs(ctx, client, resource.Changes(plan.Survivor, plan.Other))
+			labels, err := mergeLabels(ctx, client, plan)
 			hash, hashErr := plan.ReviewHash()
-			return mergeReview{plan, accepted, ids, hash}, errors.Join(err, hashErr)
+			return mergeReview{plan, accepted, labels, hash}, errors.Join(err, hashErr)
 		},
 		Stale: "merge candidates, backlinks or related records changed since review; no merge sent",
 		Dispatch: func(ctx context.Context, session *write.Session, review mergeReview) (write.Result, error) {
 			if err := review.ValidateDiscard(review.accepted); err != nil {
 				return write.Result{}, err
 			}
-			change, err := session.Declare(planmodel.MergeRecordChanges(review.MergePlan))
+			change, err := session.Declare(review.RecordChanges())
 			if err != nil {
 				return write.Result{}, err
 			}
@@ -112,38 +112,41 @@ type Options struct {
 }
 
 // mergeReview previews a merge with the discards the user has accepted and
-// the Gramps IDs of records its differences refer to; its hash, computed once
+// the labels of records the preview names by handle; its hash, computed once
 // when prepared, covers only the plan.
 type mergeReview struct {
 	planmodel.MergePlan
 	accepted []string
-	ids      map[string]string
+	labels   map[resource.Reference]string
 	hash     string
 }
 
 func (review mergeReview) ReviewHash() (string, error) { return review.hash, nil }
 
-// MergePreview reviews merging other into survivor: both records, how they differ, the records whose references move, what the merge discards or blocks it, and the native merge arguments. Media is the survivor's reviewed original, null for other record types.
+// MergePreview reviews merging other into survivor: the other records the merge commits and their references it moves, what the removed record brings to the survivor, the values it loses, the birth and death selections, the selection indexes it shifts, whether the home person moves to the survivor, which history undo does not reverse, what blocks it and the native merge arguments. Media is the survivor's reviewed original, null for other record types.
 type MergePreview struct {
 	write.PreviewHead
-	Action          string                    `json:"action"`
-	Type            string                    `json:"type"`
-	Survivor        resource.Object           `json:"survivor"`
-	Other           resource.Object           `json:"other"`
-	Differences     []resource.Object         `json:"differences"`
-	Incoming        []planmodel.MergeIncoming `json:"incoming"`
-	DiscardedFields []string                  `json:"discarded_fields"`
-	Blockers        []string                  `json:"blockers"`
-	Arguments       resource.Object           `json:"arguments"`
-	Media           any                       `json:"media"`
-	VitalSelections []planmodel.MergeVital    `json:"vital_selections"`
-	RecordChanges   int                       `json:"record_changes"`
-	CanApply        bool                      `json:"can_apply"`
+	Action          string                      `json:"action"`
+	Type            string                      `json:"type"`
+	Survivor        resource.RecordRef          `json:"survivor"`
+	Other           resource.RecordRef          `json:"other"`
+	Incoming        []MergeRecord               `json:"incoming"`
+	Carried         MergeCarried                `json:"carried"`
+	Discarded       []MergeDiscard              `json:"discarded"`
+	VitalSelections []planmodel.MergeVital      `json:"vital_selections"`
+	VitalShifts     []planmodel.MergeVitalShift `json:"vital_shifts"`
+	HomePerson      bool                        `json:"home_person"`
+	Blockers        []string                    `json:"blockers"`
+	Arguments       resource.Object             `json:"arguments"`
+	Media           any                         `json:"media"`
+	RecordChanges   int                         `json:"record_changes"`
+	CanApply        bool                        `json:"can_apply"`
 }
 
 func (review mergeReview) Preview(hash string) any {
 	plan := review.MergePlan
-	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: plan.Survivor, Other: plan.Other, Differences: withReferenceIDs(resource.Changes(plan.Survivor, plan.Other), review.ids), Incoming: plan.Incoming, DiscardedFields: plan.Discarded, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, VitalSelections: plan.Vitals, RecordChanges: planmodel.MergeRecordChanges(plan), CanApply: plan.ValidateDiscard(review.accepted) == nil}
+	label := func(ref resource.Reference) string { return review.labels[ref] }
+	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: resource.RefOf(plan.Type, plan.Survivor), Other: resource.RefOf(plan.Type, plan.Other), Incoming: mergeRecords(plan), Carried: mergeCarried(plan, label), Discarded: mergeDiscards(plan, label), VitalSelections: plan.Vitals, VitalShifts: plan.VitalShifts, HomePerson: plan.HomePerson, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, RecordChanges: plan.RecordChanges(), CanApply: plan.ValidateDiscard(review.accepted) == nil}
 }
 
 // Run returns the verified survivor as the result's Record.

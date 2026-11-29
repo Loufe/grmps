@@ -26,16 +26,6 @@ func (v *mergeVerification) removal() []planmodel.Record {
 	return []planmodel.Record{write.Receipt(write.Step{Type: kind, Before: v.plan.Survivor, After: v.merged}, v.merged, true), {Type: kind.Singular, Handle: v.plan.Other.Str("handle"), GrampsID: v.plan.Other.Str("gramps_id"), Outcome: planmodel.Deleted, Verified: true}}
 }
 
-// redirected returns the reviewed incoming records other than the candidates.
-func (v *mergeVerification) redirected() []planmodel.MergeIncoming {
-	plan := v.plan
-	survivor, other := plan.Survivor.Str("handle"), plan.Other.Str("handle")
-	return slices.DeleteFunc(slices.Clone(plan.Incoming), func(entry planmodel.MergeIncoming) bool {
-		handle := entry.Record.Str("handle")
-		return entry.Type == plan.Type && (handle == survivor || handle == other)
-	})
-}
-
 func (v *mergeVerification) uncertain() planmodel.Outcome {
 	plan, kind := v.plan, v.plan.Type
 	survivor, other := plan.Survivor.Str("handle"), plan.Other.Str("handle")
@@ -47,7 +37,7 @@ func (v *mergeVerification) uncertain() planmodel.Outcome {
 	if v.merged != nil {
 		copy(result.Affected, v.removal())
 	}
-	for _, entry := range v.redirected() {
+	for _, entry := range v.plan.Incoming {
 		result.Affected = append(result.Affected, planmodel.Record{Type: entry.Type.Singular, Handle: entry.Record.Str("handle"), GrampsID: entry.Record.Str("gramps_id"), Outcome: planmodel.Uncertain})
 	}
 	return result
@@ -105,11 +95,11 @@ type MergeResult struct {
 	VitalSelections []planmodel.MergeVital `json:"vital_selections"`
 }
 
-// verifyRedirected reads every reviewed incoming record and confirms none
-// still references the removed record, returning the changed records.
+// verifyRedirected reads every other record the merge committed and confirms
+// none still references the removed record, returning the changed records.
 func (v *mergeVerification) verifyRedirected(ctx context.Context, lookup *resource.Lookup) ([]planmodel.RecordDiff, []planmodel.Record, error) {
 	kind, other := v.plan.Type, v.plan.Other.Str("handle")
-	entries := v.redirected()
+	entries := v.plan.Incoming
 	byType := map[resource.Type][]string{}
 	for _, entry := range entries {
 		byType[entry.Type] = append(byType[entry.Type], entry.Record.Str("handle"))

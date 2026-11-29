@@ -30,11 +30,11 @@ func TestSavedPlanFixtureKeepsItsBytesAndHashes(t *testing.T) {
 		if err != nil || !bytes.Equal(again, data) {
 			t.Fatalf("saved plan did not round-trip to identical bytes:\n%s %v", again, err)
 		}
-		if hash, err := Hash(value); err != nil || hash != "fc54809aba6c4397f55edd627214340b5a9e987aa00ede93d7161290eb7c7081" {
+		if hash, err := Hash(value); err != nil || hash != "de6a7e60add2ffb7e370cb1d08856183d730067dc9ed2ba5aa5b5d621c49a279" {
 			t.Fatal("saved plan digest changed", hash, err)
 		}
 	}
-	if hash, err := plan.Merges[0].Pending.ReviewHash(); err != nil || hash != "32fc2551544dafdf6fbee7a62b9a8fbbea8f421e8891229b7309d2b533135fd3" {
+	if hash, err := plan.Merges[0].Pending.ReviewHash(); err != nil || hash != "bf295a035a6b2e06997deb287063f9ff68c95ed6c29a89871c619ed1f0b1bed5" {
 		t.Fatal("pending merge review hash changed", hash, err)
 	}
 }

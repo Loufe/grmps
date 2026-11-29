@@ -32,7 +32,7 @@ type DuplicateNoteMerge struct {
 	Others   []resource.Object `json:"others"`
 }
 
-// DuplicateGroup is one group's reviewed merges. RecordChanges bounds the
+// DuplicateGroup is one group's reviewed merges. RecordChanges counts the
 // records they change.
 type DuplicateGroup struct {
 	Key           string                `json:"key"`
@@ -232,7 +232,8 @@ func duplicateOrder(a, b resource.Object) int {
 }
 
 // prepareDuplicateGroup previews every pair through the planning lookup, so
-// pairs share the reads of the survivor and of records referencing it.
+// pairs share the reads of the survivor and of records referencing several
+// members.
 func prepareDuplicateGroup(ctx context.Context, client *gramps.Client, lookup *resource.Lookup, server, tree string, kind resource.Type, rule audit.RuleID, members []resource.Object, keys []string, survivor string) (DuplicateGroup, error) {
 	group := DuplicateGroup{Key: keys[0], Merges: []planmodel.MergePlan{}, Notes: []DuplicateNoteMerge{}, Blockers: []string{}}
 	for i, member := range members {
@@ -253,23 +254,13 @@ func prepareDuplicateGroup(ctx context.Context, client *gramps.Client, lookup *r
 	if len(group.Blockers) > 0 {
 		return group, nil
 	}
-	// Each merge runs into the survivor after the earlier ones, so it changes
-	// its two candidates and every record referencing them or an earlier other.
-	incoming, seen := []planmodel.MergeIncoming{}, map[string]bool{}
 	for _, other := range group.Others {
 		merge, err := PrepareWith(ctx, client, lookup, server, tree, kind, "handle:"+group.Survivor.Str("handle"), "handle:"+other.Str("handle"))
 		if err != nil {
 			return group, err
 		}
 		group.Merges = append(group.Merges, merge)
-		for _, entry := range merge.Incoming {
-			if key := entry.Type.Name + "/" + entry.Record.Str("handle"); !seen[key] {
-				seen[key] = true
-				incoming = append(incoming, entry)
-			}
-		}
-		merge.Incoming = incoming
-		group.RecordChanges += planmodel.MergeRecordChanges(merge)
+		group.RecordChanges += merge.RecordChanges()
 	}
 	if kind == resource.Notes {
 		return group, nil
@@ -342,30 +333,29 @@ func duplicateNoteMerges(ctx context.Context, lookup *resource.Lookup, kind reso
 	return merges, changes, nil
 }
 
-// noteMergeRecordChanges bounds the records merging notes[1:] in turn into
-// notes[0] changes: each merge changes its two notes and every record then
-// referencing either, the group's merged owners counting as their survivor.
+// noteMergeRecordChanges counts the records merging notes[1:] in turn into
+// notes[0] commits once the owners share one survivor: each merge's two notes
+// and the records then referencing the removed note, a merged owner counting
+// as the surviving owner.
 func noteMergeRecordChanges(ctx context.Context, lookup *resource.Lookup, kind resource.Type, owners, notes []resource.Object) (int, error) {
-	merged := map[string]bool{}
+	survivor, merged := resource.Reference{Type: kind, Handle: owners[0].Str("handle")}, []resource.Reference{}
 	for _, owner := range owners[1:] {
-		merged[kind.Name+"/"+owner.Str("handle")] = true
+		merged = append(merged, resource.Reference{Type: kind, Handle: owner.Str("handle")})
 	}
-	referencing, changes := map[string]bool{}, 0
-	for i, note := range notes {
+	resolve := func(ref resource.Reference) resource.Reference {
+		if slices.Contains(merged, ref) {
+			return survivor
+		}
+		return ref
+	}
+	changes := 0
+	for _, note := range notes[1:] {
 		refs, err := lookup.Incoming(ctx, resource.Notes, note.Str("handle"))
 		if err != nil {
 			return 0, err
 		}
-		for _, ref := range refs {
-			key := ref.Type.Name + "/" + ref.Handle
-			if merged[key] {
-				key = kind.Name + "/" + owners[0].Str("handle")
-			}
-			referencing[key] = true
-		}
-		if i > 0 {
-			changes += 2 + len(referencing)
-		}
+		merge := planmodel.MergePlan{Type: resource.Notes, Survivor: notes[0], Other: note}
+		changes += planmodel.MergeRecordChanges(len(Committed(merge, refs, resolve)))
 	}
 	return changes, nil
 }
@@ -490,17 +480,10 @@ func duplicateSurvivor(kind resource.Type, record resource.Object) DuplicateSurv
 type DuplicateGroupPreview struct {
 	Survivor        DuplicateSurvivor      `json:"survivor"`
 	Others          []DuplicateMember      `json:"others"`
-	Incoming        []DuplicateIncoming    `json:"incoming"`
+	Incoming        []MergeRecord          `json:"incoming"`
 	Notes           []DuplicateNotePreview `json:"notes"`
 	DiscardedFields []string               `json:"discarded_fields"`
 	Blockers        []string               `json:"blockers"`
-}
-
-// DuplicateIncoming is a record referring to a group member, with the paths that refer to the survivor and to the others.
-type DuplicateIncoming struct {
-	resource.RecordRef
-	SurvivorPaths []string `json:"survivor_paths"`
-	OtherPaths    []string `json:"other_paths"`
 }
 
 // DuplicateNotePreview is a note merge a group makes possible: the surviving note's Gramps ID, the notes merged into it, and its type and shortened text.
@@ -512,22 +495,23 @@ type DuplicateNotePreview struct {
 }
 
 func (group DuplicateGroup) preview(kind resource.Type) DuplicateGroupPreview {
-	preview := DuplicateGroupPreview{Survivor: duplicateSurvivor(kind, group.Survivor), Others: []DuplicateMember{}, Incoming: []DuplicateIncoming{}, Notes: []DuplicateNotePreview{}, DiscardedFields: []string{}, Blockers: group.blockers()}
+	preview := DuplicateGroupPreview{Survivor: duplicateSurvivor(kind, group.Survivor), Others: []DuplicateMember{}, Incoming: []MergeRecord{}, Notes: []DuplicateNotePreview{}, DiscardedFields: []string{}, Blockers: group.blockers()}
 	members := map[string]bool{group.Survivor.Str("handle"): true}
 	for _, other := range group.Others {
 		preview.Others = append(preview.Others, duplicateMember(other))
 		members[other.Str("handle")] = true
 	}
-	seen := map[string]bool{}
 	for _, merge := range group.Merges {
 		preview.DiscardedFields = append(preview.DiscardedFields, merge.Discarded...)
-		for _, entry := range merge.Incoming {
-			key := entry.Type.Name + "/" + entry.Record.Str("handle")
-			if entry.Type == kind && members[entry.Record.Str("handle")] || seen[key] {
+		for _, entry := range mergeRecords(merge) {
+			if entry.Type == kind.Singular && members[entry.Handle] {
 				continue
 			}
-			seen[key] = true
-			preview.Incoming = append(preview.Incoming, DuplicateIncoming{RecordRef: resource.RefOf(entry.Type, entry.Record), SurvivorPaths: entry.SurvivorPaths, OtherPaths: entry.OtherPaths})
+			if i := slices.IndexFunc(preview.Incoming, func(seen MergeRecord) bool { return seen.RecordRef == entry.RecordRef }); i >= 0 {
+				preview.Incoming[i].Paths = append(preview.Incoming[i].Paths, entry.Paths...)
+			} else {
+				preview.Incoming = append(preview.Incoming, entry)
+			}
 		}
 	}
 	slices.Sort(preview.DiscardedFields)
@@ -651,12 +635,13 @@ func mergeDuplicateStep(ctx context.Context, session *write.Session, change writ
 				return write.Result{}, errors.Join(err, fmt.Errorf("note %s changed since review", note.Str("gramps_id")))
 			}
 		}
-		owner := group.Survivor.Str("handle")
+		// The surviving owner references the removed note, so the merge
+		// commits it.
+		owner := slices.IndexFunc(current.Incoming, func(entry planmodel.MergeIncoming) bool {
+			return entry.Type == plan.Type && entry.Record.Str("handle") == group.Survivor.Str("handle")
+		})
 		for _, handle := range []string{step.Survivor, step.Other} {
-			owned := slices.ContainsFunc(current.Incoming, func(entry planmodel.MergeIncoming) bool {
-				return entry.Type == plan.Type && entry.Record.Str("handle") == owner && slices.Contains(resource.HandleValues(entry.Record, "note_list"), handle)
-			})
-			if !owned {
+			if owner < 0 || !slices.Contains(resource.HandleValues(current.Incoming[owner].Record, "note_list"), handle) {
 				return write.Result{}, fmt.Errorf("note %s is not owned by surviving %s %s", handle, plan.Type.Singular, group.Survivor.Str("gramps_id"))
 			}
 		}
