@@ -155,7 +155,9 @@ func TestMCPFolderIsTheOnlyPlaceToolsReachFiles(t *testing.T) {
 	if text, failed = callTool(t, session, "gramps_read", map[string]any{"args": []string{"--save", "saved.json", "status"}}); !failed || !strings.Contains(text, "this run only reads") {
 		t.Fatal("the read tool saved a file", failed, text)
 	}
-	if text, failed = callTool(t, session, "gramps_write", map[string]any{"args": []string{"--save", "saved.json", "status"}}); failed || !strings.Contains(text, filepath.Join(folder, "saved.json")) {
+	text, failed = callTool(t, session, "gramps_write", map[string]any{"args": []string{"--save", "saved.json", "status"}})
+	var receipt saveReceipt
+	if failed || jsoninput.Decode([]byte(text), &receipt) != nil || receipt.Saved != filepath.Join(folder, "saved.json") {
 		t.Fatal("the write tool saved no file", failed, text)
 	}
 }

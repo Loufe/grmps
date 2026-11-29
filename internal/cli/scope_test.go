@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 )
@@ -175,13 +176,17 @@ func TestScopeFolderHoldsEveryPathARemoteRunNames(t *testing.T) {
 		{reads, []string{"people", "get", "@refs.txt"}, `"gramps_id":"I0001"`},
 		{reads, []string{"people", "get", "@" + filepath.Join(folder, "refs.txt")}, `"gramps_id":"I0001"`},
 		{reads, []string{"collection", "people", "family.ged"}, "Alex"},
-		{writes, []string{"--save", "saved.json", "people", "get", "I0001"}, filepath.Join(folder, "saved.json")},
 		{writes, []string{"media", "download", "O0001", "--output", "original.jpg"}, ""},
 	} {
 		out, _, err := executeScoped(t, tc.scope, "", tc.args...)
 		if err != nil || !strings.Contains(out, tc.want) {
 			t.Errorf("%v: %q, %v", tc.args, out, err)
 		}
+	}
+	out, _, err := executeScoped(t, writes, "", "--save", "saved.json", "people", "get", "I0001")
+	var receipt saveReceipt
+	if err != nil || jsoninput.Decode([]byte(out), &receipt) != nil || receipt.Saved != filepath.Join(folder, "saved.json") {
+		t.Errorf("--save receipt: %q, %v", out, err)
 	}
 	if data, err := os.ReadFile(filepath.Join(folder, "saved.json")); err != nil || !strings.Contains(string(data), `"gramps_id":"I0001"`) {
 		t.Errorf("--save in the folder: %q, %v", data, err)
