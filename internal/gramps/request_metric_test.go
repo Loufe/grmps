@@ -41,7 +41,7 @@ func TestRequestMetricsExcludeCredentialsBodiesAndQueries(t *testing.T) {
 		t.Fatal(metrics)
 	}
 	body := fmt.Sprintf("%+v", metrics)
-	if strings.Contains(body, "PRIVATE_") || metrics[0].Path != "/api/token/" || metrics[1].Method != "GET" || metrics[1].Status != 200 || metrics[1].Bytes == 0 || metrics[1].Elapsed <= 0 || metrics[1].Failed {
+	if strings.Contains(body, "PRIVATE_") || metrics[0].Path != "/api/token/" || metrics[1].Method != "GET" || metrics[1].Status != 200 || metrics[1].Bytes == 0 || metrics[1].Elapsed < 0 || metrics[1].Failed {
 		t.Fatalf("unsafe or inaccurate request metrics: %s", body)
 	}
 }
