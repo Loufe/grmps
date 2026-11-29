@@ -145,7 +145,7 @@ func TestNamedFilterReadRetainsSelectionAndRejectsDefinitionChange(t *testing.T)
 				testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"selected","unknown":9007199254740993}]`))
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "fake"}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "fake"}}})
 			query := url.Values{"pagesize": {"1"}, "filter": {"Existing"}}
 			result, err := ReadCollection(t.Context(), client, "people/", query)
 			if changed {

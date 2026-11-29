@@ -37,7 +37,7 @@ func TestArtifactRejectsInvalidEnvelopesAndResultsBeforeObservation(t *testing.T
 						testcheck.Check(t).Result(fmt.Fprint(w, body))
 					}))
 					defer server.Close()
-					client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "synthetic"}})
+					client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
 					options := artifactOptions{ArtifactOptions: endpoint.ArtifactOptions{Kind: kind, ID: "plugin", NativeOptions: job.NativeOptions{Wait: mode == "wait", MaxWait: time.Second, PollInterval: time.Millisecond}}}
 					if mode == "output" {
 						options.output = filepath.Join(t.TempDir(), "artifact")

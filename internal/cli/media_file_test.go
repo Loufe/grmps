@@ -92,7 +92,7 @@ func TestMediaDownloadReadFailuresRemovePartialFiles(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, "partial"))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	destination := filepath.Join(t.TempDir(), "original.bin")
 	view := resource.MediaFileView{Variant: "original"}
 	to := func(output string, stdout io.Writer) deliverFunc {

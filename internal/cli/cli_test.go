@@ -31,6 +31,9 @@ func TestNamedAccountsKeepLoginRefreshAndLogoutSeparate(t *testing.T) {
 	}
 	var requests []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		switch r.URL.Path {
 		case "/api/token/":
 			var credentials map[string]string
@@ -213,6 +216,9 @@ func TestLoginPersistsAndStatusDoesNotPrintTokens(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path != "/api/token/" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -283,6 +289,9 @@ func TestRefreshPersistsAcrossCLIInvocations(t *testing.T) {
 	cleanEnvironment(t)
 	refreshes := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path == "/api/token/refresh/" {
 			refreshes++
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"renewed"}`))

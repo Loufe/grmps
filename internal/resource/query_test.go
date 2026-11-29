@@ -52,7 +52,7 @@ func TestStructuredQueryPaginationAndContinuation(t *testing.T) {
 		testcheck.Check(t).Result(w.Write(responseBody))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "test-token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 	query := StructuredQuery{Select: []string{"handle", "count(events) as events"}, Limit: 2, Count: true}
 	first, err := QueryRecords(t.Context(), client, People, query, true, 2)
 	if err != nil || first.Complete || first.Exhausted || first.Count != 2 || *first.NextAfter != "h2" || *first.Total != 3 {
@@ -104,7 +104,7 @@ func TestStructuredQueryRejectsChangingAndMalformedResponses(t *testing.T) {
 				n++
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "test-token"}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 			_, err := QueryRecords(t.Context(), client, People, StructuredQuery{Limit: 1, Count: true}, true, 0)
 			var domain *fault.Error
 			if err == nil || tc.conflict != (errors.As(err, &domain) && domain.Code == fault.ConflictCode) {

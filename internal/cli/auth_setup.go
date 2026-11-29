@@ -159,6 +159,9 @@ func (a *app) saveVerifiedSession(cmd *cobra.Command, tokens gramps.Tokens, user
 	if err := checkSessionTree(client, tree, actual); err != nil {
 		return err
 	}
+	if err := login.CheckServer(cmd.Context(), client); err != nil {
+		return err
+	}
 	login.URL, login.Username, login.Tree = server, user.Str("name"), actual
 	if err := login.Save(); err != nil {
 		return err

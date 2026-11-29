@@ -11,7 +11,10 @@ import (
 
 	"github.com/Loufe/grmps/internal/config"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
+	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
 const environmentPassword = "PASSWORD_SENTINEL"
@@ -222,5 +225,83 @@ func TestConcurrentFirstUsesSignInOnce(t *testing.T) {
 	}
 	if signIns(server) != 1 {
 		t.Fatal("concurrent first uses signed in more than once", signIns(server))
+	}
+}
+
+func TestServerVersionIsRecordedAtSignInAndRefresh(t *testing.T) {
+	t.Parallel()
+	server := signInServer(t)
+	version := func(version string) {
+		server.SetMetadata(resource.Object{"gramps_webapi": map[string]any{"version": version}})
+	}
+	// answer answers the next request matching pattern with status, then
+	// leaves it to the fake again.
+	answer := func(pattern string, status int) {
+		server.Override(pattern, func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) {
+			server.Override(pattern, nil)
+			w.WriteHeader(status)
+			testcheck.Check(t).Result(w.Write([]byte(`{"error":{"code":422,"message":"Unknown field"}}`)))
+		})
+	}
+	reads := 0
+	// run runs people list, which reads the version only when reads says so.
+	run := func(read, warned bool, failure string) {
+		t.Helper()
+		_, diagnostics, err := execute(t, "", "people", "list")
+		if read {
+			reads++
+		}
+		got := 0
+		for _, request := range server.Requests() {
+			if request.Path == "/api/metadata/server/" {
+				got++
+			}
+		}
+		if got != reads || strings.Contains(diagnostics, "Warning: the server runs Gramps Web API") != warned || failure == "" && err != nil || failure != "" && (err == nil || !strings.Contains(err.Error(), failure)) {
+			t.Fatal("server version handling", got, diagnostics, err)
+		}
+	}
+	run(true, false, "")
+	answer("GET /api/people/{$}", http.StatusUnprocessableEntity)
+	run(false, false, "HTTP 422: Unknown field")
+	version("3.27.0rc1")
+	answer("GET /api/people/{$}", http.StatusUnauthorized)
+	run(true, true, "")
+	if session, err := config.Load(t.Context(), environmentSession(t)); err != nil || session.ServerVersion != "3.27.0rc1" {
+		t.Fatal("refresh did not record the server version", session.ServerVersion, err)
+	}
+	answer("GET /api/people/{$}", http.StatusUnprocessableEntity)
+	run(false, false, "HTTP 422: Unknown field (the server runs Gramps Web API 3.27.0rc1; grmps is verified against "+schema.OpenAPIVersion+")")
+	answer("GET /api/people/{$}", http.StatusUnauthorized)
+	answer("GET /api/metadata/server/{$}", http.StatusNotFound)
+	run(true, false, "")
+	version("3.23.1")
+	answer("GET /api/people/{$}", http.StatusUnauthorized)
+	run(true, false, "the server runs Gramps Web API 3.23.1, older than "+schema.OpenAPIVersion)
+
+	for _, test := range []struct {
+		name    string
+		change  func(*grampsfake.Server)
+		message string
+	}{
+		{"older", func(server *grampsfake.Server) {
+			server.SetMetadata(resource.Object{"gramps_webapi": map[string]any{"version": "3.23.1"}})
+		}, "older than " + schema.OpenAPIVersion},
+		{"before 3.23.0", func(server *grampsfake.Server) {
+			server.Override("GET /api/metadata/server/{$}", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) { w.WriteHeader(http.StatusNotFound) })
+		}, "the server runs Gramps Web API before 3.23.0"},
+		{"version read forbidden", func(server *grampsfake.Server) {
+			server.Override("GET /api/metadata/server/{$}", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) { w.WriteHeader(http.StatusForbidden) })
+		}, "sign in as assistant: read server version"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			server := signInServer(t)
+			test.change(server)
+			_, _, err := execute(t, "", "people", "list")
+			if err == nil || !strings.Contains(err.Error(), test.message) || len(environmentSessions(t)) != 0 {
+				t.Fatal("sign-in was not refused", err)
+			}
+		})
 	}
 }

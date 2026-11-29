@@ -23,7 +23,7 @@ func TestOIDCLoginUsesAdvertisedPublicOriginWithoutSendingSession(t *testing.T) 
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"enabled":true,"providers":[{"id":"native","name":"Native","login_url":"https://public.example.org/gramps/api/oidc/login/?provider=native","future":9007199254740993}]}`))
 	}))
 	defer server.Close()
-	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "PRIVATE_SESSION_TOKEN"}})
+	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "PRIVATE_SESSION_TOKEN"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

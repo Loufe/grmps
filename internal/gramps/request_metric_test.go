@@ -33,7 +33,7 @@ func TestRequestMetricsExcludeCredentialsBodiesAndQueries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: tokens, OnRequest: observe})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: Session{Tokens: tokens}, OnRequest: observe})
 	if _, err := client.Get(context.Background(), "metadata/", url.Values{"query": {"PRIVATE_QUERY"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestRequestMetricsIncludeStreamedBytesAndFailedRequests(t *testing.T) {
 	}))
 	defer srv.Close()
 	var metrics []RequestMetric
-	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: Tokens{Access: "test-token"}, OnRequest: func(metric RequestMetric) { metrics = append(metrics, metric) }})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: Session{Tokens: Tokens{Access: "test-token"}}, OnRequest: func(metric RequestMetric) { metrics = append(metrics, metric) }})
 	var output bytes.Buffer
 	response, err := client.Do(context.Background(), Request{Method: "GET", Path: "media/m1/file", Into: &output})
 	if err != nil || len(metrics) != 1 || metrics[0].Bytes != response.Size || metrics[0].Bytes != int64(output.Len()) || metrics[0].Failed {

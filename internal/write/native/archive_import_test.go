@@ -125,7 +125,7 @@ func newArchiveFixture(t *testing.T) (*archiveServer, gramps.Writer, string) {
 	}
 	http := httptest.NewServer(server)
 	t.Cleanup(http.Close)
-	_, writer, err := gramps.New(gramps.Config{URL: http.URL, Timeout: 5 * time.Second, Version: "test", Tokens: gramps.Tokens{Access: "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ImportFile","ViewPrivate"]}`)) + ".signature"}})
+	_, writer, err := gramps.New(gramps.Config{URL: http.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ImportFile","ViewPrivate"]}`)) + ".signature"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

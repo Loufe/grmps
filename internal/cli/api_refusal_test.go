@@ -65,7 +65,7 @@ func TestRawAPIRefusesRoutesReservedForTypedCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, writer, err := gramps.New(gramps.Config{URL: base[1], Timeout: time.Second, Version: "test", Tokens: stored.Tokens})
+	_, writer, err := gramps.New(gramps.Config{URL: base[1], Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: stored.Tokens}})
 	if err != nil {
 		t.Fatal(err)
 	}

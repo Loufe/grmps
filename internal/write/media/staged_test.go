@@ -51,7 +51,7 @@ func TestUploadAuthReplayUsesSnapshotAfterSourceChanges(t *testing.T) {
 		}
 		next(w, r)
 	})
-	client, writer, _ := gramps.New(gramps.Config{URL: fake.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: grampsfake.Token, Refresh: "refresh"}})
+	client, writer, _ := gramps.New(gramps.Config{URL: fake.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token, Refresh: "refresh"}}})
 	session := testSession(t, writer)
 	change, err := session.Declare(1)
 	if err != nil {

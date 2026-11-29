@@ -89,7 +89,7 @@ func TestLoginAndRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved Tokens
-	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: version, Tokens: tokens, OnRefresh: func(tokens Tokens) error { saved = tokens; return nil }})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: version, Session: Session{Tokens: tokens}, OnRefresh: func(session Session) error { saved = session.Tokens; return nil }})
 	resp, err := client.Get(context.Background(), "metadata/", nil)
 	if err != nil {
 		t.Fatal(err)

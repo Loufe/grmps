@@ -33,7 +33,7 @@ func TestSavedBatchRecoversMissingHandlesAndRejectsLaterChanges(t *testing.T) {
 				fake.Seed(t, "sources", resource.Object{"handle": "source-b", "title": "Someone else's record"})
 			}
 			counts := overrideSavedBatch(t, fake, mode)
-			_, grampsWriter, err := gramps.New(gramps.Config{URL: fake.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: grampsfake.Token}})
+			_, grampsWriter, err := gramps.New(gramps.Config{URL: fake.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
 			if err != nil {
 				t.Fatal(err)
 			}

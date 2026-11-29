@@ -20,6 +20,9 @@ type Config struct {
 	Username string        `json:"username,omitempty"`
 	Tree     string        `json:"tree,omitempty"`
 	Tokens   gramps.Tokens `json:"tokens"`
+	// ServerVersion is the server's Gramps Web API version when the tokens
+	// were obtained.
+	ServerVersion string `json:"server_version,omitempty"`
 }
 
 // Location finds session files: in Dir, from GRAMPS_CONFIG_DIR, when set,

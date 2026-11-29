@@ -24,6 +24,7 @@ import (
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/lock"
 	"github.com/spf13/cobra"
@@ -278,7 +279,7 @@ func (a *app) outputWriteOutcome(cmd *cobra.Command, execution *write.OutcomeErr
 func (a *app) connection(timeout time.Duration) connect.Options {
 	options := connect.Options{
 		Getenv: a.env.Getenv, ConfigDir: a.env.ConfigDir, Account: a.account, ConfigPath: a.configPath, URL: a.serverURL,
-		Version: a.version, Timeout: timeout, LockTimeout: a.lockTimeout, Limits: a.limits, Diagnostics: a.notices,
+		Version: a.version, VerifiedVersion: schema.OpenAPIVersion, Timeout: timeout, LockTimeout: a.lockTimeout, Limits: a.limits, Diagnostics: a.notices,
 	}
 	if a.reporter != nil && a.verbose {
 		options.OnRequest = a.reporter.request

@@ -57,7 +57,7 @@ func TestCapabilitiesReportLiveVersionAndSchemaDifferences(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 			if err != nil {
 				t.Fatal(err)
 			}

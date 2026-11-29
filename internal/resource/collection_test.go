@@ -43,7 +43,7 @@ func TestCollectionCompletenessAndProjectionAcrossPages(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "test-token"}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 			query := url.Values{"pagesize": {"2"}, "keys": {"title"}}
 			result, err := ReadCollection(context.Background(), client, "sources/", query)
 			if err != nil || len(result.Records) != 3 || !result.Complete || result.Total == nil || *result.Total != 3 || result.NextPage != nil || query.Get("keys") != "title" || query.Has("page") {
@@ -98,7 +98,7 @@ func TestCollectionRejectsChangingRepeatedAndTruncatedPages(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "test-token"}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 			result, err := ReadCollection(context.Background(), client, "sources/", url.Values{"pagesize": {"1"}})
 			if err == nil || len(result.Records) != 0 {
 				t.Fatalf("incomplete data was returned as a result: %v, %v", result, err)
@@ -117,7 +117,7 @@ func TestOnePageCannotClaimCompletenessWithoutATotal(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"s1"}]`))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "test-token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 	result, err := ReadCollectionLimit(context.Background(), client, "sources/", url.Values{"page": {"1"}, "pagesize": {"20"}}, false, 0)
 	if err != nil || result.Complete || result.Total != nil || result.NextPage == nil || *result.NextPage != 2 {
 		t.Fatalf("unknown total was treated as complete: %v, %v", result, err)
@@ -152,7 +152,7 @@ func TestLimitedPageRetainsRequestedOffset(t *testing.T) {
 					testcheck.Check(t).Result(fmt.Fprint(w, "]"))
 				}))
 				defer server.Close()
-				client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "test-token"}})
+				client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 				query := url.Values{"page": {strconv.Itoa(page)}, "pagesize": {"20"}}
 				result, err := ReadCollectionLimit(context.Background(), client, "sources/", query, false, 3)
 				if err != nil {
@@ -182,7 +182,7 @@ func TestCollectionLimitCannotHideInvalidTotal(t *testing.T) {
 					testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"s1"},{"handle":"s2"}]`))
 				}))
 				defer server.Close()
-				client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "test-token"}})
+				client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 				result, err := ReadCollectionLimit(context.Background(), client, "sources/", url.Values{"page": {"1"}, "pagesize": {"20"}}, all, 1)
 				if err == nil || !strings.Contains(err.Error(), "reported total") || len(result.Records) != 0 || result.Complete {
 					t.Fatalf("clipping hid an inconsistent server total: %+v, %v", result, err)

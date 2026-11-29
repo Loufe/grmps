@@ -70,8 +70,8 @@ func TestNativeEnvironmentSignIn(t *testing.T) {
 			t.Fatal("sign-in was not saved without its password", err)
 		}
 		cfg, err := config.Load(t.Context(), path())
-		if err != nil || cfg.Username != "Assistant" || cfg.Tokens.Access == "" || cfg.Tokens.Refresh == "" {
-			t.Fatal("sign-in saved an incomplete session", err)
+		if err != nil || cfg.Username != "Assistant" || cfg.Tokens.Access == "" || cfg.Tokens.Refresh == "" || cfg.ServerVersion != apiVersion {
+			t.Fatal("sign-in saved an incomplete session", cfg.ServerVersion, err)
 		}
 		return cfg
 	}

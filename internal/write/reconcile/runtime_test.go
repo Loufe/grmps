@@ -92,7 +92,7 @@ func TestQueuedReconciliationReloadsUploadProgress(t *testing.T) {
 					next(w, r)
 				})
 				var err error
-				client, grampsWriter, err = gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", Tokens: gramps.Tokens{Access: grampsfake.Token}})
+				client, grampsWriter, err = gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
 				if err != nil {
 					t.Fatal(err)
 				}

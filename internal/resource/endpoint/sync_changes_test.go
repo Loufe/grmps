@@ -41,7 +41,7 @@ func TestSyncChangesUsesExactBoundedCursorAndNeverAdvancesIncompleteBaseline(t *
 	}))
 	defer server.Close()
 	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ViewPrivate"]}`))
-	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}})
+	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestSyncReadsReportServerRefusalWithoutViewPrivate(t *testing.T) {
 	}))
 	defer server.Close()
 	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["AddObject"]}`))
-	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}})
+	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

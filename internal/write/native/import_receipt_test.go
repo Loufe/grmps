@@ -75,7 +75,7 @@ func TestNativeReceiptPersistsTerminalResultsWithoutVerifyingData(t *testing.T) 
 				testcheck.Check(t).Result(fmt.Fprintf(w, `{"task_id":"t1","state":%q,"info":{"reason":"native detail","exact":9007199254740993}%s}`, test.state, result))
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 			receipt, path, lockPath := savedJobReceipt(t, client)
 			actual, err := observeNativeImport(t.Context(), client, receipt, time.Millisecond, time.Second)
 			if (err != nil) != test.wantError || actual.State != test.receiptState || !actual.jobComplete() {
@@ -123,7 +123,7 @@ func TestNativeReceiptSavesProgressBeforeCancellationOrNextPoll(t *testing.T) {
 				testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","state":"PROGRESS","info":{"current":9007199254740993}}`))
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 			receipt, receiptPath, lockPath := savedJobReceipt(t, client)
 			path = receiptPath
 			ctx, cancel := context.WithCancel(t.Context())

@@ -23,16 +23,22 @@ type APIError struct {
 	// LockHolder is the job holding the tree's lock when the server refuses
 	// a task because another is running (api/tasks.py:143-160).
 	LockHolder string
+	// Note qualifies the failure, such as with a server version grmps is not
+	// verified against.
+	Note string
 }
 
 const maxAPIErrorBytes = 4096
 
 func (e *APIError) Error() string {
-	message := fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.StatusCode, e.Message)
+	text := fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.StatusCode, e.Message)
 	if e.LockHolder != "" {
-		message += " (job " + e.LockHolder + " is running on this tree)"
+		text += " (job " + e.LockHolder + " is running on this tree)"
 	}
-	return message
+	if e.Note != "" {
+		text += " (" + e.Note + ")"
+	}
+	return text
 }
 
 // Redacted keeps the status and the validation messages of non-credential
