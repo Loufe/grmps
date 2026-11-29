@@ -3,6 +3,7 @@ package endpoint
 import (
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"slices"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
@@ -162,6 +164,30 @@ type DNAAnalysis struct {
 	Zero     []DNAZero `json:"zero_values"`
 }
 
+func (a DNAAnalysis) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Rows", a.Rows), output.Field("Segments parsed", a.Segments), output.Field("Rows skipped", a.Skipped))
+	renderDNARejections(p, "Rows with excess columns", a.Shifted)
+	if len(a.Zero) > 0 {
+		p.Section("Segments with zero values", len(a.Zero), func(p *output.Layout) {
+			for _, zero := range a.Zero {
+				p.Linef("Segment %d, chromosome %s: %s", zero.Segment, zero.Chromosome, strings.Join(zero.Fields, ", "))
+			}
+		})
+	}
+	return p.Err()
+}
+
+func renderDNARejections(p *output.Layout, label string, rows []DNARejection) {
+	if len(rows) > 0 {
+		p.Section(label, len(rows), func(p *output.Layout) {
+			for _, row := range rows {
+				p.Linef("%d: %s", row.Row, row.Reason)
+			}
+		})
+	}
+}
+
 // DNAZero is a native segment whose start, end or centimorgans read as 0.
 type DNAZero struct {
 	Segment    int      `json:"segment"`
@@ -217,6 +243,17 @@ type YDNAValidation struct {
 	Value    string         `json:"value"`
 	SNPs     []YDNASNP      `json:"snps"`
 	Rejected []DNARejection `json:"rejected"`
+}
+
+func (v YDNAValidation) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Section("SNP results", len(v.SNPs), func(p *output.Layout) {
+		for _, snp := range v.SNPs {
+			p.Line(snp.SNP + snp.Result)
+		}
+	})
+	renderDNARejections(p, "Rejected SNPs", v.Rejected)
+	return p.Err()
 }
 
 func (v YDNAValidation) Err() error {

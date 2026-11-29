@@ -90,3 +90,16 @@ func TestObjectHistoryPreservesNativeJSON(t *testing.T) {
 		t.Fatal(out, err)
 	}
 }
+
+func TestHistoryCommandTextViews(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "sources", `{"handle":"native-s1","gramps_id":"S1","title":"Old title"}`)
+	_, _, err := execute(t, "", append(base, "sources", "edit", "S1", "--title", "New title")...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commandText(t, base, []string{"history", "list", "--page-size", "1"}, "Transaction", "updated Source", "incomplete", "--page 2")
+	commandText(t, base, []string{"history", "get", fake.LatestTransaction()}, "Record changes (1)", "Source S1 updated", "Old title → New title")
+	commandText(t, base, []string{"history", "object", "source:S1"}, "Record history (2)", "Source S1 added", "Source S1 updated")
+}

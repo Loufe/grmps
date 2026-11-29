@@ -18,7 +18,6 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
-	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
@@ -79,7 +78,7 @@ func TestListAndSearchSummariesAndPageNotice(t *testing.T) {
 
 func assertPaginatedPeopleSummary(t *testing.T, out string, err error) {
 	t.Helper()
-	var page output.Collection[resource.Object]
+	var page resource.Page[resource.Object]
 	if decodeErr := jsoninput.Decode([]byte(out), &page); decodeErr != nil {
 		t.Fatal(decodeErr)
 	}

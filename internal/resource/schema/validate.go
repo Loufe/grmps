@@ -3,6 +3,7 @@ package schema
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/Loufe/grmps/internal/output"
 	"maps"
 	"slices"
 	"strconv"
@@ -11,9 +12,6 @@ import (
 	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/fault"
 )
-
-// GenderNames lists native Person gender codes 0-3 in order.
-var GenderNames = []string{"female", "male", "unknown", "other"}
 
 // ConfidenceNames lists native Citation confidence codes 0-4 in order.
 var ConfidenceNames = []string{"very low", "low", "normal", "high", "very high"}
@@ -171,7 +169,7 @@ func IntegerLimit(t Kind, path string) (int64, bool) {
 func ReadableInteger(kind Kind, path, text string) (json.Number, bool) {
 	text = strings.ToLower(strings.TrimSpace(text))
 	if kind.Name == "people" && path == "gender" {
-		code := slices.Index(GenderNames, text)
+		code := slices.Index(output.GenderNames, text)
 		return json.Number(strconv.Itoa(code)), code >= 0
 	}
 	if kind.Name == "citations" && path == "confidence" {

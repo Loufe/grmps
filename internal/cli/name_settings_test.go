@@ -41,6 +41,8 @@ func TestNameSettingsPreserveEvidenceAndFenceChangedFormatCatalog(t *testing.T) 
 	}
 	var preview resource.Object
 	testcheck.Require(t).Error(jsoninput.Decode([]byte(out), &preview))
+	commandText(t, base, []string{"names", "people", "edit", "I1", "--format-number", "-1", "--dry-run"},
+		"person I1", "Name formats (", "Custom %f", "Default (server Gramps preferences) → Custom", "Review hash:")
 	catalog.Store(`[{"number":-1,"name":"Custom","format":"%l","active":true,"future":9223372036854775807}]`)
 	start := len(fake.Requests())
 	_, _, err = execute(t, "", append(base, "names", "people", "edit", "I1", "--format-number", "-1", "--expect", preview.Str("review_hash"))...)
@@ -67,5 +69,35 @@ func TestNameEditSettingsRejectConflictsAndEmptyEdits(t *testing.T) {
 	settings, err = (nameEditOptions{selector: "primary", grouping: "Ignored", clearGroup: true}).settings()
 	if err != nil || settings.Format != nil || *settings.Group != "" {
 		t.Fatal("cleared group", settings, err)
+	}
+}
+
+func TestNameReadViews(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Primary","display_as":0,"group_as":"Example"},"alternate_names":[{"first_name":"Alternate","display_as":-1,"group_as":"Sample"}]}`)
+	fake.Override("/", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		var body string
+		switch strings.TrimSuffix(r.URL.Path, "/") {
+		case "/api/name-formats":
+			body = `[{"number":-1,"name":"Custom","format":"%f","active":true,"future":9223372036854775807}]`
+		case "/api/name-groups":
+			body = `[{"surname":"Exampleton","group":"Example"}]`
+		default:
+			next(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		testcheck.Check(t).Result(w.Write([]byte(body)))
+	})
+	assertViewText(t, base, []string{"names", "formats", "list"}, []string{"Name formats (7)", "Custom", "Template", "%f", "Surname, Given Suffix"})
+	assertViewText(t, base, []string{"names", "formats", "get", "--", "-1"}, []string{"-1 Custom", "Format:", "%f", "native tree catalog"})
+	assertViewText(t, base, []string{"names", "groups", "list"}, []string{"Surname groups (1)", "Exampleton", "Example"})
+	assertViewText(t, base, []string{"names", "people", "get", "I1"},
+		[]string{"I1 Primary", "Names (2)", "Selector", "primary", "0 (default)", "Alternate", "-1", "Sample"})
+	out, _, err := execute(t, "", append(base, "--format", "json", "names", "formats", "get", "--", "-1")...)
+	const want = `{"active":true,"format":"%f","future":9223372036854775807,"name":"Custom","number":-1,"origin":"native tree catalog"}` + "\n"
+	if err != nil || out != want {
+		t.Fatalf("name-format JSON changed: got %q, want %q, error %v", out, want, err)
 	}
 }

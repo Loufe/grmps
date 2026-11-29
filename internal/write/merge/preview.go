@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -34,6 +35,25 @@ type MergeCarried struct {
 	Lists         []string             `json:"lists"`
 	AlternateName string               `json:"alternate_name,omitempty"`
 	Attribute     *MergeAttribute      `json:"attribute,omitempty"`
+}
+
+func (c MergeCarried) renderText(p *output.Layout) {
+	if len(c.Records)+len(c.Lists) == 0 && c.AlternateName == "" && c.Attribute == nil {
+		return
+	}
+	p.Line("Carried to the survivor:")
+	p.Indent(func(p *output.Layout) {
+		for _, record := range c.Records {
+			p.Line(record.Field, record.Type, cmp.Or(record.Name, record.GrampsID, record.Handle))
+		}
+		if len(c.Lists) > 0 {
+			p.Lines("Lists", c.Lists)
+		}
+		p.Fields(output.Field("Alternate name", c.AlternateName))
+		if c.Attribute != nil {
+			p.Fields(output.Field(c.Attribute.Type, c.Attribute.Value))
+		}
+	})
 }
 
 // MergeCarriedRecord is a record the removed record's field references and the survivor's does not; a tag is named by Name.

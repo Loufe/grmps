@@ -66,6 +66,8 @@ func TestFamilyShowManyKeepsOrderedReferencesAndSharesEvidenceReads(t *testing.T
 			t.Fatal("family views repeated shared linked reads", kind, count)
 		}
 	}
+	assertViewText(t, base, []string{"families", "show", "F1", "--linked-limit", "2"},
+		[]string{"F1 Married", "Parents (2)", "Children (2)", "I4", "Adopted", "Relationship context", "E1", "P1 Town", "Witness", "2 of 3 records, incomplete", "--linked-limit"})
 }
 
 func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotals(t *testing.T) {
@@ -111,7 +113,8 @@ func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotals(t *testing.T
 		t.Fatal("raw family view lost unknown data or expanded links", raw, fake.Requests()[start:])
 	}
 	text, _, err := execute(t, "", append(base, "families", "show", "handle:family", "--sections", "attributes", "--linked-limit", "1", "--format", "text")...)
-	if err != nil || !strings.Contains(text, "attributes (1 of 2, incomplete):\n  type      value\n  Selected  First\n") {
+	if err != nil || !strings.Contains(text, "Attributes (1):\n  Type      Value\n  Selected  First\n") ||
+		!strings.Contains(text, "1 of 2 records, incomplete; Increase --linked-limit") {
 		t.Fatalf("attribute section lost its text table: %v\n%s", err, text)
 	}
 }

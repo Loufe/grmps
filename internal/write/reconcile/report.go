@@ -2,7 +2,13 @@ package reconcile
 
 import (
 	"errors"
+	"fmt"
+	"io"
+	"maps"
+	"slices"
+	"strings"
 
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -30,6 +36,47 @@ type SavedStatus struct {
 	PendingNative     *planmodel.Outcome       `json:"pending_native,omitempty"`
 	PendingTarget     *planmodel.PendingTarget `json:"pending_target,omitempty"`
 	NextRecord        *NextRecord              `json:"next_record,omitempty"`
+}
+
+func (r SavedStatus) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Next phase", strings.ReplaceAll(string(r.NextPhase), "_", " ")),
+		output.Field("Complete", r.Complete), output.Field("Live checked", r.LiveChecked))
+	renderProgress(p, r.Completed, r.Total, r.FamiliesCompleted, r.FamiliesTotal, r.MergesCompleted, r.MergesTotal)
+	p.Fields(output.Field("Originals verified", progressCount(r.Uploads.Verified, r.Uploads.Total)))
+	if r.NextRecord != nil {
+		p.Linef("Next record: step %d (%s)", r.NextRecord.Step, r.NextRecord.Type)
+	}
+	if r.PendingNative != nil {
+		p.Document(*r.PendingNative)
+	}
+	if len(r.Uploads.Uncertain) > 0 {
+		p.Section("Uploads needing recovery", len(r.Uploads.Uncertain), func(p *output.Layout) {
+			for _, upload := range r.Uploads.Uncertain {
+				p.Line(upload.Placeholder)
+			}
+		})
+	}
+	renderWork(p, r.Work, r.Limits)
+	return p.Err()
+}
+
+func progressCount(done, total int) string { return fmt.Sprintf("%d / %d", done, total) }
+
+func renderProgress(p *output.Layout, records, totalRecords, families, totalFamilies, merges, totalMerges int) {
+	p.Fields(output.Field("Records completed", progressCount(records, totalRecords)),
+		output.Field("Families completed", progressCount(families, totalFamilies)),
+		output.Field("Merges completed", progressCount(merges, totalMerges)))
+}
+
+func renderWork(p *output.Layout, work planmodel.Work, limits planmodel.PlanLimits) {
+	p.Fields(output.Field("Planned record changes", work.RecordChanges), output.Field("Planned image uploads", work.ImageUploads))
+	if limits.MaxRecordChanges > 0 {
+		p.Fields(output.Field("Record change limit", limits.MaxRecordChanges))
+	}
+	if limits.MaxImageUploads > 0 {
+		p.Fields(output.Field("Image upload limit", limits.MaxImageUploads))
+	}
 }
 
 // SavedPhase is the next phase a saved plan's apply would run.
@@ -214,6 +261,44 @@ type Progress struct {
 	Records           []resource.Object                    `json:"records,omitzero"`
 }
 
+func (r Progress) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Plan", r.Plan))
+	renderProgress(p, r.Completed, r.Total, r.FamiliesCompleted, r.FamiliesTotal, r.MergesCompleted, r.MergesTotal)
+	renderUploads(p, r.Uploads)
+	renderResults(p, r.Results)
+	renderWork(p, r.Work, r.Limits)
+	return p.Err()
+}
+
+func renderUploads(p *output.Layout, uploads []planmodel.SavedUpload) {
+	if len(uploads) == 0 {
+		return
+	}
+	resource.CompleteListing(uploads).RenderText(p, "Originals", "", []string{"Placeholder", "File", "State"}, func(upload planmodel.SavedUpload) []string {
+		state := "pending"
+		switch {
+		case upload.Verified:
+			state = "verified"
+		case upload.Sent:
+			state = "sent"
+		}
+		return []string{upload.Placeholder, upload.File, state}
+	})
+}
+
+func renderResults(p *output.Layout, results map[string]planmodel.ResultReference) {
+	if len(results) == 0 {
+		return
+	}
+	p.Section("Result identities", len(results), func(p *output.Layout) {
+		for _, key := range slices.Sorted(maps.Keys(results)) {
+			target := results[key]
+			p.Line(key+":", resource.RecordRef{Type: target.Type, GrampsID: target.GrampsID}.TextLabel())
+		}
+	})
+}
+
 func Details(plan planmodel.Reconciliation, path string) Progress {
 	return Progress{Plan: path, Completed: plan.Completed, Total: len(plan.Steps), FamiliesCompleted: plan.FamiliesCompleted, FamiliesTotal: len(plan.Families), MergesCompleted: plan.MergesCompleted, MergesTotal: len(plan.Merges), Uploads: plan.Uploads, Results: plan.Results, Limits: plan.Limits, Work: plan.Work()}
 }
@@ -222,8 +307,18 @@ func Details(plan planmodel.Reconciliation, path string) Progress {
 type ApplyFailure struct {
 	Plan string `json:"plan"`
 	SavedStatus
-	Failure   any                       `json:"failure,omitempty"`
+	Failure   output.Text               `json:"failure,omitempty"`
 	SavedPlan *planmodel.Reconciliation `json:"saved_plan,omitempty"`
+}
+
+func (r ApplyFailure) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Plan", r.Plan))
+	p.Document(r.SavedStatus)
+	if r.Failure != nil {
+		p.Document(r.Failure)
+	}
+	return p.Err()
 }
 
 // reconciliationFailure reports a stopped apply: the plan's saved status, the failure's details, and every change the plan's progress or the failure retained.
@@ -274,6 +369,34 @@ type ApplyPreview struct {
 	Work      planmodel.Work                       `json:"work"`
 }
 
+func (v ApplyPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Reconciliation plan", v.Plan)
+	if v.Ready != nil {
+		p.Fields(output.Field("Ready", *v.Ready))
+	}
+	p.Fields(output.Field("Records completed", progressCount(v.Completed, v.Total)))
+	p.Document(v.StepsPreview)
+	renderUploads(p, v.Uploads)
+	if len(v.Families) > 0 {
+		p.Section("Family changes", len(v.Families), func(p *output.Layout) {
+			for _, family := range v.Families {
+				p.Document(write.Diff(resource.Families, family.Before, family.After))
+			}
+		})
+	}
+	if len(v.Merges) > 0 {
+		p.Section("Merges", len(v.Merges), func(p *output.Layout) {
+			for _, merge := range v.Merges {
+				p.Line(merge.Type, merge.Other, "→", merge.Survivor, string(merge.State))
+			}
+		})
+	}
+	renderResults(p, v.Results)
+	renderWork(p, v.Work, v.Limits)
+	return p.Err()
+}
+
 // Preview describes the plan's remaining writes without contacting the server.
 func Preview(plan planmodel.Reconciliation) (ApplyPreview, error) {
 	steps := []write.Step{}
@@ -288,7 +411,7 @@ func Preview(plan planmodel.Reconciliation) (ApplyPreview, error) {
 }
 
 // NotReady marks a preview whose plan its limits refuse.
-func (p *ApplyPreview) NotReady() {
+func (v *ApplyPreview) NotReady() {
 	ready := false
-	p.Ready = &ready
+	v.Ready = &ready
 }

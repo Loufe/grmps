@@ -7,8 +7,10 @@ package reconcile
 import (
 	"context"
 	"fmt"
+	"io"
 	"path/filepath"
 
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 )
@@ -122,6 +124,21 @@ type ApplyDryRun struct {
 	NotesOrderedFirst int              `json:"notes_ordered_first"`
 	Batching          Batching         `json:"batching"`
 	FamilySchedule    []FamilySchedule `json:"family_schedule"`
+}
+
+func (v ApplyDryRun) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(v.ApplyPreview)
+	p.Fields(output.Field("Batch size", v.Batching.BatchSize), output.Field("Create batches", v.Batching.CreateBatches),
+		output.Field("Batched records", v.Batching.BatchedRecords), output.Field("Notes ordered first", v.NotesOrderedFirst))
+	if len(v.FamilySchedule) > 0 {
+		p.Section("Family schedule", len(v.FamilySchedule), func(p *output.Layout) {
+			for _, family := range v.FamilySchedule {
+				p.Linef("%s after step %d", family.Family, family.AfterRecordStep)
+			}
+		})
+	}
+	return p.Err()
 }
 
 // FamilySchedule names a pending family write and the record step after which it runs.

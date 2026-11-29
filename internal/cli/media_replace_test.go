@@ -81,4 +81,9 @@ func TestMediaReplacementAuthorizesOverwriteAndKeepsRecoveryBackup(t *testing.T)
 	if _, _, err := execute(t, "", append(append(append([]string{}, base...), expect...), "--overwrite", "--backup", backup)...); err == nil || puts != 1 {
 		t.Fatal("existing recovery backup overwritten or replacement sent", err, puts)
 	}
+	textBackup := backup + ".retry"
+	out, _, err = execute(t, "", append(append(append([]string{}, base...), expect...), "--overwrite", "--backup", textBackup, "--format", "text")...)
+	if err == nil || !strings.Contains(out, "Previous media: O1 Retained caption") || !strings.Contains(out, textBackup+".json") || puts != 2 {
+		t.Fatal("replacement failure lost recovery details in text", out, err, puts)
+	}
 }

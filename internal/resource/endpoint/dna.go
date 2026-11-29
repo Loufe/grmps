@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"strconv"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
@@ -66,6 +68,76 @@ type DNAReport struct {
 	Result       resource.Object   `json:"result,omitzero"`
 	Found        *bool             `json:"found,omitempty"`
 	Complete     bool              `json:"complete"`
+}
+
+func (r DNAReport) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line(r.Person.Str("gramps_id"), r.Person.Str("name"))
+	if r.Found != nil {
+		if *r.Found {
+			p.Document(YDNAResultText(r.Result))
+		} else {
+			p.Line("No Y-DNA result")
+		}
+		return p.Err()
+	}
+	r.renderMatches(p)
+	return p.Err()
+}
+
+func (r DNAReport) renderMatches(p *output.Layout) {
+	resource.ListingOf(r.Matches, r.Total, r.Complete).RenderText(p, "DNA matches", "Run again without --limit to show all matches.",
+		[]string{"Association index", "Relationship", "Segments"}, func(match resource.Object) []string {
+			return []string{match.Str("person_ref_idx"), match.Str("relation"), strconv.Itoa(len(resource.List(match["segments"])))}
+		})
+	for _, match := range r.Matches {
+		segments := resource.List(match["segments"])
+		if len(segments) > 0 {
+			p.Section("Segments for association "+match.Str("person_ref_idx"), len(segments), func(p *output.Layout) {
+				renderDNASegmentTable(p, segments)
+			})
+		}
+	}
+}
+
+type YDNAResultText resource.Object
+
+func (r YDNAResultText) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	record := resource.Object(r)
+	p.Fields(output.Field("YFull tree version", record.Str("tree_version")))
+	lineage := resource.List(record["clade_lineage"])
+	p.Section("Haplogroup lineage", len(lineage), func(p *output.Layout) {
+		for _, clade := range lineage {
+			p.Line(clade.Str("name"))
+		}
+	})
+	return p.Err()
+}
+
+func RenderDNASegments(p *output.Layout, segments []resource.Object) {
+	p.Section("Segments", len(segments), func(p *output.Layout) {
+		renderDNASegmentTable(p, segments)
+	})
+}
+
+func renderDNASegmentTable(p *output.Layout, segments []resource.Object) {
+	rows := make([][]string, 0, len(segments))
+	for _, segment := range segments {
+		rows = append(rows, []string{segment.Str("chromosome"), segment.Str("start"), segment.Str("stop"), segment.Str("cM"), segment.Str("SNPs"), dnaSide(segment.Str("side"))})
+	}
+	p.Table([]string{"Chromosome", "Start", "End", "cM", "SNPs", "Side"}, rows)
+}
+
+func dnaSide(side string) string {
+	switch side {
+	case "M":
+		return "Maternal"
+	case "P":
+		return "Paternal"
+	default:
+		return "Unknown"
+	}
 }
 
 func DNAData(ctx context.Context, client *gramps.Client, ref, mode string, options DNAOptions) (DNAReport, any, error) {

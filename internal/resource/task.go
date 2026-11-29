@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 )
 
 // TaskTag identifies a task source in Gramps Web, with Status and Priority
@@ -299,4 +301,27 @@ func taskSubjectNotes(ctx context.Context, lookup *Lookup, subjects []string) (m
 		}
 	}
 	return wanted, nil
+}
+
+// TaskSummaryText displays the task fields returned by TaskSummary.
+type TaskSummaryText struct {
+	Summary Object `json:",embed"`
+}
+
+func (s TaskSummaryText) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	s.RenderText(p)
+	return p.Err()
+}
+
+func (s TaskSummaryText) RenderText(p *output.Layout) {
+	task := s.Summary
+	p.Line(task.Str("gramps_id"), task.Str("title"))
+	p.Fields(output.Field("Status", task.Str("status")), output.Field("Priority", task.Str("priority")))
+}
+
+func TaskRows(p *output.Layout, tasks Listing[Object], label, more string) {
+	tasks.RenderText(p, label, more, []string{"ID", "Title", "Status", "Priority"}, func(task Object) []string {
+		return []string{task.Str("gramps_id"), task.Str("title"), task.Str("status"), task.Str("priority")}
+	})
 }

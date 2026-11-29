@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"slices"
+	"strconv"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -87,18 +90,41 @@ type bookmarkPreview struct {
 	Record    resource.Object `json:"record"`
 }
 
+func (v bookmarkPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line(v.Record.Str("gramps_id"), v.Record.Str("name"))
+	p.Fields(output.Field("Bookmark action", v.Action), output.Field("Namespace", v.Namespace), output.Field("Changes planned", v.Changed))
+	renderBookmarkCounts(p, v.Before, v.After)
+	v.RenderText(p)
+	return p.Err()
+}
+
+func renderBookmarkCounts(p *output.Layout, before, after any) {
+	old, _ := before.([]any)
+	current, _ := after.([]any)
+	p.Fields(output.Field("Bookmarks before", len(old)), output.Field("Bookmarks after", len(current)))
+}
+
 func (plan BookmarkPlan) ReviewHash() (string, error) { return planmodel.Hash(plan) }
-func (plan BookmarkPlan) Preview(hash string) any {
+func (plan BookmarkPlan) Preview(hash string) output.Text {
 	return bookmarkPreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Storage: bookmarkStorage, Namespace: plan.Namespace, Handle: plan.Handle, Action: plan.Action, Changed: plan.Changed, Before: plan.Before[plan.Namespace], After: plan.After[plan.Namespace], Record: plan.Record}
 }
 
 // bookmarkValue is a bookmark write's record and its namespace's list before and after.
 type bookmarkValue struct {
+	ID        string `json:"-"`
 	Storage   string `json:"storage"`
 	Namespace string `json:"namespace"`
 	Handle    string `json:"handle"`
 	Before    any    `json:"before"`
 	Bookmarks any    `json:"bookmarks"`
+}
+
+func (r bookmarkValue) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Bookmarks", r.Namespace, r.ID)
+	renderBookmarkCounts(p, r.Before, r.Bookmarks)
+	return p.Err()
 }
 
 func bookmarkWrite(input BookmarkInput) write.Reviewed[BookmarkPlan] {
@@ -114,7 +140,7 @@ func bookmarkWrite(input BookmarkInput) write.Reviewed[BookmarkPlan] {
 func applyBookmark(ctx context.Context, session *write.Session, plan BookmarkPlan) (write.Result, error) {
 	client := session.Client()
 	// The list before the change keeps an unreviewed apply reversible from its output.
-	value := bookmarkValue{Storage: bookmarkStorage, Namespace: plan.Namespace, Handle: plan.Handle, Before: plan.Before[plan.Namespace], Bookmarks: plan.After[plan.Namespace]}
+	value := bookmarkValue{ID: plan.Record.Str("gramps_id"), Storage: bookmarkStorage, Namespace: plan.Namespace, Handle: plan.Handle, Before: plan.Before[plan.Namespace], Bookmarks: plan.After[plan.Namespace]}
 	if !plan.Changed {
 		return write.NoChange(value), nil
 	}
@@ -259,8 +285,28 @@ type bookmarkImportPreview struct {
 	Changed    bool                `json:"changed"`
 }
 
+func (v bookmarkImportPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Import bookmarks", v.Tree)
+	p.Fields(output.Field("Source", v.Source), output.Field("Additions", v.Additions))
+	renderBookmarkNamespaces(p, v.Namespaces)
+	v.RenderText(p)
+	return p.Err()
+}
+
+func renderBookmarkNamespaces(p *output.Layout, namespaces []BookmarkNamespace) {
+	p.Section("Namespaces", len(namespaces), func(p *output.Layout) {
+		var rows [][]string
+		for _, ns := range namespaces {
+			rows = append(rows, []string{ns.Namespace, strconv.Itoa(len(ns.Added)), strconv.Itoa(len(ns.Dangling)),
+				strconv.Itoa(len(ns.Duplicates)), strconv.FormatBool(ns.OrderConflict)})
+		}
+		p.Table([]string{"Namespace", "Added", "Missing", "Duplicates", "Order conflict"}, rows)
+	})
+}
+
 func (plan BookmarkImportPlan) ReviewHash() (string, error) { return planmodel.Hash(plan) }
-func (plan BookmarkImportPlan) Preview(hash string) any {
+func (plan BookmarkImportPlan) Preview(hash string) output.Text {
 	return bookmarkImportPreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Storage: bookmarkStorage, Source: "browser bookmark file", Tree: plan.Tree, Namespaces: plan.Namespaces, Additions: len(plan.Additions), Changed: len(plan.Additions) > 0}
 }
 
@@ -269,6 +315,13 @@ type bookmarkImportValue struct {
 	Storage    string              `json:"storage"`
 	Tree       string              `json:"tree"`
 	Namespaces []BookmarkNamespace `json:"namespaces"`
+}
+
+func (r bookmarkImportValue) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Imported bookmarks", r.Tree)
+	renderBookmarkNamespaces(p, r.Namespaces)
+	return p.Err()
 }
 
 func bookmarkImportWrite(input BookmarkImportInput) write.Reviewed[BookmarkImportPlan] {

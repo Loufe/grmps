@@ -3,11 +3,13 @@ package native
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/url"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/job"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -80,6 +82,49 @@ type UndoPreview struct {
 	Check       resource.Object `json:"check"`
 }
 
+func (v UndoPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Undo transaction")
+	p.Indent(func(p *output.Layout) { p.Document(endpoint.Transaction{Object: v.Transaction}) })
+	p.Fields(output.Field("Can undo without force", v.Check["can_undo_without_force"]), output.Field("Changes checked", v.Check["total_changes"]))
+	conflicts := resource.List(v.Check["conflicts"])
+	if len(conflicts) > 0 {
+		ids := undoRecordIDs(v.Transaction)
+		p.Section("Conflicts", len(conflicts), func(p *output.Layout) {
+			for _, conflict := range conflicts {
+				p.Line(conflict.Str("object_class"), ids[conflict.Str("handle")], undoConflictReason(conflict.Str("conflict_type")))
+			}
+		})
+	}
+	v.RenderText(p)
+	return p.Err()
+}
+
+func undoRecordIDs(transaction resource.Object) map[string]string {
+	ids := map[string]string{}
+	for _, change := range resource.List(transaction["changes"]) {
+		id := change.Obj("new_data").Str("gramps_id")
+		if id == "" {
+			id = change.Obj("old_data").Str("gramps_id")
+		}
+		if id != "" {
+			ids[change.Str("obj_handle")] = id
+		}
+	}
+	return ids
+}
+
+func undoConflictReason(reason string) string {
+	switch reason {
+	case "object_exists":
+		return "a record with the same identity exists"
+	case "object_changed":
+		return "changed since this transaction"
+	default:
+		return "the server could not verify the record"
+	}
+}
+
 func undoResponse(name string, body []byte) (resource.Object, error) {
 	var decoded resource.Object
 	if err := jsoninput.DecodeStrict(body, &decoded); err != nil {
@@ -96,6 +141,16 @@ type UndoResult struct {
 	Undone        bool   `json:"undone,omitempty"`
 }
 
+func (r UndoResult) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Undo transaction", r.TransactionID)
+	if r.JobID != "" {
+		p.Document(job.Report{JobID: r.JobID, State: job.State(r.State), Complete: r.Undone})
+	}
+	p.Fields(output.Field("Undone", r.Undone))
+	return p.Err()
+}
+
 // undoResult reports a finished undo from its transaction, a job left
 // running, or a dispatch whose outcome is unknown.
 func undoResult(id string, value *job.OperationResult, err error) (write.Result, error) {
@@ -104,10 +159,12 @@ func undoResult(id string, value *job.OperationResult, err error) (write.Result,
 	}
 	details := UndoResult{TransactionID: id}
 	jobID := value.JobID
-	recovery := "Inspect history list before repeating the undo"
+	pending := planmodel.Outcome{Outcome: planmodel.Started, Affected: []planmodel.Record{}, Recovery: []string{"Inspect history list before repeating the undo"}}
 	if jobID != "" {
 		details.JobID, details.State = jobID, string(value.State)
-		recovery = "Observe the job with server-job wait " + jobID + " before repeating the undo"
+		legacy := "Observe the job with server-job wait " + jobID + " before repeating the undo"
+		pending.Recovery[0] = legacy
+		pending.RecoveryText = planmodel.RecoveryText{Instruction: legacy, Display: "Observe the job with " + job.WaitCommand(jobID) + " before repeating the undo"}
 	}
 	if err != nil {
 		// Once the server has named a job the undo was accepted, so only the
@@ -116,10 +173,11 @@ func undoResult(id string, value *job.OperationResult, err error) (write.Result,
 		if (value.State == job.Failure || value.State == job.Revoked) && !value.Lost || jobID == "" && !write.MayHaveCommitted(err) {
 			return write.Result{}, fmt.Errorf("undo of transaction %s was not applied: %w", id, err)
 		}
-		return write.Result{}, &write.OutcomeError{Result: planmodel.Outcome{Outcome: planmodel.Uncertain, Affected: []planmodel.Record{}, Recovery: []string{recovery}}, Details: details, Err: err}
+		pending.Outcome = planmodel.Uncertain
+		return write.Result{}, &write.OutcomeError{Result: pending, Details: details, Err: err}
 	}
 	if !value.Complete {
-		return write.Result{Value: details, Outcome: planmodel.Outcome{Outcome: planmodel.Started, Affected: []planmodel.Record{}, Recovery: []string{recovery}}}, nil
+		return write.Result{Value: details, Outcome: pending}, nil
 	}
 	body, err := resource.Encode(value.Result)
 	var effects []planmodel.RecordEffect

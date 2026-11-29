@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/schema"
@@ -58,9 +59,9 @@ type MutationResult struct {
 	Diff    []planmodel.RecordDiff
 	Record  resource.Object
 	Stored  resource.Object
-	Preview any
+	Preview output.Text
 	Changes []resource.Object
-	Linked  []string
+	Linked  []Subject
 	Outcome planmodel.Outcome
 }
 

@@ -162,6 +162,7 @@ type EventView struct {
 	Sites     []Record       `json:"sites"`
 	Witnesses []Record       `json:"witnesses"`
 	Sections
+	role string
 }
 
 // FamilyView is a family the person belongs to, as parent or child, with its members and native row.
@@ -171,7 +172,8 @@ type FamilyView struct {
 	Members    []FamilyMember `json:"members"`
 	Raw        Row            `json:"raw"`
 	Sections
-	Events []EventView `json:"events,omitzero"`
+	Events       []EventView `json:"events,omitzero"`
+	relationship string
 }
 
 // FamilyMember is a family's parent or child and the link that names them.
@@ -284,11 +286,8 @@ func (s *Snapshot) showEvents(ctx context.Context, ref string, o ShowOptions) ([
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if l.Kind != "event" {
-			continue
-		}
-		if r, err := s.Get(l.To); err == nil {
-			events = append(events, s.eventView(r, o))
+		if event, ok := s.eventView(l, o); ok {
+			events = append(events, event)
 		}
 	}
 	return events, nil
@@ -328,11 +327,15 @@ func (s *Snapshot) familyView(family *Record, membership string, o ShowOptions) 
 		}
 	}
 	item := FamilyView{Ref: family.Ref, Membership: membership, Members: members, Raw: family.Raw, Sections: s.sections(family.Ref, o, "evidence", "media")}
+	if family.Family != nil {
+		item.relationship = family.Family.Type
+	}
 	if o.wants("events") {
 		item.Events = []EventView{}
-		for _, r := range s.linkedRecords(family.Ref, "event") {
-			record, _ := s.Get(r.Ref)
-			item.Events = append(item.Events, s.eventView(record, o))
+		for _, link := range s.Outgoing(family.Ref) {
+			if event, ok := s.eventView(link, o); ok {
+				item.Events = append(item.Events, event)
+			}
 		}
 	}
 	return item
@@ -349,9 +352,16 @@ func (s *Snapshot) linkedRecords(ref, kind string) []Record {
 	}
 	return records
 }
-func (s *Snapshot) eventView(r *Record, o ShowOptions) EventView {
+func (s *Snapshot) eventView(link Link, o ShowOptions) (EventView, bool) {
+	if link.Kind != "event" {
+		return EventView{}, false
+	}
+	r, err := s.Get(link.To)
+	if err != nil {
+		return EventView{}, false
+	}
 	return EventView{Ref: r.Ref, Type: r.Label, Date: r.Date, Details: r.Event.Description, Evidence: r.Evidence, Places: s.linkedRecords(r.Ref, "place"), Sites: s.linkedRecords(r.Ref, "site"), Witnesses: s.linkedRecords(r.Ref, "witness"),
-		Sections: s.sections(r.Ref, o, "evidence", "media", "urls")}
+		Sections: s.sections(r.Ref, o, "evidence", "media", "urls"), role: link.EventRole()}, true
 }
 func (s *Snapshot) evidence(ref string, o ShowOptions) []CitationView {
 	items := []CitationView{}

@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
-	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
@@ -71,7 +70,7 @@ func TestRecordListsAllHaveStructuredCompletenessAndSupportJQ(t *testing.T) {
 	server.SeedJSON(t, "sources", `{"handle":"s1","gramps_id":"S1","title":"Same","reporef_list":[{"_class":"RepoRef","ref":"r1","call_number":"A 12","media_type":"Book","future":9007199254740993}]}`)
 	server.Seed(t, "sources", resource.Object{"handle": "s2", "gramps_id": "S2", "title": "Same"}, resource.Object{"handle": "s3", "gramps_id": "S3", "title": "Third"})
 	out, _, err := execute(t, "", append(base, "sources", "list", "--page-size", "2")...)
-	var page output.Collection[resource.Object]
+	var page resource.Page[resource.Object]
 	if decodeErr := jsoninput.Decode([]byte(out), &page); decodeErr != nil {
 		t.Fatal(decodeErr)
 	}
@@ -82,7 +81,7 @@ func TestRecordListsAllHaveStructuredCompletenessAndSupportJQ(t *testing.T) {
 		t.Fatal("summary lost nested metadata or numeric precision", out)
 	}
 	out, _, err = execute(t, "", append(base, "sources", "list", "--all", "--page-size", "2", "--keys", "title")...)
-	page = output.Collection[resource.Object]{}
+	page = resource.Page[resource.Object]{}
 	if decodeErr := jsoninput.Decode([]byte(out), &page); decodeErr != nil {
 		t.Fatal(decodeErr)
 	}

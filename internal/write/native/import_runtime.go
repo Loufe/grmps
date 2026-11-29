@@ -4,14 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/job"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -72,6 +77,51 @@ type ImportSummary struct {
 	NativeResult     any             `json:"native_result"`
 	Verification     resource.Object `json:"verification"`
 	Fence            string          `json:"fence,omitempty"`
+}
+
+func (r ImportSummary) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line(nativeOperationLabel(r.Operation), r.TargetTree)
+	p.Fields(output.Field("Receipt", r.Receipt), output.Field("State", r.State),
+		output.Field("Data verified", r.DataVerified), output.Field("Observation error", r.ObservationError))
+	renderImportJob(p, r.JobID, r.JobStatus, r.JobComplete)
+	renderReceiptNext(p, r.Receipt, r.JobID, r.State)
+	renderImportVerification(p, r.Verification)
+	return p.Err()
+}
+
+func renderImportJob(p *output.Layout, id string, status resource.Object, complete bool) {
+	if id != "" {
+		p.Document(job.Report{JobID: id, State: job.State(status.Str("state")), Complete: complete})
+	}
+}
+
+func renderReceiptNext(p *output.Layout, file, jobID string, state ReceiptState) {
+	if file == "" || jobID == "" {
+		return
+	}
+	switch state {
+	case ReceiptRunning, ReceiptCompletedUnverified, ReceiptCompletedWithoutResult:
+		p.Fields(output.Field("Verify receipt", "grmps receipt verify -- "+output.ShellWord(file)))
+	}
+}
+
+func renderImportVerification(p *output.Layout, verification resource.Object) {
+	p.Fields(output.Field("Records match backup", verification["records_match_backup"]),
+		output.Field("Existing records unchanged", verification["existing_unchanged"]),
+		output.Field("Counts match review", verification["counts_match"]),
+		output.Field("Records match transactions", verification["records_match_transactions"]),
+		output.Field("Records verified", verification["verified_records"]),
+		output.Field("Media files verified", verification["media_files_verified"]),
+		output.Field("Media metadata verified", verification["metadata_verified"]),
+		output.Field("Originals still missing", verification["remaining_missing_count"]))
+	if added := verification.Obj("added"); len(added) > 0 {
+		renderImportCounts(p, "Records added", added)
+	}
+}
+
+func nativeOperationLabel(operation string) string {
+	return strings.ReplaceAll(operation, "_", " ")
 }
 
 func importSummary(receipt ImportReceipt, path string) ImportSummary {
@@ -198,10 +248,79 @@ type ImportPreview struct {
 	Baseline resource.TreeFingerprint `json:"baseline"`
 }
 
+func (v ImportPreview) ApplyFlags() []string { return []string{"receipt"} }
+
+func (v ImportPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	v.renderText(p)
+	if v.Original.SHA256 != "" {
+		p.Fields(output.Field("Input bytes", v.Original.Bytes), output.Field("Input SHA256", v.Original.SHA256))
+	}
+	v.RenderText(p)
+	return p.Err()
+}
+
+func (r ImportChanges) renderText(p *output.Layout) {
+	p.Line(nativeOperationLabel(r.Operation), r.TargetTree)
+	counts := resource.Object{}
+	for _, kind := range resource.Types {
+		if count, ok := r.Changes[kind.Name]; ok {
+			counts[kind.Name] = count
+		}
+	}
+	if len(counts) > 0 {
+		renderImportCounts(p, "Records to add", counts)
+	}
+	for _, action := range []struct{ key, label string }{
+		{"to_add", "Records to add"}, {"to_update", "Records to update"},
+		{"to_delete", "Records to delete"}, {"unchanged", "Unchanged records"},
+	} {
+		if counts := r.Changes.Obj(action.key); len(counts) > 0 {
+			renderImportCounts(p, action.label, counts)
+		}
+	}
+	p.Fields(output.Field("Transactions", r.Changes["transactions"]),
+		output.Field("Changed records", r.Changes["changed_records"]), output.Field("Archive files", r.Changes["archive_files"]),
+		output.Field("Originals missing before", r.Changes["missing_before"]))
+	renderArchiveTargets(p, r.Changes)
+}
+
+func renderArchiveTargets(p *output.Layout, changes resource.Object) {
+	restorable := resource.List(changes["targets"])
+	if len(restorable) > 0 {
+		resource.CompleteListing(restorable).RenderText(p, "Restorable originals", "", []string{"ID", "Archive member"}, func(record resource.Object) []string {
+			return []string{record.Str("gramps_id"), record.Str("member")}
+		})
+	}
+	unresolved := resource.List(changes["unresolved_records"])
+	if len(unresolved) > 0 {
+		resource.CompleteListing(unresolved).RenderText(p, "Unresolved originals", "", []string{"ID", "Path"}, func(record resource.Object) []string {
+			return []string{record.Str("gramps_id"), record.Str("path")}
+		})
+	}
+}
+
+func renderImportCounts(p *output.Layout, title string, counts resource.Object) {
+	p.Section(title, len(counts), func(p *output.Layout) {
+		var fields []output.Pair
+		for _, kind := range slices.Sorted(maps.Keys(counts)) {
+			fields = append(fields, output.Field(kind, counts[kind]))
+		}
+		p.Fields(fields...)
+	})
+}
+
 // ImportUnchanged reports a reviewed native operation with nothing to change, which is never dispatched.
 type ImportUnchanged struct {
 	ImportChanges
 	NoDispatch bool `json:"no_dispatch"`
+}
+
+func (r ImportUnchanged) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	r.renderText(p)
+	p.Line("No changes to dispatch")
+	return p.Err()
 }
 
 // review binds the operation to its dry run; every execution needs the

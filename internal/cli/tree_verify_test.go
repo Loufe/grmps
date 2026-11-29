@@ -57,8 +57,10 @@ func TestVerificationNativeIssuesFiltersAndPolicy(t *testing.T) {
 	if err == nil || !strings.Contains(out, `"count":1`) || !strings.Contains(out, `"total":2`) || !strings.Contains(out, "9007199254740993") || !strings.Contains(out, "retained") || !strings.Contains(out, `"object_id":"I1"`) {
 		t.Fatal("native issue/filter/policy lost", out, err)
 	}
+	commandText(t, base, []string{"--severity", "error", "--type", "person", "--rule", "5"},
+		"Tree:", "verify-job", "Errors:", "Findings (1)", "I1", "Birth after death", "1 of 2 findings selected")
 	// The server rejects unknown option names; its 422 is invalid input.
-	if _, _, err := execute(t, "", append(append([]string{}, base...), "--option", "unknown=1")...); ExitCode(err) != ExitUsage || posts.Load() != 3 {
+	if _, _, err := execute(t, "", append(append([]string{}, base...), "--option", "unknown=1")...); ExitCode(err) != ExitUsage || posts.Load() != 4 {
 		t.Fatal("server option rejection lost its input category", err, posts.Load())
 	}
 }
@@ -99,4 +101,12 @@ func TestMissingMediaUsesNativeCompletenessAndOwners(t *testing.T) {
 	if err == nil || !strings.Contains(out, `"complete":true`) || !strings.Contains(out, "crop evidence") || !strings.Contains(out, "missing.png") || !strings.Contains(out, `"checksum":"sum"`) {
 		t.Fatal("missing-media details/failure policy lost", out, err)
 	}
+	commandText(t, []string{"--url", server.URL, "--config", filepath.Join(t.TempDir(), "session")},
+		[]string{"media", "missing"}, "Unique paths:", "Missing originals (1)", "O1", "missing.png", "Owners (1)", "people I1")
+}
+
+func TestTreeVerifyOptionsTextView(t *testing.T) {
+	t.Parallel()
+	_, base := recordServer(t)
+	commandText(t, base, []string{"tree", "verify-options"}, "Gramps Web API:", "Verification options (", "invdate")
 }

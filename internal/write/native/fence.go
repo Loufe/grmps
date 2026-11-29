@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/Loufe/grmps/internal/atomicfile"
@@ -16,6 +17,7 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/job"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -122,6 +124,19 @@ type FenceStatus struct {
 	Job                 resource.Object `json:"job,omitempty"`
 	Released            bool            `json:"released,omitempty"`
 	ReviewedNoActiveJob *bool           `json:"reviewed_no_active_job,omitempty"`
+}
+
+func (r FenceStatus) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line(nativeOperationLabel(r.Fence.Operation), r.Fence.Tree)
+	p.Fields(output.Field("State", r.Fence.State), output.Field("Receipt", r.Fence.Receipt),
+		output.Field("Recovery hash", r.RecoveryHash), output.Field("Can release", r.CanRelease),
+		output.Field("Released", r.Released), output.Field("Recovery", r.Recovery))
+	if r.Fence.JobID != "" {
+		state := job.State(r.Job.Str("state"))
+		p.Document(job.Report{JobID: r.Fence.JobID, State: state, Complete: state.Terminal()})
+	}
+	return p.Err()
 }
 
 // nativeFenceStatus checks the configured server and active token tree. A heartbeat or local PID

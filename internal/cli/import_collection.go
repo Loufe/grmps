@@ -13,6 +13,7 @@ import (
 	"github.com/Loufe/grmps/internal/importplan"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/reconcile"
 	"github.com/spf13/cobra"
 )
@@ -211,5 +212,16 @@ func runImportPrepare(ctx context.Context, client *gramps.Client, input importpl
 	if prepared.Report == nil {
 		return prepared.Plan, nil, err
 	}
-	return prepared.Plan, prepared.Report, err
+	return prepared.Plan, importPreparation{prepared.Report}, err
 }
+
+// importPreparation supplies the CLI flags that publish a reviewed plan.
+type importPreparation struct {
+	*importplan.PreparationReport
+}
+
+func (r importPreparation) ReviewPreview() write.PreviewHead {
+	return write.PreviewHead{DryRun: r.DryRun, ReviewHash: r.ReviewHash}
+}
+
+func (r importPreparation) ApplyFlags() []string { return []string{"output"} }

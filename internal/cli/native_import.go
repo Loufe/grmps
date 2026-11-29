@@ -113,7 +113,7 @@ func inspectReceipt(ctx context.Context, path string, raw bool) (any, error) {
 	if err != nil || raw {
 		return receipt, err
 	}
-	return receipt.Summary()
+	return receipt.Summary(), nil
 }
 
 const nativeVerifyHelp = "Follows the job in the receipt and checks the resulting records; it never sends the change again. Once the checks pass, later writes are unblocked. If the receipt has no job ID, check the server's jobs first and pass --no-active-job."

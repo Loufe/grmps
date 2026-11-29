@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -380,4 +381,16 @@ func apiCategory(api *gramps.APIError) (string, int) {
 		return "server", ExitFailure
 	}
 	return "http", ExitFailure
+}
+
+// encodeDocument encodes a failure's details. Nil, or a nil map, slice or pointer, is absent.
+func encodeDocument(document any) (jsontext.Value, error) {
+	data, err := resource.Encode(document)
+	if err != nil {
+		return nil, err
+	}
+	if data = bytes.TrimSpace(data); string(data) == "null" {
+		return nil, nil
+	}
+	return data, nil
 }

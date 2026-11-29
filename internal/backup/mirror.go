@@ -40,6 +40,7 @@ type MirrorFailure struct {
 	GrampsID string `json:"gramps_id"`
 	File     string `json:"file"`
 	Error    string `json:"error"`
+	cause    error
 }
 
 type MirrorResult struct {
@@ -99,7 +100,7 @@ func MirrorMedia(ctx context.Context, client *gramps.Client, options MirrorOptio
 		status, err := mirrorOriginal(ctx, client, root, file)
 		switch {
 		case err != nil:
-			result.Failures = append(result.Failures, MirrorFailure{file.Handle, file.GrampsID, file.Name, err.Error()})
+			result.Failures = append(result.Failures, MirrorFailure{Handle: file.Handle, GrampsID: file.GrampsID, File: file.Name, Error: err.Error(), cause: err})
 		case status == "unchanged":
 			result.Unchanged++
 		case status == "unverified":

@@ -13,7 +13,6 @@ import (
 	"github.com/Loufe/grmps/internal/audit"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
-	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/schema"
 
@@ -372,7 +371,7 @@ func (a *app) searchCommand() *cobra.Command {
 				return a.collection(cmd, "search/", values, read)
 			}
 			values.Set("profile", "self")
-			read.transform = output.SummarizeSearch
+			read.transform = resource.SummarizeSearch
 			return a.collection(cmd, "search/", values, read)
 		},
 	}

@@ -44,6 +44,14 @@ func TestBoundedGraphsRelationshipsAndCycles(t *testing.T) {
 	if err != nil || !strings.Contains(out, `"count":2`) || !strings.Contains(out, `"complete":false`) {
 		t.Fatal(out, err)
 	}
+	assertViewText(t, base, []string{"people", "ancestors", "I1", "--generations", "1"},
+		[]string{"Ancestors of I1 Child", "People (3)", "I2", "Adopted", "Incomplete:", "--generations"})
+	assertViewText(t, base, []string{"people", "descendants", "I4"},
+		[]string{"Descendants of I4 Grandfather", "I1", "child", "Adopted"})
+	assertViewText(t, base, []string{"people", "relationship", "I1", "I4"},
+		[]string{"I1 Child", "I4 Grandfather", "Path (2)", "→ I2 Father (parent, Adopted, father, F1)"})
+	assertViewText(t, base, []string{"people", "relationship", "I1", "I4", "--max-people", "1"},
+		[]string{"I1 Child", "I4 Grandfather", "No recorded path found within the search limits.", "--max-people"})
 	// A bad historical loop must terminate and must not repeat vertices.
 	server.SeedJSON(t, "people", `{"handle":"grand","gramps_id":"I4","primary_name":{"first_name":"Grandfather"},"parent_family_list":["f3"],"family_list":["f2"]}`)
 	server.SeedJSON(t, "families", `{"handle":"f3","gramps_id":"F3","father_handle":"child","mother_handle":"","child_ref_list":[{"ref":"grand","frel":"Birth"}]}`)

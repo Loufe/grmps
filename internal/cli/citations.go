@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
 )
@@ -31,7 +32,7 @@ func (a *app) citationAttachCommand(detach bool) *cobra.Command {
 			}
 			return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
 				return runtime.AttachCitation(ctx, options)
-			}, func(result write.MutationResult) any { return citationAttachSummary(result, detach) })
+			}, func(result write.MutationResult) output.Text { return citationAttachSummary(result, detach) })
 		},
 	}
 	flag, usage := "to", "Subject as TYPE:ID[/PATH] (repeatable; defaults to citation_list)"
@@ -48,12 +49,12 @@ func (a *app) citationAttachCommand(detach bool) *cobra.Command {
 
 // citationAttachSummary identifies the citation and the subjects it was
 // attached to or detached from.
-func citationAttachSummary(result write.MutationResult, detach bool) any {
+func citationAttachSummary(result write.MutationResult, detach bool) output.Text {
 	value := summaryOf(result)
 	if detach {
-		value.Detached = result.Linked
+		value.Detached, value.detachedRecords = write.SubjectReferences(result.Linked), result.Linked
 	} else {
-		value.Linked = result.Linked
+		value.Linked, value.linkedRecords = write.SubjectReferences(result.Linked), result.Linked
 	}
 	return value
 }

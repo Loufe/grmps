@@ -108,12 +108,12 @@ func PlanTask(ctx context.Context, lookup *resource.Lookup, ref string, input pl
 	if err != nil {
 		return MutationPlan{}, err
 	}
-	links, linked, err := NoteLinkSteps(note.After.Str("handle"), targets)
+	links, err := NoteLinkSteps(note.After.Str("handle"), targets)
 	if err != nil {
 		return MutationPlan{}, err
 	}
 	steps = append(steps, links...)
-	return MutationPlan{Steps: steps, RecordStep: index, Result: MutationResult{Record: task.After, Linked: linked}}, nil
+	return MutationPlan{Steps: steps, RecordStep: index, Result: MutationResult{Record: task.After, Linked: targets}}, nil
 }
 
 func planTaskEdit(ctx context.Context, lookup *resource.Lookup, ref string, input planmodel.TaskInput) (MutationPlan, error) {

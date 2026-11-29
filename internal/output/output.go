@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"io"
@@ -31,8 +32,6 @@ const (
 	NativeText TextStyle = iota
 	// DataText keeps composite values as indented JSON and scalars as escaped text.
 	DataText
-	// DetailText repeats the single-record layout for collection members.
-	DetailText
 )
 
 type Formatter struct {
@@ -75,7 +74,68 @@ func New(options Options) (*Formatter, error) {
 	return f, nil
 }
 
-func (f *Formatter) Write(ctx context.Context, writer io.Writer, data []byte) error {
+// UsesText reports whether an unprojected document's text view will be used.
+func (f *Formatter) UsesText() bool {
+	return f.options.Format == "text" && f.options.TextStyle == NativeText
+}
+
+// RawData is a native response whose text mode keeps the JSON data layout.
+type RawData []byte
+
+// NativeDocument pairs an unchanged server response with the view of its endpoint.
+type NativeDocument struct {
+	Data []byte
+	View Text
+}
+
+func (f *Formatter) Write(ctx context.Context, writer io.Writer, value any) error {
+	if document, ok := value.(NativeDocument); ok {
+		if f.UsesText() {
+			return document.View.WriteText(writer)
+		}
+		return f.writeData(ctx, writer, document.Data)
+	}
+	if data, ok := value.(RawData); ok {
+		selected := *f
+		selected.options.TextStyle = DataText
+		return selected.writeData(ctx, writer, data)
+	}
+	_, raw := value.(jsontext.Value)
+	if f.UsesText() && !raw {
+		if value == nil {
+			return WriteServer(writer, nil)
+		}
+		text, ok := value.(Text)
+		if !ok {
+			return fmt.Errorf("output document %T has no text view", value)
+		}
+		return text.WriteText(writer)
+	}
+	data, err := JSON(value)
+	if err != nil {
+		return err
+	}
+	return f.writeData(ctx, writer, data)
+}
+
+// JSON returns a document's machine-readable representation, preserving native responses.
+func JSON(value any) ([]byte, error) {
+	switch value := value.(type) {
+	case NativeDocument:
+		return value.Data, nil
+	case RawData:
+		return value, nil
+	case jsontext.Value:
+		return value, nil
+	}
+	data, err := jsoninput.Encode(value)
+	if err != nil {
+		return nil, fmt.Errorf("encode output: %w", err)
+	}
+	return data, nil
+}
+
+func (f *Formatter) writeData(ctx context.Context, writer io.Writer, data []byte) error {
 	if len(data) == 0 {
 		return nil
 	}
@@ -141,18 +201,18 @@ func (f *Formatter) write(writer io.Writer, data []byte) error {
 func (f *Formatter) writeJSON(writer io.Writer, data []byte) error {
 	pretty := f.options.Pretty
 	if f.options.Format == "text" {
-		if f.options.TextStyle == NativeText || f.options.TextStyle == DetailText {
-			return writeText(writer, data, f.options.TextStyle == DetailText)
-		}
 		var value any
 		if err := jsoninput.Decode(data, &value); err != nil {
 			return err
+		}
+		if f.UsesText() {
+			return WriteServer(writer, value)
 		}
 		switch value.(type) {
 		case map[string]any, []any:
 			pretty = true
 		default:
-			_, err := io.WriteString(writer, textScalar(value)+"\n")
+			_, err := io.WriteString(writer, Escape(textScalar(value))+"\n")
 			return err
 		}
 	}

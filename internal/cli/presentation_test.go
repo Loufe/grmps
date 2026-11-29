@@ -135,3 +135,19 @@ func TestTextJQFailureBuffersWriteOutputAndKeepsReceipt(t *testing.T) {
 		t.Fatal("formatting failure hid the completed write", diagnostic)
 	}
 }
+
+func TestNativeListTextPreservesRequestedProfile(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.Override("GET /api/people/{$}", func(w http.ResponseWriter, r *http.Request, _ http.HandlerFunc) {
+		if r.URL.Query().Get("profile") != "self" {
+			t.Error("missing profile query", r.URL.Query())
+		}
+		w.Header().Set("X-Total-Count", "1")
+		testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"native-person-handle","gramps_id":"I1","profile":{"name_display":"Alice Example","birth":{"date":"1889-05-02"}}}]`))
+	})
+	out := commandText(t, base, []string{"people", "list", "--profile", "self"}, "Records (1)", "I1", "profile:", "Alice Example", "1889-05-02")
+	if strings.Contains(out, "native-person-handle") {
+		t.Fatal("profile exposed a native handle", out)
+	}
+}

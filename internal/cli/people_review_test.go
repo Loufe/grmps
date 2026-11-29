@@ -17,7 +17,7 @@ func TestPeopleReviewDigestsProfileEvidenceTasksAndFindings(t *testing.T) {
 	fake.SeedJSON(t, "families", `{"handle":"f","gramps_id":"F1","type":"Married","father_handle":"father","child_ref_list":[{"ref":"p","frel":"Birth","mrel":"Birth","citation_list":["c1"]}],"event_ref_list":[{"ref":"ef","role":"Family"}],"citation_list":[]}`)
 	fake.SeedJSON(t, "places", `{"handle":"place","gramps_id":"P1","title":"Exampleton"}`)
 	fake.SeedJSON(t, "events", `{"handle":"e1","gramps_id":"E1","type":"Birth","date":{"dateval":[9,3,1862,false]},"place":"place","citation_list":[]}`)
-	fake.SeedJSON(t, "events", `{"handle":"e2","gramps_id":"E2","type":"Death","date":{"dateval":[21,8,1862,false]},"citation_list":[]}`)
+	fake.SeedJSON(t, "events", `{"handle":"e2","gramps_id":"E2","type":"Death","description":"Burial entry","date":{"dateval":[21,8,1862,false]},"citation_list":[]}`)
 	fake.SeedJSON(t, "events", `{"handle":"ef","gramps_id":"E3","type":"Marriage","date":{"dateval":[3,6,1859,false]},"citation_list":["c1"]}`)
 	fake.SeedJSON(t, "sources", `{"handle":"s1","gramps_id":"S1","title":"Register"}`)
 	fake.SeedJSON(t, "citations", `{"handle":"c1","gramps_id":"C1","source_handle":"s1","page":"p. 12, entry 34"}`)
@@ -50,8 +50,13 @@ func TestPeopleReviewDigestsProfileEvidenceTasksAndFindings(t *testing.T) {
 	}
 	start := len(fake.Requests())
 	text, _, err := execute(t, "I1 # reviewed person\n", append(base, "people", "review", "@-", "--audit=false", "--format", "text")...)
-	if err != nil || strings.Contains(text, "findings") || !strings.Contains(text, "Exampleton") || strings.Contains(text, `{"`) {
+	if err != nil || strings.Contains(text, "Findings") || strings.Contains(text, `{"`) {
 		t.Fatal("readable text review", text, err)
+	}
+	for _, want := range []string{"I1 Walter* Example", "1862-03-09", "Names (2)", "Birth Name (primary)", "Events (3)", "Exampleton", "Death — Burial entry", "1 (0 event, 1 participation)", "I2 Ezekiel Example (Birth)", "Open tasks (2)", "Find Walter's burial"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("review lacks %q:\n%s", want, text)
+		}
 	}
 	eventReads := 0
 	for _, request := range fake.Requests()[start:] {
@@ -62,6 +67,8 @@ func TestPeopleReviewDigestsProfileEvidenceTasksAndFindings(t *testing.T) {
 	if eventReads != 1 {
 		t.Fatal("review events were not read in one batch", fake.Requests()[start:])
 	}
+	commandText(t, base, []string{"people", "review", "I1", "I2", "--limit", "1"},
+		"I1 Walter* Example", "Audit:", "Findings by rule", "person-name-marker", "1 of 2 records, incomplete", "--limit")
 }
 
 func assertReviewedProfileEvidence(t *testing.T, review resource.Object) {

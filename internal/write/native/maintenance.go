@@ -3,12 +3,14 @@ package native
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 
 	"github.com/Loufe/grmps/internal/atomicfile"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/job"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -33,8 +35,15 @@ type MaintenancePreview struct {
 	Tree      resource.Object `json:"tree"`
 }
 
+func (v MaintenancePreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line(nativeOperationLabel(v.Operation), v.Tree.Str("id"), v.Tree.Str("name"))
+	v.RenderText(p)
+	return p.Err()
+}
+
 func (plan maintenancePlan) ReviewHash() (string, error) { return plan.fence.ReviewHash, nil }
-func (plan maintenancePlan) Preview(string) any          { return plan.preview }
+func (plan maintenancePlan) Preview(string) output.Text  { return plan.preview }
 
 func maintenanceReview(ctx context.Context, client *gramps.Client, target, action string) (maintenancePlan, error) {
 	identity, err := endpoint.AdminIdentity(ctx, client)
@@ -87,6 +96,16 @@ type MaintenanceResult struct {
 	Job                resource.Object `json:"job,omitempty"`
 	TreeMetadata       resource.Object `json:"tree_metadata,omitempty"`
 	CompletionVerified bool            `json:"completion_verified,omitempty"`
+}
+
+func (r MaintenanceResult) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line(nativeOperationLabel(r.Operation), r.Tree, r.TreeMetadata.Str("name"))
+	if r.Report != nil {
+		p.Document(*r.Report)
+	}
+	p.Fields(output.Field("Completion verified", r.CompletionVerified))
+	return p.Err()
 }
 
 func dispatchTreeMaintenance(ctx context.Context, session *write.Session, fence Fence, options job.NativeOptions) (write.Result, error) {
@@ -157,6 +176,16 @@ func waitMaintenanceJob(ctx context.Context, client *gramps.Client, id string, o
 type PendingStatus struct {
 	Pending bool `json:"pending"`
 	*FenceStatus
+}
+
+func (r PendingStatus) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	if r.FenceStatus != nil {
+		p.Document(*r.FenceStatus)
+	} else {
+		p.Line("No pending tree operation")
+	}
+	return p.Err()
 }
 
 func PendingMutation(ctx context.Context, runtime write.Runtime, action, expect string, noActive bool) (PendingStatus, error) {

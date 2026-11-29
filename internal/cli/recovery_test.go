@@ -31,7 +31,7 @@ func TestPartialNoteLinksIdentifyCompletedAndUnfinishedTargets(t *testing.T) {
 		{Ref: "person:I2", Kind: people, Record: resource.Object{"handle": "p2", "gramps_id": "I2", "note_list": []string{}}},
 		{Ref: "person:I3", Kind: people, Record: resource.Object{"handle": "p3", "gramps_id": "I3", "note_list": []string{}}},
 	}
-	steps, _, err := write.NoteLinkSteps("n1", targets)
+	steps, err := write.NoteLinkSteps("n1", targets)
 	if err != nil {
 		t.Fatal(err)
 	}

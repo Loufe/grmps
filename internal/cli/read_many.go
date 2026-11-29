@@ -9,6 +9,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/research"
 	"github.com/spf13/cobra"
@@ -108,15 +109,16 @@ func (a *app) getOne(cmd *cobra.Command, t resource.Type, ref string, flags *rea
 	return a.outputValue(cmd, projected)
 }
 
-func runReadMany(ctx context.Context, client *gramps.Client, options readManyOptions) (resource.Listing[any], error) {
+func runReadMany(ctx context.Context, client *gramps.Client, options readManyOptions) (resource.Listing[output.Text], error) {
 	total := len(options.Refs)
 	if options.limit > 0 && total > options.limit {
 		options.Refs = options.Refs[:options.limit]
 	}
-	records := []any{}
-	err := options.Read(ctx, resource.NewLookup(client), func(record any) error {
+	records := make([]output.Text, 0, len(options.Refs))
+	err := options.Read(ctx, resource.NewLookup(client), func(record output.Text) error {
 		// Only get selects fields, and it reads stored records.
-		if object, _ := record.(resource.Object); len(options.fields) > 0 {
+		if len(options.fields) > 0 {
+			object := record.(resource.Object)
 			projected, err := resource.Project(object, options.fields)
 			if err != nil {
 				return err
@@ -130,7 +132,7 @@ func runReadMany(ctx context.Context, client *gramps.Client, options readManyOpt
 		return nil
 	})
 	if err != nil {
-		return resource.Listing[any]{}, err
+		return resource.Listing[output.Text]{}, err
 	}
 	return resource.ListingOf(records, &total, len(records) == total), nil
 }

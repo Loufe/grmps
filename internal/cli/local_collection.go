@@ -8,7 +8,6 @@ import (
 	"github.com/Loufe/grmps/internal/atomicfile"
 	"github.com/Loufe/grmps/internal/collection"
 	"github.com/Loufe/grmps/internal/collection/readers"
-	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/spf13/cobra"
 )
@@ -144,27 +143,32 @@ func runCollectionInspect(ctx context.Context, path string, read collection.Read
 
 // runCollectionPeople pages the matching people of a file: their summaries, or
 // their records when full.
-func runCollectionPeople(ctx context.Context, path string, read collection.ReadOptions, o collection.PeopleOptions, paging resource.Paging, full bool) (output.Collection[any], error) {
+func runCollectionPeople(ctx context.Context, path string, read collection.ReadOptions, o collection.PeopleOptions, paging resource.Paging, full bool) (any, error) {
 	if err := errors.Join(o.Validate(), paging.Validate()); err != nil {
-		return output.Collection[any]{}, err
+		return nil, err
 	}
 	s, err := readers.Read(ctx, path, read)
 	if err != nil {
-		return output.Collection[any]{}, err
+		return nil, err
 	}
 	people, err := s.People(ctx, o)
 	if err != nil {
-		return output.Collection[any]{}, err
+		return nil, err
 	}
 	selected, complete, next := resource.PageOf(people, paging)
-	records, total := make([]any, len(selected)), len(people)
-	for i, person := range selected {
-		records[i] = s.PersonSummary(person)
-		if full {
+	total := len(people)
+	if full {
+		records := make([]collection.Record, len(selected))
+		for i, person := range selected {
 			records[i] = *person
 		}
+		return pageEnvelope(records, &total, complete, paging, next), nil
 	}
-	return pageEnvelope(records, &total, complete, paging, next), nil
+	summaries := make([]collection.PersonSummary, len(selected))
+	for i, person := range selected {
+		summaries[i] = s.PersonSummary(person)
+	}
+	return localPeoplePage{pageEnvelope(summaries, &total, complete, paging, next)}, nil
 }
 func runCollectionShow(ctx context.Context, path, ref string, read collection.ReadOptions, o collection.ShowOptions) (any, error) {
 	s, err := readers.Read(ctx, path, read)

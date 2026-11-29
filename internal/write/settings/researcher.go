@@ -2,9 +2,11 @@ package settings
 
 import (
 	"context"
+	"io"
 	"reflect"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -60,7 +62,29 @@ type researcherPreview struct {
 	Changes []resource.Object `json:"changes"`
 }
 
-func (plan ResearcherPlan) Preview(hash string) any {
+func (v researcherPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(researcherValue{Record: v.After})
+	p.Document(planmodel.RecordDiff{Changes: v.Changes})
+	v.RenderText(p)
+	return p.Err()
+}
+
+type researcherValue struct {
+	Record resource.Object `json:",embed"`
+}
+
+func (r researcherValue) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Researcher", r.Record.Str("name"))
+	p.Fields(output.Field("Address", r.Record.Str("address")), output.Field("City", r.Record.Str("city")),
+		output.Field("State", r.Record.Str("state")), output.Field("Postal code", r.Record.Str("postal")),
+		output.Field("Country", r.Record.Str("country")), output.Field("Phone", r.Record.Str("phone")),
+		output.Field("Email", r.Record.Str("email")))
+	return p.Err()
+}
+
+func (plan ResearcherPlan) Preview(hash string) output.Text {
 	return researcherPreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Before: plan.Before, After: plan.After, Changes: resource.Changes(plan.Before, plan.After)}
 }
 
@@ -80,7 +104,7 @@ func EditResearcher(ctx context.Context, runtime write.Runtime, options Research
 
 func applyResearcher(ctx context.Context, session *write.Session, plan ResearcherPlan) (write.Result, error) {
 	if reflect.DeepEqual(plan.Before, plan.After) {
-		return write.NoChange(plan.Before), nil
+		return write.NoChange(researcherValue{Record: plan.Before}), nil
 	}
 	body, err := resource.Encode(plan.Patch)
 	if err != nil {
@@ -92,7 +116,7 @@ func applyResearcher(ctx context.Context, session *write.Session, plan Researche
 		// not read back.
 		Requests: []gramps.Request{{Method: "PUT", Path: "metadata/researcher/", Body: body}},
 		Affected: []planmodel.Record{{Type: "researcher", Handle: plan.Tree, Outcome: planmodel.Updated}},
-		Value:    plan.After,
+		Value:    researcherValue{Record: plan.After},
 		Diff:     []planmodel.RecordDiff{{RecordRef: resource.RecordRef{Type: "researcher", Handle: plan.Tree}, Changes: resource.Changes(plan.Before, plan.After)}},
 		Recovery: "Inspect researcher get before retrying; native tree metadata does not have a record transaction receipt.",
 		Details:  settingIntent{Intended: plan.After},

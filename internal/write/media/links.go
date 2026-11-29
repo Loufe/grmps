@@ -43,6 +43,14 @@ type mediaLink struct {
 
 type mediaLinks []mediaLink
 
+func (links mediaLinks) subjects() []write.Subject {
+	subjects := make([]write.Subject, len(links))
+	for i, link := range links {
+		subjects[i] = write.Subject{Ref: link.ref, Kind: link.kind, Record: link.before}
+	}
+	return subjects
+}
+
 func prepareMediaLinks(ctx context.Context, lookup *resource.Lookup, refs []string, native []planmodel.MediaLinkInput) (mediaLinks, error) {
 	links := make([]planmodel.MediaLinkInput, 0, len(refs)+len(native))
 	for _, ref := range refs {

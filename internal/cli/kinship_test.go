@@ -153,3 +153,18 @@ func serveKinshipFixture(t *testing.T, mode string, w http.ResponseWriter, r *ht
 		t.Error(err)
 	}
 }
+
+func TestKinshipTextNamesPeopleAndAncestors(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.Override("GET /api/people/{$}", func(w http.ResponseWriter, r *http.Request, _ http.HandlerFunc) {
+		serveKinshipFixture(t, "multiple", w, r)
+	})
+	for _, path := range []string{"/api/relations/first/second", "/api/relations/first/second/all"} {
+		fake.Override("GET "+path, func(w http.ResponseWriter, r *http.Request, _ http.HandlerFunc) {
+			serveKinshipFixture(t, "multiple", w, r)
+		})
+	}
+	commandText(t, base, []string{"people", "kinship", "I1", "I2", "--depth", "20", "--locale", "en"},
+		"I1 First ↔ I2 Second", "Closest relationship:", "first cousin", "Relationships (2)", "Common ancestors (1)", "I3 Ancestor")
+}

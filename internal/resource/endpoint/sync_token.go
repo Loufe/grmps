@@ -19,7 +19,7 @@ type SyncTokenInfo struct {
 	LastUsedAt *string `json:"last_used_at"`
 }
 
-func SyncTokens(ctx context.Context, client *gramps.Client) ([]SyncTokenInfo, error) {
+func SyncTokens(ctx context.Context, client *gramps.Client) (SyncTokenList, error) {
 	response, err := client.Do(ctx, gramps.Request{Method: "GET", Path: SyncTokenPath, RedactResponse: true})
 	if err != nil {
 		return nil, CredentialRequestError(err)

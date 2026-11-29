@@ -2,11 +2,14 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"io"
 
 	"github.com/spf13/cobra"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/review"
 )
@@ -44,7 +47,11 @@ func (a *app) taskListCommand() *cobra.Command {
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
 				result, err := resource.ListTasks(ctx, client, options)
-				return collectionEnvelope(result, options.Paging.All), err
+				page := collectionEnvelope(result, options.Paging.All)
+				if options.Records {
+					return page, err
+				}
+				return taskPage{Page: page}, err
 			})
 		},
 	}
@@ -77,4 +84,17 @@ func (a *app) taskReadCommand(show bool) *cobra.Command {
 		},
 	}
 	return cmd
+}
+
+// taskPage lists the rendered task headers rather than the stored source records.
+type taskPage struct{ resource.Page[resource.Object] }
+
+func (v taskPage) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	more := "use --all to read all matching tasks"
+	if v.NextPage != nil {
+		more = fmt.Sprintf("use --page %d or --all to read more", *v.NextPage)
+	}
+	resource.TaskRows(p, v.Listing, "Tasks", more)
+	return p.Err()
 }

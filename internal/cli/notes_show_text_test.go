@@ -30,7 +30,7 @@ func TestNotesShowTextRepeatsCompleteSingleViews(t *testing.T) {
 	var singles []string
 	for _, id := range []string{"N1", "N2"} {
 		out, _, err := execute(t, "", append(slices.Clone(base), "notes", "show", id, "--format", "text")...)
-		if err != nil || !strings.Contains(out, "ending.") {
+		if err != nil || !strings.HasPrefix(out, id+" Research\n") || !strings.Contains(out, "ending.") || strings.ContainsRune(out, '\x1b') {
 			t.Fatal("single note text was not complete", out, err)
 		}
 		singles = append(singles, out)
@@ -44,11 +44,11 @@ func TestNotesShowTextRepeatsCompleteSingleViews(t *testing.T) {
 		args                []string
 		want                []int
 	}{
-		{"two notes", "", "2 records", []string{"N1", "N2"}, []int{0, 1}},
-		{"file", "", "2 records", []string{"@" + file}, []int{1, 0}},
-		{"stdin repeats", "N2 N1 N2", "3 records", []string{"@-"}, []int{1, 0, 1}},
-		{"stdin single", "N1", "1 record", []string{"@-"}, []int{0}},
-		{"limited", "", "1 of 2 records, incomplete", []string{"N1", "N2", "--limit", "1"}, []int{0}},
+		{"two notes", "", "", []string{"N1", "N2"}, []int{0, 1}},
+		{"file", "", "", []string{"@" + file}, []int{1, 0}},
+		{"stdin repeats", "N2 N1 N2", "", []string{"@-"}, []int{1, 0, 1}},
+		{"stdin single", "N1", "", []string{"@-"}, []int{0}},
+		{"limited", "", "1 of 2 records, incomplete; increase or remove --limit", []string{"N1", "N2", "--limit", "1"}, []int{0}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			args := append(slices.Clone(base), "notes", "show")
@@ -58,7 +58,10 @@ func TestNotesShowTextRepeatsCompleteSingleViews(t *testing.T) {
 			for _, i := range test.want {
 				records = append(records, singles[i])
 			}
-			want := strings.Join(records, "\n") + "\n" + test.footer + "\n"
+			want := strings.Join(records, "\n")
+			if test.footer != "" {
+				want += test.footer + "\n"
+			}
 			if err != nil || out != want {
 				t.Fatal("batch note text differs from complete single views or lost selection metadata", out, err)
 			}

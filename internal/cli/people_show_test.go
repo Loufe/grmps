@@ -75,6 +75,8 @@ func TestPeopleShowKeepsFactEvidenceAndBatchesLinkedRecords(t *testing.T) {
 	if err != nil || !strings.Contains(out, "9007199254740993") {
 		t.Fatal(out, err)
 	}
+	assertViewText(t, base, []string{"people", "show", "I1", "--native-dates"},
+		[]string{"I1 Maria Sample", "female", "1883-02-03", "Alternate names (1)", "E1", "Sampletown", "Primary", "Giovanni Sample", "Name entry", "Parish register", "A 12"})
 }
 
 func assertPersonFamilyEvidence(t *testing.T, summary resource.Object) {

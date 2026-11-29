@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -23,6 +24,7 @@ import (
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -354,7 +356,26 @@ type adminPreview struct {
 	After   resource.Object `json:"after"`
 }
 
-func (plan AdminPlan) Preview(hash string) any {
+func (v adminPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line(v.Action, v.Kind, v.Target)
+	p.Fields(output.Field("Changes planned", v.Changed))
+	p.Document(planmodel.RecordDiff{Changes: resource.Changes(adminTextValues(v.Before), adminTextValues(v.After))})
+	v.RenderText(p)
+	return p.Err()
+}
+
+func adminTextValues(record resource.Object) resource.Object {
+	record = maps.Clone(record)
+	for _, key := range []string{"role", "min_role_ai"} {
+		if role := endpoint.RoleName(record.Str(key)); role != "" {
+			record[key] = role
+		}
+	}
+	return record
+}
+
+func (plan AdminPlan) Preview(hash string) output.Text {
 	return adminPreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, adminTarget: adminTarget{plan.Kind, plan.Target}, Action: plan.Action, Changed: plan.Changed, Before: endpoint.AdminRedact(plan.Kind, plan.Target, plan.Before), After: endpoint.AdminRedact(plan.Kind, plan.Target, plan.After)}
 }
 
@@ -363,6 +384,26 @@ type adminValue struct {
 	adminTarget
 	Record           resource.Object `json:"record"`
 	PasswordVerified *bool           `json:"password_verified,omitempty"`
+}
+
+func (r adminValue) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line(r.Kind, r.Target)
+	switch r.Kind {
+	case "user":
+		p.Fields(output.Field("Full name", r.Record.Str("full_name")), output.Field("Email", r.Record.Str("email")),
+			output.Field("Role", endpoint.RoleName(r.Record.Str("role"))), output.Field("Tree", r.Record.Str("tree")))
+		if r.PasswordVerified != nil {
+			p.Fields(output.Field("Password verified", *r.PasswordVerified))
+		}
+	case "tree":
+		p.Fields(output.Field("Name", r.Record.Str("name")), output.Field("Enabled", r.Record["enabled"]),
+			output.Field("People quota", r.Record["quota_people"]), output.Field("Media quota", r.Record["quota_media"]),
+			output.Field("Minimum AI role", endpoint.RoleName(r.Record.Str("min_role_ai"))))
+	case "server-config":
+		p.Fields(output.Field("Value", r.Record["value"]))
+	}
+	return p.Err()
 }
 
 func adminWrite(input AdminInput, reviewKey []byte) write.Reviewed[AdminPlan] {

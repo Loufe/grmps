@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/audit"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -540,7 +542,49 @@ type DuplicatePreview struct {
 	CanApply        bool                    `json:"can_apply"`
 }
 
-func (review duplicateReview) Preview(hash string) any {
+func (v DuplicatePreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Merge duplicate", v.Type, "records")
+	p.Fields(output.Field("Record changes", v.RecordChanges), output.Field("Can apply", v.CanApply))
+	renderDuplicateGroups(p, "Groups", v.Groups)
+	if len(v.Skipped) > 0 {
+		renderDuplicateGroups(p, "Skipped groups", v.Skipped)
+	}
+	renderMergeDetails(p, v.DiscardedFields, nil, nil)
+	v.RenderText(p)
+	return p.Err()
+}
+
+func renderDuplicateGroups(p *output.Layout, label string, groups []DuplicateGroupPreview) {
+	p.Section(label, len(groups), func(p *output.Layout) {
+		for _, group := range groups {
+			p.Line("Survivor:", group.Survivor.GrampsID, duplicateName(group.Survivor.Fields))
+			p.Indent(func(p *output.Layout) {
+				for _, other := range group.Others {
+					p.Line("Merge:", other.GrampsID)
+				}
+				for _, incoming := range group.Incoming {
+					p.Line("Incoming:", incoming.TextLabel(), strings.Join(incoming.Paths, ", "))
+				}
+				for _, note := range group.Notes {
+					p.Line("Merge notes:", strings.Join(note.Others, ", "), "→", note.Survivor, note.Text)
+				}
+				renderMergeDetails(p, group.DiscardedFields, group.Blockers, nil)
+			})
+		}
+	})
+}
+
+func duplicateName(fields resource.Object) string {
+	for _, key := range []string{"name", "title", "description", "desc", "page"} {
+		if name := fields.Str(key); name != "" {
+			return name
+		}
+	}
+	return fields.Str("text")
+}
+
+func (review duplicateReview) Preview(hash string) output.Text {
 	plan := review.DuplicatePlan
 	preview := DuplicatePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_duplicates", Type: plan.Type.Singular, Groups: []DuplicateGroupPreview{}, Skipped: []DuplicateGroupPreview{}, Removed: map[string]int{}, DiscardedFields: plan.Discarded(), RecordChanges: plan.recordChanges(), CanApply: plan.Validate(review.accepted) == nil}
 	for _, group := range plan.Groups {

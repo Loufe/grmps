@@ -12,6 +12,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/atomicfile"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -40,12 +41,12 @@ type settingsApply struct {
 	// report. Value is the setting's document, a pointer when Read completes it
 	// with what the server assigned.
 	Affected []planmodel.Record
-	Value    any
+	Value    output.Text
 	Diff     []planmodel.RecordDiff
 	// Recovery and Details tell the user what to inspect and what was
 	// intended once the write may have changed state.
 	Recovery string
-	Details  any
+	Details  output.Text
 }
 
 // applySettings dispatches a settings mutation and verifies it. A failure of
@@ -109,6 +110,13 @@ type settingIntent struct {
 	Name      string `json:"name,omitempty"`
 	Handle    string `json:"handle,omitempty"`
 	Intended  any    `json:"intended"`
+}
+
+func (r settingIntent) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Intended change:", r.Kind, r.Target, r.Namespace, r.Name)
+	p.Fields(output.Field("Tree", r.Tree))
+	return p.Err()
 }
 
 // result reports the setting's value, which --result record also prints without the outcome as the stored setting or the server's response.

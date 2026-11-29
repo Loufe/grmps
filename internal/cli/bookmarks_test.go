@@ -29,6 +29,8 @@ func TestBookmarkListAndExportResolveDanglingHandles(t *testing.T) {
 	if err != nil || list.Str("namespace") != "people" || !reflect.DeepEqual(list["dangling"], []any{"gone"}) || resource.List(list["bookmarks"])[1].Str("gramps_id") != "I0001" {
 		t.Fatal(list, err)
 	}
+	commandText(t, base, []string{"bookmarks", "list", "person"}, "people (2)", "I0001", "Missing records: 1")
+	commandText(t, base, []string{"bookmarks", "get", "person", "I0001"}, "I0001", "Bookmarked:", "true")
 	all, err := bookmarks("list")
 	if err != nil || len(resource.List(all["namespaces"])) != len(resource.Types)-1 || len(all.Obj("unresolved")) != 0 {
 		t.Fatal(all, err)
@@ -41,6 +43,8 @@ func TestBookmarkListAndExportResolveDanglingHandles(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(report.Obj("dangling")["people"], []any{"gone"}) {
 		t.Fatal(report, err)
 	}
+	textPath := filepath.Join(t.TempDir(), "browser.json")
+	commandText(t, base, []string{"bookmarks", "export", "--tree", "fake-tree", "--output", textPath}, "fake-tree", textPath, "Bookmarks (")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

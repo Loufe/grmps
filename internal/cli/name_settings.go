@@ -91,6 +91,10 @@ type nameFormatCatalog struct {
 	DefaultPreferenceAdvertised bool              `json:"default_preference_advertised"`
 }
 
+type selectedNameFormat struct {
+	resource.Object `json:",embed"`
+}
+
 func runNameFormats(ctx context.Context, client *gramps.Client, options nameFormatOptions) (any, error) {
 	catalog, err := endpoint.NameFormats(ctx, client)
 	if err != nil {
@@ -101,7 +105,7 @@ func runNameFormats(ctx context.Context, client *gramps.Client, options nameForm
 		if err != nil {
 			return nil, err
 		}
-		return format, nil
+		return selectedNameFormat{Object: format}, nil
 	}
 	return nameFormatCatalog{Formats: catalog, Count: len(catalog), Complete: true}, nil
 }

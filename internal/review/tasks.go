@@ -3,6 +3,7 @@ package review
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
@@ -17,8 +18,36 @@ type TaskView struct {
 
 // TaskDescription is a task's description note and the records it concerns.
 type TaskDescription struct {
-	Note     resource.Object   `json:"note"`
-	Subjects []resource.Object `json:"subjects"`
+	Note     resource.Object `json:"note"`
+	Subjects []taskSubject   `json:"subjects"`
+}
+
+type taskSubject struct {
+	Summary resource.Object `json:",embed"`
+	label   string
+}
+
+func newTaskSubject(kind resource.Type, record resource.Object) taskSubject {
+	summary := kind.Summary().Of(record)
+	value := taskSubject{Summary: summary}
+	switch kind {
+	case resource.People:
+		value.label = resource.NameText(record.Obj("primary_name"))
+	case resource.Places:
+		value.label = resource.PlaceName(record)
+	case resource.Families:
+		value.label = strings.TrimSpace(summary.Str("relationship") + " " + summary.Str("marriage"))
+	case resource.Events:
+		value.label = strings.TrimSpace(summary.Str("type") + " " + summary.Str("date") + " " + summary.Str("description"))
+	default:
+		for _, field := range []string{"name", "title", "desc", "page", "text", "description", "type"} {
+			if value.label = summary.Str(field); value.label != "" {
+				break
+			}
+		}
+	}
+	summary["type"] = kind.Singular
+	return value
 }
 
 // Task gets a native task and optionally includes its descriptions and their subjects.
@@ -44,15 +73,13 @@ func Task(ctx context.Context, client *gramps.Client, ref string, show, records 
 		if err != nil {
 			return nil, err
 		}
-		subjects := []resource.Object{}
+		subjects := []taskSubject{}
 		for _, ref := range refs {
 			record, err := lookup.ByHandle(ctx, ref.Type, ref.Handle)
 			if err != nil {
 				return nil, err
 			}
-			subject := ref.Type.Summary().Of(record)
-			subject["type"] = ref.Type.Singular
-			subjects = append(subjects, subject)
+			subjects = append(subjects, newTaskSubject(ref.Type, record))
 		}
 		value.Descriptions = append(value.Descriptions, TaskDescription{Note: note, Subjects: subjects})
 	}

@@ -95,6 +95,12 @@ func TestReadManyBatchesHandlesPreservesOrderAndFailsWithoutPartialOutput(t *tes
 	if batches != 1 {
 		t.Fatal("handles not batched", batches)
 	}
+	fake.SeedJSON(t, "citations", `{"handle":"native-citation-handle","gramps_id":"C1","source_handle":"s2"}`)
+	text := commandText(t, base, []string{"sources", "get", "S2", "S1", "S2", "--limit", "2", "--backlinks"},
+		"Records (2)", "S1", "S2", "2 of 3 records, incomplete", "citation (1)")
+	if strings.Index(text, "Second") > strings.Index(text, "First") || strings.Contains(text, "native-citation-handle") {
+		t.Fatal("stored record table lost input order or revealed handles", text)
+	}
 	out, _, err := execute(t, "", append(base, "sources", "get", "handle:s1", "handle:missing")...)
 	if err == nil || out != "" || !strings.Contains(err.Error(), "omitted") {
 		t.Fatal("missing reference emitted partial output", out, err)

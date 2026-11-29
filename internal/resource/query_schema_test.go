@@ -57,4 +57,10 @@ func TestNativeQuerySchemaNamespacesAndOwnership(t *testing.T) {
 	}
 }
 
-func querySchema(kind Type) (Object, error) { return schema.Query(kind.Kind()) }
+func querySchema(kind Type) (Object, error) {
+	value, err := schema.Query(kind.Kind())
+	if err != nil {
+		return nil, err
+	}
+	return ObjectOf(value)
+}

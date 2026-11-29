@@ -4,13 +4,14 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-// Result carries a workflow payload separately from its execution receipt. Value is the command's document, any JSON value or nil; with an outcome it prints under result. Record, when set, is the stored record --result record prints instead.
+// Result carries a workflow payload separately from its execution receipt. Value is the command's document; with an outcome it prints under result. Record, when set, is the stored record --result record prints instead.
 type Result struct {
-	Value   any
+	Value   output.Text
 	Record  resource.Object
 	Diff    []planmodel.RecordDiff
 	Outcome planmodel.Outcome
@@ -54,7 +55,7 @@ func Unchanged() planmodel.Outcome {
 }
 
 // NoChange returns value with nothing to write.
-func NoChange(value any) Result {
+func NoChange(value output.Text) Result {
 	return Result{Value: value, Outcome: Unchanged(), Diff: []planmodel.RecordDiff{}}
 }
 
@@ -74,11 +75,11 @@ func Rejected(err error) *OutcomeError {
 	return &OutcomeError{Result: planmodel.Outcome{Outcome: planmodel.Unchanged, Affected: []planmodel.Record{}}, Err: err}
 }
 
-// OutcomeError preserves the underlying HTTP/cancellation error and the known execution state so callers never have to infer whether to repeat a write. Diff is what the write established before it stopped. Details, any JSON value or nil, prints under details.
+// OutcomeError preserves the underlying HTTP/cancellation error and the known execution state so callers never have to infer whether to repeat a write. Diff is what the write established before it stopped. Details, when set, prints under details.
 type OutcomeError struct {
 	Result  planmodel.Outcome
 	Diff    []planmodel.RecordDiff
-	Details any
+	Details output.Text
 	Err     error
 }
 

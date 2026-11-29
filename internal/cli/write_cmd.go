@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/native"
 	"github.com/spf13/cobra"
@@ -28,7 +29,7 @@ func (a *app) runMutation(cmd *cobra.Command, run writeFunc[write.MutationResult
 
 // runMutationAs runs a single-record mutation and outputs summary, or the
 // stored record with --result record.
-func (a *app) runMutationAs(cmd *cobra.Command, run writeFunc[write.MutationResult], summary func(write.MutationResult) any) error {
+func (a *app) runMutationAs(cmd *cobra.Command, run writeFunc[write.MutationResult], summary func(write.MutationResult) output.Text) error {
 	return writeThen(a, cmd, run, func(result write.MutationResult) error {
 		return a.outputWrite(cmd, mutationValue(result, summary))
 	})
@@ -94,8 +95,8 @@ type deliverFunc func(fill func(io.Writer) error) error
 // runs a read that delivers bytes through claim. The retained result names the
 // output once it is saved, and is printed even when the read failed, unless
 // stdout carries the bytes.
-func runDelivery[T any](a *app, cmd *cobra.Command, output string, timeout time.Duration, run func(context.Context, *gramps.Client, deliverFunc) (T, error)) error {
-	if err := a.checkRawStdout(output); err != nil {
+func runDelivery[T output.Text](a *app, cmd *cobra.Command, destination string, timeout time.Duration, run func(context.Context, *gramps.Client, deliverFunc) (T, error)) error {
+	if err := a.checkRawStdout(destination); err != nil {
 		return err
 	}
 	client, err := a.commandClient(cmd, timeout)
@@ -104,22 +105,29 @@ func runDelivery[T any](a *app, cmd *cobra.Command, output string, timeout time.
 	}
 	saved := false
 	result, err := run(cmd.Context(), client, func(fill func(io.Writer) error) error {
-		err := deliver(output, cmd.OutOrStdout(), fill)
-		saved = err == nil && output != ""
+		err := deliver(destination, cmd.OutOrStdout(), fill)
+		saved = err == nil && destination != ""
 		return err
 	})
-	if output == "-" {
+	if destination == "-" {
 		return err
 	}
-	var document any = result
+	var document output.Text = result
 	if saved && retains(result) {
-		document = delivered[T]{Document: result, Output: output}
+		document = delivered[T]{Document: result, Output: destination}
 	}
 	return a.outputPartial(cmd, document, err)
 }
 
 // delivered is a delivery's document followed by the output its bytes were saved to.
-type delivered[T any] struct {
+type delivered[T output.Text] struct {
 	Document T      `json:",embed"`
 	Output   string `json:"output"`
+}
+
+func (d delivered[T]) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(d.Document)
+	p.Fields(output.Field("Output", d.Output))
+	return p.Err()
 }

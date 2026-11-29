@@ -2,10 +2,10 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/job"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/spf13/cobra"
 )
 
@@ -28,7 +28,13 @@ func (a *app) serverJobCommand() *cobra.Command {
 		Example: serverJobListExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.get(cmd, "tasks/", nil)
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+				response, err := client.Get(ctx, "tasks/", nil)
+				if err != nil {
+					return nil, err
+				}
+				return output.NativeDocument{Data: response.Body, View: job.Catalog(response.Body)}, nil
+			})
 		},
 	})
 	cmd.AddCommand(&cobra.Command{
@@ -42,7 +48,7 @@ func (a *app) serverJobCommand() *cobra.Command {
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
 				status, err := (job.Runtime{Client: client}).Get(ctx, args[0])
-				return json.RawMessage(status.JSON), err
+				return jobObservation(status, err)
 			})
 		},
 	})
@@ -61,11 +67,18 @@ func (a *app) serverJobCommand() *cobra.Command {
 			}
 			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
 				status, err := (job.Runtime{Client: client, PollInterval: limits.PollInterval}).Wait(ctx, args[0], limits.MaxWait)
-				return json.RawMessage(status.JSON), err
+				return jobObservation(status, err)
 			})
 		},
 	}
 	jobFlags(wait, &limits, jobFlagHelp{maxWait: "Give up after this long", pollInterval: statusPollHelp})
 	cmd.AddCommand(wait, a.jobDownloadCommand())
 	return cmd
+}
+
+func jobObservation(status job.Status, err error) (any, error) {
+	if status.Record == nil {
+		return nil, err
+	}
+	return output.NativeDocument{Data: status.JSON, View: status}, err
 }

@@ -64,7 +64,7 @@ func (a *app) auditCommand() *cobra.Command {
 		Example: auditRulesExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.outputValue(cmd, resource.CompleteListing(audit.AuditRules()))
+			return a.outputValue(cmd, audit.Rules())
 		},
 	}
 	options := auditRunOptions{}

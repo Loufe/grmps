@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -35,7 +37,7 @@ func (p DNAProvenance) validate() error {
 // DNAResult adds input validation and the native Y-DNA view to a mutation.
 type DNAResult struct {
 	MutationResult
-	Validation any
+	Validation output.Text
 	Native     resource.Object
 	// NativeError reports a failed read of an analysis the write only
 	// reports; the stored write stays verified.
@@ -103,6 +105,24 @@ type DNAMatchReport struct {
 	AssociationIndex int                   `json:"association_index"` // -1 after removal.
 	Segments         *endpoint.DNAAnalysis `json:"segments,omitempty"`
 	Notes            []DNAMatchNote        `json:"notes"`
+}
+
+func (r DNAMatchReport) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	if r.AssociationIndex >= 0 {
+		p.Fields(output.Field("DNA association index", r.AssociationIndex))
+	}
+	if r.Segments != nil {
+		p.Document(*r.Segments)
+	}
+	if len(r.Notes) > 0 {
+		p.Section("Notes read for segments", len(r.Notes), func(p *output.Layout) {
+			for _, note := range r.Notes {
+				p.Linef("%s: %d segments", note.GrampsID, note.Segments)
+			}
+		})
+	}
+	return p.Err()
 }
 
 // DNAMatchNote is a note native match analysis reads, directly or through

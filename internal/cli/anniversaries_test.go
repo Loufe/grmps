@@ -282,3 +282,21 @@ func TestAnniversaryExportSendsFeedOptionsOnlyWhenSet(t *testing.T) {
 		t.Fatal("a saved filter and inline rules were both accepted")
 	}
 }
+
+func TestCalendarTokenStatusText(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	const secret = "synthetic-calendar-token"
+	fake.Override("/", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		if r.URL.Path != "/api/"+endpoint.CalendarTokenPath {
+			next(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		testcheck.Check(t).Result(fmt.Fprintf(w, `{"active":true,"token":%q}`, secret))
+	})
+	text, diag, err := execute(t, "", append(base, "anniversaries", "token", "status", "--format", "text")...)
+	if err != nil || !strings.Contains(text, "Active:") || !strings.Contains(text, "true") || strings.Contains(text+diag, secret) {
+		t.Fatalf("calendar status did not report only token metadata: %q %q %v", text, diag, err)
+	}
+}

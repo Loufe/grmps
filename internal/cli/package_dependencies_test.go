@@ -21,12 +21,14 @@ var allowedPackageImports = map[string][]string{
 	"internal/audit": {
 		"internal/collection", "internal/dates", "internal/fault", "internal/gramps", "internal/jsoninput",
 		"internal/resource", "internal/resource/endpoint", "internal/resource/schema",
+		"internal/output",
 	},
 	"internal/audit/repair": {
 		"internal/audit", "internal/fault", "internal/gramps", "internal/planmodel", "internal/resource", "internal/write",
 	},
 	"internal/backup": {
 		"internal/atomicfile", "internal/fault", "internal/fileinput", "internal/gramps", "internal/job", "internal/observe", "internal/resource",
+		"internal/output",
 	},
 	"internal/cli": {
 		"internal/atomicfile", "internal/audit", "internal/audit/repair", "internal/backup", "internal/collection", "internal/collection/readers",
@@ -38,6 +40,7 @@ var allowedPackageImports = map[string][]string{
 	},
 	"internal/collection": {
 		"internal/dates", "internal/fileinput", "internal/gedcomdate", "internal/graph", "internal/identity", "internal/jsoninput", "internal/observe",
+		"internal/output",
 	},
 	"internal/collection/gedcom":    {"internal/collection", "internal/fileinput", "internal/identity"},
 	"internal/collection/grampsxml": {"internal/collection", "internal/dates", "internal/fileinput", "internal/identity"},
@@ -48,27 +51,31 @@ var allowedPackageImports = map[string][]string{
 	"internal/fileinput":             {"internal/atomicfile"},
 	"internal/config":                {"internal/atomicfile", "internal/fileinput", "internal/gramps", "internal/jsoninput"},
 	"internal/connect":               {"internal/config", "internal/fault", "internal/gramps", "internal/planmodel", "internal/write", "internal/write/lock"},
-	"internal/gazetteer":             {"internal/fault"},
+	"internal/gazetteer":             {"internal/fault", "internal/output"},
 	"internal/gedcomdate":            {"internal/dates"},
 	"internal/gramps":                {"internal/jsoninput"},
 	"internal/importplan": {
 		"internal/collection", "internal/dates", "internal/fault", "internal/fileinput", "internal/gramps", "internal/identity",
 		"internal/jsoninput", "internal/planmodel", "internal/resource", "internal/resource/endpoint", "internal/resource/schema",
+		"internal/output",
 	},
-	"internal/job":       {"internal/fault", "internal/gramps", "internal/jsoninput", "internal/observe"},
-	"internal/output":    {"internal/collection", "internal/dates", "internal/jsoninput", "internal/resource", "internal/resource/schema"},
-	"internal/planmodel": {"internal/collection", "internal/fault", "internal/fileinput", "internal/jsoninput", "internal/resource"},
+	"internal/job":       {"internal/fault", "internal/gramps", "internal/jsoninput", "internal/observe", "internal/output"},
+	"internal/output":    {"internal/dates", "internal/jsoninput"},
+	"internal/planmodel": {"internal/collection", "internal/fault", "internal/fileinput", "internal/jsoninput", "internal/resource", "internal/output"},
 	"internal/resource": {
 		"internal/dates", "internal/fault", "internal/fileinput", "internal/gramps", "internal/graph",
 		"internal/identity", "internal/jsoninput", "internal/observe", "internal/resource/schema",
+		"internal/output",
 	},
 	"internal/resource/endpoint": {
 		"internal/dates", "internal/fault", "internal/gramps", "internal/job", "internal/jsoninput", "internal/resource", "internal/resource/schema",
+		"internal/output",
+		"internal/planmodel",
 	},
-	"internal/resource/research":          {"internal/dates", "internal/fault", "internal/resource"},
-	"internal/resource/schema":            {"internal/dates", "internal/fault", "internal/jsoninput"},
+	"internal/resource/research":          {"internal/dates", "internal/fault", "internal/resource", "internal/output"},
+	"internal/resource/schema":            {"internal/dates", "internal/fault", "internal/jsoninput", "internal/output"},
 	"internal/stagedfile":                 {"internal/fault", "internal/fileinput", "internal/resource"},
-	"internal/review":                     {"internal/audit", "internal/fault", "internal/gramps", "internal/resource"},
+	"internal/review":                     {"internal/audit", "internal/fault", "internal/gramps", "internal/resource", "internal/output"},
 	"internal/testutil/grampsconformance": {"internal/gramps", "internal/jsoninput", "internal/resource"},
 	"internal/testutil/grampsfake": {
 		"internal/gramps", "internal/jsoninput", "internal/resource", "internal/resource/endpoint", "internal/resource/schema", "internal/testutil/testcheck",
@@ -79,28 +86,34 @@ var allowedPackageImports = map[string][]string{
 	"internal/write": {
 		"internal/collection", "internal/fault", "internal/gramps", "internal/identity", "internal/jsoninput", "internal/observe",
 		"internal/planmodel", "internal/resource", "internal/resource/endpoint", "internal/resource/schema", "internal/write/lock",
+		"internal/output",
 	},
-	"internal/write/lock": {"internal/atomicfile", "internal/fault", "internal/jsoninput"},
+	"internal/write/lock": {"internal/atomicfile", "internal/fault", "internal/jsoninput", "internal/output"},
 	"internal/write/media": {
 		"internal/atomicfile", "internal/fault", "internal/fileinput", "internal/gramps", "internal/observe",
 		"internal/planmodel", "internal/resource", "internal/resource/endpoint", "internal/stagedfile", "internal/write",
+		"internal/output",
 	},
 	"internal/write/merge": {
 		"internal/audit", "internal/fault", "internal/gramps", "internal/planmodel", "internal/resource",
 		"internal/resource/endpoint", "internal/resource/schema", "internal/write",
+		"internal/output",
 	},
 	"internal/write/native": {
 		"internal/atomicfile", "internal/fault", "internal/fileinput", "internal/gramps", "internal/job", "internal/jsoninput",
 		"internal/planmodel", "internal/resource", "internal/resource/endpoint", "internal/stagedfile", "internal/write", "internal/write/lock",
+		"internal/output",
 	},
 	"internal/write/reconcile": {
 		"internal/atomicfile", "internal/collection", "internal/fault", "internal/fileinput", "internal/gramps",
 		"internal/importplan", "internal/jsoninput", "internal/observe", "internal/planmodel", "internal/resource",
 		"internal/resource/endpoint", "internal/resource/schema", "internal/stagedfile", "internal/write", "internal/write/media", "internal/write/merge",
+		"internal/output",
 	},
 	"internal/write/settings": {
 		"internal/atomicfile", "internal/fault", "internal/fileinput", "internal/gramps", "internal/jsoninput",
 		"internal/planmodel", "internal/resource", "internal/resource/endpoint", "internal/write",
+		"internal/output",
 	},
 }
 

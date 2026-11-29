@@ -3,10 +3,12 @@ package reconcile
 import (
 	"context"
 	"fmt"
+	"io"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/observe"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -42,6 +44,36 @@ type CheckReport struct {
 	Merges    []CheckEntry                         `json:"merges,omitzero"`
 	Limits    planmodel.PlanLimits                 `json:"limits"`
 	Work      planmodel.Work                       `json:"work"`
+}
+
+func (r CheckReport) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Plan", r.Plan), output.Field("Ready", r.Ready),
+		output.Field("Complete", r.Complete), output.Field("Records completed", progressCount(r.Completed, r.Total)))
+	renderCheckEntries(p, "Record steps", r.Steps)
+	renderCheckEntries(p, "Guards", r.Guards)
+	renderCheckEntries(p, "Families", r.Families)
+	renderCheckEntries(p, "Merges", r.Merges)
+	renderResults(p, r.Results)
+	renderWork(p, r.Work, r.Limits)
+	return p.Err()
+}
+
+func renderCheckEntries(p *output.Layout, label string, entries []CheckEntry) {
+	if len(entries) == 0 {
+		return
+	}
+	p.Section(label, len(entries), func(p *output.Layout) {
+		for _, entry := range entries {
+			p.Line(entry.TextLabel(), entry.State, entry.Message)
+			if entry.Into != nil {
+				p.Indent(func(p *output.Layout) { p.Line("Into", entry.Into.TextLabel()) })
+			}
+			for _, step := range entry.Recovery {
+				p.Indent(func(p *output.Layout) { p.Line(step) })
+			}
+		}
+	})
 }
 
 // checkReconciliationGuards reports each guard's state. Conflicts are changed or

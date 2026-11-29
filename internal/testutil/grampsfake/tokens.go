@@ -33,7 +33,14 @@ type refusal struct {
 
 // publicRoute reports a request the fake serves without an access token.
 func publicRoute(r *http.Request) bool {
-	return r.Method == http.MethodPost && (r.URL.Path == "/api/token/" || r.URL.Path == "/api/token/refresh/")
+	switch r.Method {
+	case http.MethodGet:
+		return r.URL.Path == "/api/openapi.json" || r.URL.Path == "/api/oidc/config/" || r.URL.Path == "/api/anniversaries.ics"
+	case http.MethodPost:
+		return r.URL.Path == "/api/token/" || r.URL.Path == "/api/token/refresh/"
+	default:
+		return false
+	}
 }
 
 // AddUser lets username sign in with password.

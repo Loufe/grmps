@@ -14,6 +14,7 @@ import (
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/spf13/cobra"
 )
@@ -280,9 +281,7 @@ func (a *app) oidcCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			value["cli_callback_supported"] = false
-			value["cli_setup"] = "Native browser login returns to the web UI, which consumes the one-time code. Import a private JWT pair with auth import-token."
-			return a.outputValue(cmd, value)
+			return a.outputValue(cmd, oidcProviderDetails(value))
 		},
 	})
 	cmd.AddCommand(a.oidcLoginCommand())
@@ -316,4 +315,15 @@ func (a *app) oidcCommand() *cobra.Command {
 	exchange.Flags().StringVar(&expectedTree, "tree", "", "Require this tree ID")
 	cmd.AddCommand(exchange)
 	return cmd
+}
+
+// oidcProviders augments the server discovery document with the CLI setup.
+type oidcProviders struct {
+	Config resource.Object `json:",embed"`
+}
+
+func oidcProviderDetails(config resource.Object) oidcProviders {
+	const setup = "Native browser login returns to the web UI, which consumes the one-time code. Import a private JWT pair with auth import-token."
+	config["cli_callback_supported"], config["cli_setup"] = false, setup
+	return oidcProviders{Config: config}
 }

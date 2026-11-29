@@ -41,7 +41,7 @@ func MapMedia(ctx context.Context, client *gramps.Client, ref string, limit int)
 		}
 		records = append(records, details)
 	}
-	return ListingOf(records, collection.Total, collection.Complete), nil
+	return MediaMaps{ListingOf(records, collection.Total, collection.Complete)}, nil
 }
 
 // MapPlace names a place and its native coordinate strings.

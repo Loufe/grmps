@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
+	"strconv"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -120,6 +123,18 @@ type TagMergePreview struct {
 	CanApply bool `json:"can_apply"`
 }
 
+func (v TagMergePreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Merge tags")
+	p.Fields(output.Field("Survivor", v.Survivor.Name), output.Field("Merge into survivor", v.Other.Name),
+		output.Field("Can apply", v.CanApply))
+	v.Listing.RenderText(p, "Records to retag", "", []string{"Type", "ID", "Already tagged"}, func(record TaggedRecord) []string {
+		return []string{record.Type, record.GrampsID, strconv.FormatBool(record.AlreadyTagged)}
+	})
+	v.PreviewHead.RenderText(p)
+	return p.Err()
+}
+
 // MergedTag names a tag in a tag merge.
 type MergedTag struct {
 	resource.RecordRef
@@ -132,7 +147,7 @@ type TaggedRecord struct {
 	AlreadyTagged bool `json:"already_tagged"`
 }
 
-func (plan TagPlan) Preview(hash string) any {
+func (plan TagPlan) Preview(hash string) output.Text {
 	records := []TaggedRecord{}
 	for _, move := range plan.Moves {
 		before, _ := move.Before["tag_list"].([]any)

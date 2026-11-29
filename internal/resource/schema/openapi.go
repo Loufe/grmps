@@ -252,9 +252,3 @@ func mergeSchema(out, base *Node) {
 	out.ReadOnly = out.ReadOnly || base.ReadOnly
 	out.Nullable = out.Nullable || base.Nullable
 }
-
-// object returns value as a JSON object, or nil.
-func object(value any) map[string]any {
-	result, _ := value.(map[string]any)
-	return result
-}

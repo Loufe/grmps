@@ -51,6 +51,8 @@ type app struct {
 	format            string
 	terminal          bool
 	formatter         *output.Formatter
+	commandArgs       []string
+	applyFlags        []string
 	errorFormat       string
 	verbose, progress bool
 	reporter          *diagnostics
@@ -167,6 +169,9 @@ func (a *app) command(version string) *cobra.Command {
 				return fault.InvalidInput(err)
 			}
 			a.formatter = formatter
+			if dryRun, _ := cmd.Flags().GetBool("dry-run"); dryRun && formatter.UsesText() {
+				a.commandArgs, a.applyFlags = args, replayFlags(cmd)
+			}
 			a.notices = a.diagnosticWriter(cmd)
 			if a.deadline > 0 {
 				var ctx context.Context
@@ -220,7 +225,7 @@ func (a *app) command(version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.get(cmd, "metadata/", values)
+			return a.serverStatus(cmd, values)
 		},
 	}
 	status.Flags().StringArrayVarP(&query, "query", "q", nil, "API query parameter KEY=VALUE (repeatable)")
@@ -269,15 +274,11 @@ func (a *app) outputWriteOutcome(cmd *cobra.Command, execution *write.OutcomeErr
 	if err != nil {
 		return err
 	}
-	report := writeReport{Error: message, Outcome: execution.Result, Diff: execution.Diff}
-	if report.Details, err = encodeDocument(execution.Details); err != nil {
-		return err
+	report := writeReport{Error: message, Outcome: execution.Result, Diff: execution.Diff, changes: execution.Diff}
+	if retains(execution.Details) {
+		report.Details = execution.Details
 	}
-	data, err := resource.Encode(report)
-	if err != nil {
-		return err
-	}
-	return formatter.Write(cmd.Context(), cmd.OutOrStdout(), data)
+	return formatter.Write(cmd.Context(), cmd.OutOrStdout(), report)
 }
 
 // connection selects the session and server from the global flags and
@@ -351,7 +352,7 @@ func (a *app) pageNotice(cmd *cobra.Command, header http.Header, query url.Value
 }
 
 func (a *app) output(cmd *cobra.Command, data []byte) error {
-	return a.outputReceipt(cmd, data, nil, nil, true)
+	return a.outputValue(cmd, jsontext.Value(data))
 }
 
 // writeReport is a write's output: an error message when it failed, its outcome and the diff --result diff asks for, then the command's document under result or the failure's details under details.
@@ -359,43 +360,15 @@ type writeReport struct {
 	Error string `json:"error,omitempty"`
 	planmodel.Outcome
 	Diff    []planmodel.RecordDiff `json:"diff,omitzero"`
-	Result  jsontext.Value         `json:"result,omitzero"`
-	Details jsontext.Value         `json:"details,omitzero"`
+	Result  output.Text            `json:"result,omitzero"`
+	Details output.Text            `json:"details,omitzero"`
+	changes []planmodel.RecordDiff
 }
 
-// encodeDocument encodes a write's document or a failure's details. Nil, or a nil map, slice or pointer, is absent.
-func encodeDocument(document any) (jsontext.Value, error) {
-	data, err := resource.Encode(document)
-	if err != nil {
-		return nil, err
-	}
-	if data = bytes.TrimSpace(data); string(data) == "null" {
-		return nil, nil
-	}
-	return data, nil
-}
-
-// outputReceipt prints data, a write's document. With an outcome the report leads with the outcome and puts the document under result, except that a bare document, the stored record or server response --result record asks for, prints alone.
-func (a *app) outputReceipt(cmd *cobra.Command, data []byte, outcome *planmodel.Outcome, diff []planmodel.RecordDiff, bare bool) error {
+// outputReceipt prints a document and retains the outcome if presentation fails.
+func (a *app) outputReceipt(cmd *cobra.Command, value any, outcome *planmodel.Outcome) error {
 	if a.saved != nil && outcome != nil {
 		a.saved.outcome = outcome
-	}
-	if outcome != nil && !bare {
-		report := writeReport{Outcome: *outcome}
-		if document := bytes.TrimSpace(data); string(document) != "null" {
-			report.Result = document
-		}
-		if a.result == "diff" {
-			complete := diff != nil && (outcome.DiffComplete == nil || *outcome.DiffComplete)
-			report.DiffComplete, report.Diff = &complete, diff
-			if diff == nil {
-				report.Diff = []planmodel.RecordDiff{}
-			}
-		}
-		var err error
-		if data, err = resource.Encode(report); err != nil {
-			return &outputError{Err: err, Result: outcome}
-		}
 	}
 
 	formatter := a.formatter
@@ -406,25 +379,37 @@ func (a *app) outputReceipt(cmd *cobra.Command, data []byte, outcome *planmodel.
 			return err
 		}
 	}
+	if formatter.UsesText() {
+		value = a.withApplyCommand(cmd, value)
+	}
+	var unfiltered []byte
+	if outcome == nil && a.jq != "" {
+		data, err := output.JSON(value)
+		if err != nil {
+			return &outputError{Err: err}
+		}
+		unfiltered = data
+		value = jsontext.Value(data)
+	}
 	var err error
 	if outcome != nil && a.jq != "" {
 		// A failed jq evaluation must not leave half a successful write result on
 		// stdout. The unfiltered receipt remains available in the final error.
 		var result bytes.Buffer
-		err = formatter.Write(cmd.Context(), &result, data)
+		err = formatter.Write(cmd.Context(), &result, value)
 		if err == nil || output.IsPredicateStatus(err) {
 			if _, writeErr := cmd.OutOrStdout().Write(result.Bytes()); writeErr != nil {
 				err = writeErr
 			}
 		}
 	} else {
-		err = formatter.Write(cmd.Context(), cmd.OutOrStdout(), data)
+		err = formatter.Write(cmd.Context(), cmd.OutOrStdout(), value)
 	}
 	if err != nil {
 		return &outputError{Err: err, Result: outcome}
 	}
-	if outcome == nil && a.jq != "" {
-		a.incompleteNotice(cmd, data)
+	if len(unfiltered) != 0 {
+		a.incompleteNotice(cmd, unfiltered)
 	}
 	return nil
 }
@@ -455,11 +440,7 @@ func (a *app) incompleteNotice(cmd *cobra.Command, data []byte) {
 }
 
 func (a *app) outputValue(cmd *cobra.Command, value any) error {
-	data, err := resource.Encode(value)
-	if err != nil {
-		return &outputError{Err: fmt.Errorf("encode output: %w", err), Result: nil}
-	}
-	return a.output(cmd, data)
+	return a.outputReceipt(cmd, value, nil)
 }
 
 // outputPartial outputs any result retained by a workflow, even one that
@@ -517,23 +498,30 @@ func (a *app) outputWrite(cmd *cobra.Command, result write.Result) error {
 	if result.Outcome.Outcome != "" {
 		outcome = &result.Outcome
 	}
-	value, bare := result.Value, a.raw && result.Record != nil
-	if bare {
-		value = result.Record
+	if a.raw && result.Record != nil {
+		return a.outputReceipt(cmd, result.Record, outcome)
 	}
-	data, err := resource.Encode(value)
-	if err != nil {
-		return &outputError{Err: fmt.Errorf("encode output: %w", err), Result: outcome}
+	if outcome == nil {
+		return a.outputValue(cmd, result.Value)
 	}
-	return a.outputReceipt(cmd, data, outcome, result.Diff, bare)
+	report := writeReport{Outcome: *outcome, changes: result.Diff}
+	if retains(result.Value) {
+		report.Result = result.Value
+	}
+	if a.result == "diff" {
+		complete := result.Diff != nil && (outcome.DiffComplete == nil || *outcome.DiffComplete)
+		report.DiffComplete, report.Diff = &complete, result.Diff
+		if report.Diff == nil {
+			report.Diff = []planmodel.RecordDiff{}
+		}
+	}
+	return a.outputReceipt(cmd, report, outcome)
 }
 
 func (a *app) outputOptions(cmd *cobra.Command) output.Options {
 	options := output.Options{Pretty: a.pretty, Query: a.jq, Format: a.format, Terminal: a.terminal, JQRawOutput: a.jqRaw, ExitStatus: a.jqExit}
 	if a.raw || a.result == "diff" || cmd.Annotations["text-style"] == "data" || projectedOutput(cmd) {
 		options.TextStyle = output.DataText
-	} else if cmd.Annotations["text-style"] == "detail" {
-		options.TextStyle = output.DetailText
 	}
 	return options
 }

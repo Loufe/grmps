@@ -2,6 +2,8 @@ package resource
 
 import (
 	"maps"
+
+	"github.com/Loufe/grmps/internal/dates"
 	"reflect"
 	"slices"
 
@@ -20,16 +22,6 @@ func Changes(before, after Object) []Object {
 // native dates, so changes to different parts of one date stay distinct.
 func ComponentChanges(before, after Object) []Object {
 	return changes(before, after, "", false)
-}
-
-// NativeDate recognizes a native Gramps date object.
-func NativeDate(value any) bool {
-	date, ok := value.(map[string]any)
-	if !ok {
-		return false
-	}
-	_, components := date["dateval"].([]any)
-	return components || date["_class"] == "Date"
 }
 
 func changes(before, after Object, prefix string, wholeDates bool) []Object {
@@ -58,7 +50,7 @@ func changes(before, after Object, prefix string, wholeDates bool) []Object {
 		nested, newObject := value.(map[string]any)
 		if newObject && (oldObject || !hadBefore) {
 			children := changes(previous, nested, field, wholeDates)
-			whole := wholeDates && len(children) > 0 && (NativeDate(old) || NativeDate(value))
+			whole := wholeDates && len(children) > 0 && (dates.IsNative(old) || dates.IsNative(value))
 			if !whole && (oldObject || len(children) > 0) {
 				out = append(out, children...)
 				continue

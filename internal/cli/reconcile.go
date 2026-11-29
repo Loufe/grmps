@@ -3,11 +3,13 @@ package cli
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/Loufe/grmps/internal/connect"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/lock"
@@ -224,6 +226,14 @@ type reconcileStatus struct {
 	reconcile.SavedStatus
 	WriteLock lock.Status `json:"write_lock"`
 	Plan      string      `json:"plan"`
+}
+
+func (r reconcileStatus) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Plan", r.Plan))
+	p.Document(r.SavedStatus)
+	p.Document(r.WriteLock)
+	return p.Err()
 }
 
 func runReconcileStatus(ctx context.Context, path, lockPath string) (reconcileStatus, error) {

@@ -154,30 +154,33 @@ func TestEventMergeRefusesNativeVitalReselection(t *testing.T) {
 
 func TestMergeExecutionRedirectsMetadataAndReportsUncertainResponses(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"success", "success-raw", "success-jq-error", "rejected", "lost-response", "bad-readback"} {
+	flags := map[string][]string{
+		"success-raw":        {"--result", "record"},
+		"success-jq-error":   {"--result", "record", "--jq", `error("stop")`, "--error-format", "json"},
+		"lost-response-text": {"--format", "text"},
+	}
+	for _, mode := range []string{"success", "success-raw", "success-jq-error", "rejected", "lost-response", "lost-response-text", "bad-readback"} {
 		t.Run(mode, func(t *testing.T) {
 			fake, base := recordServer(t)
 			fake.SeedJSON(t, "sources", `{"handle":"s1","gramps_id":"S1","title":"Register","note_list":[],"future":"keep"}`)
 			fake.SeedJSON(t, "sources", `{"handle":"s2","gramps_id":"S2","title":"Register","note_list":["n1"]}`)
 			fake.SeedJSON(t, "citations", `{"handle":"c1","gramps_id":"C1","source_handle":"s2","page":"42","future":9007199254740993}`)
 			fake.SeedJSON(t, "notes", `{"handle":"n1","gramps_id":"N1","type":"Research","text":{"string":"entry","tags":[{"name":"link","value":"gramps://Source/handle/s2","ranges":[[0,5]]}]}}`)
-			posts := installSourceMergeFixture(t, fake, mode)
+			posts := installSourceMergeFixture(t, fake, strings.TrimSuffix(mode, "-text"))
 			preview := executeImport(t, base, "sources", "merge", "S1", "S2", "--dry-run")
 			if preview["can_apply"] != true || !strings.Contains(fmt.Sprint(preview["incoming"]), "text.tags[0].value") || posts.Load() != 0 {
 				t.Fatal("bad preview", preview)
 			}
 			args := append(slices.Clone(base), "sources", "merge", "S1", "S2", "--expect", preview.Str("review_hash"))
-			if mode == "success-raw" || mode == "success-jq-error" {
-				args = append(args, "--result", "record")
-			}
-			if mode == "success-jq-error" {
-				args = append(args, "--jq", `error("stop")`, "--error-format", "json")
-			}
-			out, diagnostic, err := execute(t, "", args...)
+			out, diagnostic, err := execute(t, "", append(args, flags[mode]...)...)
 			if posts.Load() != 1 {
 				t.Fatal("merge was retried", posts.Load())
 			}
 			switch mode {
+			case "lost-response-text":
+				if err == nil || !strings.Contains(out, "Review hash: "+preview.Str("review_hash")) || !strings.Contains(out, "Recovery (") {
+					t.Fatal("failed merge lost text recovery details", out, err)
+				}
 			case "success-raw":
 				assertRawSourceMergeRecord(t, out, err)
 			case "success-jq-error":
