@@ -51,6 +51,9 @@ type ArchiveTarget struct {
 	Member   string               `json:"member"`
 	Checksum string               `json:"checksum"`
 	Original fileinput.FileDigest `json:"original"`
+	// Path is the record's path after the import, set when the server
+	// matches the member by file name and stores the member's name.
+	Path string `json:"path,omitempty"`
 }
 
 // nativeImportIdentity checks the active account against validated input.
@@ -62,7 +65,7 @@ func nativeImportIdentity(ctx context.Context, client *gramps.Client, input Impo
 	if identity.Tree != input.TargetTree {
 		return endpoint.Identity{}, &gramps.SessionError{Message: "native import target differs from the token's active tree; use credentials for the intended tree"}
 	}
-	// The archive job includes private media (api/tasks.py:597-598), while
+	// The archive job includes private media (api/tasks.py:779-781), while
 	// its catalog reads are filtered: see the media archive visibility gap. Other
 	// operations read history, which enforces ViewPrivate on the server.
 	if input.Operation == "media_archive" && !identity.Has("ViewPrivate") {

@@ -67,7 +67,7 @@ type anniversaryExportOptions struct {
 	output, token string
 }
 
-const anniversaryExportHelp = `Read the credential file saved by anniversaries token create with --token @FILE or @-; raw calendar tokens are refused, because only the saved file records which tree the feed reads. The server's calendar is written unchanged, with one yearly recurring event per anniversary. It includes what the token's owner may see; --type, --anchor and --generations narrow it to event types or one person's relatives. Existing files are never overwritten.`
+const anniversaryExportHelp = `Read the credential file saved by anniversaries token create with --token @FILE or @-; raw calendar tokens are refused, because only the saved file records which tree the feed reads. The server's calendar is written unchanged, with one yearly recurring event per anniversary. It includes what the token's owner may see, by default only living people's Birth and Marriage events in primary roles; --type selects other event types, or all, and --anchor and --generations narrow it to one person's relatives. Existing files are never overwritten.`
 
 const anniversaryExportExample = "  grmps anniversaries export --token @calendar-token.json --output anniversaries.ics\n  grmps anniversaries export --token @calendar-token.json --type Birth --anchor I0001 --generations 2 --output births.ics"
 
@@ -100,7 +100,7 @@ func (a *app) anniversaryExportCommand() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringArrayVar(&opts.Types, "type", nil, "Event type to include (repeatable)")
+	cmd.Flags().StringArrayVar(&opts.Types, "type", nil, "Event type to include (repeatable), or all; default Birth and Marriage")
 	cmd.Flags().StringVar(&opts.Anchor, "anchor", "", "Person ID or handle whose ancestors' and descendants' families to include")
 	cmd.Flags().IntVar(&opts.Generations, "generations", 4, "Generations around --anchor (1–9)")
 	inputFlag(cmd, &opts.token, "token", "Private credential file saved by anniversaries token create as @FILE, or @- for standard input")

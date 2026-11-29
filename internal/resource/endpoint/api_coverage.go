@@ -163,7 +163,7 @@ var APICoverage = append(recordOperations(), []APIOperation{
 	{"GET", "/api/metadata/", CoverageCommand, "status"},
 	{"GET", "/api/metadata/researcher/", CoverageCommand, "researcher get"},
 	{"PUT", "/api/metadata/researcher/", CoverageCommand, "researcher edit"},
-	{"GET", "/api/metadata/server/", CoverageWorkflow, "search-index status"},
+	{"GET", "/api/metadata/server/", CoverageRaw, "server capabilities without tree details"},
 	{"GET", "/api/anniversaries.ics", CoverageCommand, "anniversaries export"},
 	{"GET", "/api/users/", CoverageCommand, "users list"},
 	{"POST", "/api/users/", CoverageRaw, "bulk user creation"},

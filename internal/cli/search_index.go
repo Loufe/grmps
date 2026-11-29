@@ -13,19 +13,19 @@ const searchIndexStatusHelp = "Counts cover only records your account can see, a
 
 const searchIndexStatusExample = "  grmps search-index status"
 
-const searchIndexRebuildHelp = "Starts a background job that updates the index without changing records; --full rebuilds it from scratch and --semantic selects the semantic index. Without --wait the job ID is returned."
+const searchIndexRebuildHelp = "Starts a background job that updates the full-text index without changing records; --full rebuilds it from scratch. An incremental rebuild requested while another runs joins it, so the job ID is that rebuild's, which runs once more to cover the request. Without --wait the job ID is returned."
 
-const searchIndexRebuildExample = "  grmps search-index rebuild --wait\n  grmps search-index rebuild --full --semantic"
+const searchIndexRebuildExample = "  grmps search-index rebuild --wait\n  grmps search-index rebuild --full"
 
 func (a *app) searchIndexCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "search-index",
-		Short: "Check and rebuild the full-text and semantic search indexes",
+		Short: "Check and rebuild the full-text search index",
 	}
 	var jobID string
 	status := &cobra.Command{
 		Use:     "status",
-		Short:   "Show how many records the search indexes hold",
+		Short:   "Show how many records the search index holds",
 		Long:    searchIndexStatusHelp,
 		Example: searchIndexStatusExample,
 		Args:    cobra.NoArgs,
@@ -50,7 +50,7 @@ func (a *app) searchIndexCommand() *cobra.Command {
 	var options endpoint.SearchIndexRebuildOptions
 	rebuild := &cobra.Command{
 		Use:     "rebuild",
-		Short:   "Rebuild a search index, incrementally or in full",
+		Short:   "Rebuild the search index, incrementally or in full",
 		Long:    searchIndexRebuildHelp,
 		Example: searchIndexRebuildExample,
 		Args:    cobra.NoArgs,
@@ -61,7 +61,6 @@ func (a *app) searchIndexCommand() *cobra.Command {
 		},
 	}
 	rebuild.Flags().BoolVar(&options.Full, "full", false, "Perform a full rebuild instead of incremental indexing")
-	rebuild.Flags().BoolVar(&options.Semantic, "semantic", false, "Rebuild the configured semantic vector index")
 	jobFlags(rebuild, &options.NativeOptions, phasedJobHelp(false))
 	cmd.AddCommand(status, rebuild)
 	return cmd

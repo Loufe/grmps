@@ -322,7 +322,6 @@ func (a *app) searchCommand() *cobra.Command {
 	var flags readFlags
 	var paging pageFlags
 	var types string
-	var semantic bool
 	cmd := &cobra.Command{
 		Use:     "search TEXT",
 		Short:   "Search all records by text, with totals and completeness",
@@ -338,9 +337,6 @@ func (a *app) searchCommand() *cobra.Command {
 			if cmd.Flags().Changed("type") {
 				values.Set("type", types)
 			}
-			if cmd.Flags().Changed("semantic") {
-				values.Set("semantic", strconv.FormatBool(semantic))
-			}
 			if !a.summarize(values) {
 				return a.collection(cmd, "search/", values, read)
 			}
@@ -352,7 +348,6 @@ func (a *app) searchCommand() *cobra.Command {
 	flags.attach(cmd, false)
 	paging.attach(cmd, "results")
 	cmd.Flags().StringVar(&types, "type", "", "Object types, comma-separated (e.g. person,family,source)")
-	cmd.Flags().BoolVar(&semantic, "semantic", false, "Use semantic search, if the server has it enabled")
 	attachReadEnumCompletion(cmd, "/api/search/")
 	return cmd
 }

@@ -64,7 +64,7 @@ func SendSaved(ctx context.Context, session *write.Session, change write.Change,
 	if err != nil {
 		return write.Result{}, err
 	}
-	// The native endpoint has no conditional form (api/resources/merge.py:114-137,
+	// The native endpoint has no conditional form (api/resources/merge.py:111-135,
 	// 143-172, 187-208). Repeat the full review after the local checkpoint.
 	current, err := PrepareSaved(ctx, session.Client(), saved)
 	if err != nil {

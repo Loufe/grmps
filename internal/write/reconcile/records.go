@@ -73,7 +73,7 @@ func createSavedBatch(ctx context.Context, w writer, steps []planmodel.SavedStep
 			return resolveLostBatch(ctx, client, steps, wanted, err, unknown)
 		}
 		// The response is the batch's committed transaction
-		// (gramps-web-api v3.23.1 resources/objects.py post).
+		// (gramps-web-api v3.26.1 api/resources/objects.py:94-133).
 		effects, err := write.TransactionEffects(resp.Body)
 		if err != nil {
 			return nil, unknown(fmt.Errorf("unexpected batch creation response: %w", err))
@@ -139,16 +139,16 @@ func executeSavedRecord(ctx context.Context, w writer, plan planmodel.Reconcilia
 	// Validate linked events before reading the immediate update guard. A
 	// recovered no-op does not dispatch PUT and retains its previous semantics.
 	validationErr := write.CheckPersonWriteSteps(ctx, client, []write.Step{step})
-	read := func() (resource.Object, error) {
+	read := func() (resource.Version, error) {
 		defer observe.StartPhase(ctx, "record_read")()
-		return resource.Stored(ctx, client, kind, saved.After.Str("handle"))
+		return resource.StoredVersion(ctx, client, kind, saved.After.Str("handle"))
 	}
 	current, err := read()
 	if err != nil && !resource.IsNotFound(err) {
 		return write.Execution{}, false, err
 	}
-	if err == nil && matchesReconciliationPlanned(saved.After, current) {
-		return write.Execution{Records: []resource.Object{current}, Outcome: write.Unchanged()}, true, nil
+	if err == nil && matchesReconciliationPlanned(saved.After, current.Record) {
+		return write.Execution{Records: []resource.Object{current.Record}, Outcome: write.Unchanged()}, true, nil
 	}
 	if validationErr != nil {
 		return write.Execution{}, false, validationErr
@@ -160,12 +160,12 @@ func executeSavedRecord(ctx context.Context, w writer, plan planmodel.Reconcilia
 		if err != nil {
 			return write.Execution{}, false, err
 		}
-		after, reordered, err := preservePendingMediaOrder(saved.Before, saved.After, current)
+		after, reordered, err := preservePendingMediaOrder(saved.Before, saved.After, current.Record)
 		if err != nil {
 			return write.Execution{}, false, err
 		}
 		if reordered {
-			saved.Before, saved.After = current, after
+			saved.Before, saved.After = current.Record, after
 			if err := saveAdjusted(saved); err != nil {
 				return write.Execution{}, false, err
 			}

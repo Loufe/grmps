@@ -15,7 +15,7 @@ import (
 
 func TestSearchIndexDispatchAndJobRecovery(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"dispatch", "wait", "failed", "synchronous", "semantic unavailable"} {
+	for _, mode := range []string{"dispatch", "wait", "failed", "synchronous"} {
 		t.Run(mode, func(t *testing.T) {
 			cleanEnvironment(t)
 			setEnv(t, "GRAMPS_TOKEN", "token")
@@ -23,12 +23,10 @@ func TestSearchIndexDispatchAndJobRecovery(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				switch r.Method + " " + r.URL.Path {
 				case "GET /api/metadata/":
-					testcheck.Check(t).Result(fmt.Fprint(w, `{"gramps_webapi":{"version":"3.23.1"},"database":{"name":"Native tree"},"search":{"sifts":{"version":"1","count":2,"count_semantic":null,"semantic_index_stale":true}},"server":{"semantic_search":false},"object_counts":{"people":2}}`))
-				case "GET /api/metadata/server/":
-					testcheck.Check(t).Result(fmt.Fprint(w, `{"server":{"semantic_search":false},"gramps_webapi":{"version":"3.23.1"}}`))
+					testcheck.Check(t).Result(fmt.Fprint(w, `{"gramps_webapi":{"version":"3.26.1"},"database":{"name":"Native tree"},"search":{"sifts":{"version":"3.26.1","count":2},"building":true},"object_counts":{"people":2}}`))
 				case "POST /api/search/index/":
 					posts.Add(1)
-					if r.URL.Query().Get("full") != "true" || r.URL.Query().Get("semantic") != "false" {
+					if r.URL.Query().Encode() != "full=true" {
 						t.Error("native reindex options changed", r.URL.Query())
 					}
 					if mode == "synchronous" {
@@ -57,22 +55,14 @@ func TestSearchIndexDispatchAndJobRecovery(t *testing.T) {
 			defer release()
 			base := []string{"--url", server.URL, "--config", config, "--lock-timeout", "0", "search-index"}
 			out, _, err := execute(t, "", append(append([]string{}, base...), "status")...)
-			if err != nil || !strings.Contains(out, `"semantic_index_stale":true`) {
-				t.Fatal("status inferred unsupported freshness", out, err)
+			if err != nil || !strings.Contains(out, `"building":true`) {
+				t.Fatal("status lost the index build", out, err)
 			}
 			args := append(append([]string{}, base...), "rebuild", "--full")
-			if mode == "semantic unavailable" {
-				args = append(args, "--semantic")
-			} else if mode != "dispatch" {
+			if mode != "dispatch" {
 				args = append(args, "--wait")
 			}
 			out, _, err = execute(t, "", args...)
-			if mode == "semantic unavailable" {
-				if err == nil || posts.Load() != 0 {
-					t.Fatal("unsupported semantic rebuild dispatched", err, posts.Load())
-				}
-				return
-			}
 			if posts.Load() != 1 {
 				t.Fatal("reindex repeated dispatch", posts.Load())
 			}

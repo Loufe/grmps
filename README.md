@@ -31,7 +31,7 @@ To build from a source checkout, run `make build` (or `go build -trimpath -o grm
 
 ## Connect
 
-The embedded schema and contract tests target Gramps Web API 3.23.1 with Gramps 6.0.8. Other versions have not been verified by the contract suite; `grmps capabilities` compares a server's versions and advertised API with this pinned contract.
+The embedded schema and contract tests target Gramps Web API 3.26.1 with Gramps 6.0.8. Other versions have not been verified by the contract suite; `grmps capabilities` compares a server's versions and advertised API with this pinned contract.
 
 Use the URL of your own Gramps Web installation:
 

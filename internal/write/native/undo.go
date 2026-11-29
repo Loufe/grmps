@@ -28,7 +28,7 @@ func (options *UndoOptions) Validate() error {
 }
 
 // Undo reverses one history transaction through the server's undo endpoint
-// (gramps-web-api v3.23.1 resources/history.py). The dry run shows the
+// (gramps-web-api v3.26.1 api/resources/history.py:414-465). The dry run shows the
 // transaction and the server's conflict check. Applying always runs as a
 // server job (run_task); without --force the job refuses a record changed
 // since the transaction. The job result is the committed transaction.
@@ -107,8 +107,8 @@ func undoResult(id string, value *job.OperationResult, err error) (write.Result,
 	if err != nil {
 		// Once the server has named a job the undo was accepted, so only the
 		// job's own failure shows it was not applied; a failure observing the
-		// job says nothing about it.
-		if value.State == job.Failure || value.State == job.Revoked || jobID == "" && !write.MayHaveCommitted(err) {
+		// job, or a job the server abandoned, says nothing about it.
+		if (value.State == job.Failure || value.State == job.Revoked) && !value.Lost || jobID == "" && !write.MayHaveCommitted(err) {
 			return write.Result{}, fmt.Errorf("undo of transaction %s was not applied: %w", id, err)
 		}
 		return write.Result{}, &write.OutcomeError{Result: planmodel.Outcome{Outcome: planmodel.Uncertain, Affected: []planmodel.Record{}, Recovery: []string{recovery}}, Details: details, Err: err}

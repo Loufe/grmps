@@ -18,8 +18,10 @@ type NativeOptions struct {
 // OperationResult retains completion and recovery details, including on error.
 // Complete remains false when a SUCCESS job lacks its required result.
 type OperationResult struct {
-	JobID      string
-	State      State
+	JobID string
+	State State
+	// Lost reports a FAILURE job the server abandoned; it may have committed.
+	Lost       bool
 	Complete   bool
 	Result     any
 	omitResult bool // An empty HTTP response has no result in its report.
@@ -77,7 +79,7 @@ func NativeOperation(ctx context.Context, client *gramps.Client, send Send, path
 			return result, nil
 		}
 		parsed, err = (Runtime{Client: client, PollInterval: options.PollInterval}).Await(ctx, parsed, options.MaxWait)
-		result.State = parsed.State()
+		result.State, result.Lost = parsed.State(), parsed.Lost()
 		if err != nil {
 			return result, err
 		}

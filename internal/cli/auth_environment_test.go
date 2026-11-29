@@ -118,6 +118,7 @@ func TestEnvironmentSignInReplacesUnusableSessionOnce(t *testing.T) {
 		fails  bool
 	}{
 		{"refresh expired", func(_ *testing.T, server *grampsfake.Server) { server.ExpireTokens() }, false},
+		{"refresh revoked", func(_ *testing.T, server *grampsfake.Server) { server.RevokeTokens() }, false},
 		{"session removed", func(t *testing.T, _ *grampsfake.Server) {
 			if err := os.Remove(environmentSession(t)); err != nil {
 				t.Fatal(err)

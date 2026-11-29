@@ -106,7 +106,8 @@ func records(t *testing.T, client server) {
 	if created.Str("gramps_id") == "" || created.Obj("text").Str("string") != "\ttext\n" || created.Obj("text").Str("_class") != "StyledText" {
 		t.Errorf("created note lost native fields: %v", created)
 	}
-	got := decode[resource.Object](t, get(t, client, path, nil))
+	read := get(t, client, path, nil)
+	got := decode[resource.Object](t, read)
 	if got.Str("gramps_id") != created.Str("gramps_id") || got.Obj("text").Str("string") != "\ttext\n" || got["_class"] != nil {
 		t.Errorf("read did not return the rendered stored note: %v", got)
 	}
@@ -116,6 +117,18 @@ func records(t *testing.T, client server) {
 	if got.Obj("text").Str("string") != "Edited" || edited.Obj("old").Obj("text").Str("string") != "\ttext\n" || edited.Obj("new").Obj("text").Str("string") != "Edited" {
 		t.Errorf("update lost the old or new note: %v, %v", edited, got)
 	}
+	// A plain read's ETag is the validator an update checks.
+	_, err := client.do(t, gramps.Request{Method: http.MethodPut, Path: path, Body: []byte(update), IfMatch: read.Header.Get("ETag")})
+	var stale *gramps.APIError
+	if read.Header.Get("ETag") == "" || !errors.As(err, &stale) || stale.StatusCode != http.StatusPreconditionFailed || stale.Message != "Resource does not match provided ETag" {
+		t.Errorf("an update with a superseded ETag was not refused: %v", err)
+	}
+	// Any other read's ETag hashes its body, which an update refuses.
+	_, err = client.do(t, gramps.Request{Method: http.MethodPut, Path: path, Body: []byte(update), IfMatch: get(t, client, path, url.Values{"backlinks": {"true"}}).Header.Get("ETag")})
+	if !errors.As(err, &stale) || stale.StatusCode != http.StatusPreconditionFailed {
+		t.Errorf("an update with a projected read's ETag was not refused: %v", err)
+	}
+	send(t, client, gramps.Request{Method: http.MethodPut, Path: path, Body: []byte(update), IfMatch: get(t, client, path, nil).Header.Get("ETag")}, http.StatusOK)
 	deleted := writeRecord(t, client, http.MethodDelete, path, "", http.StatusOK, "Note", "delete", "conformance-note")
 	if deleted.Obj("old").Obj("text").Str("string") != "Edited" || deleted["new"] != nil {
 		t.Errorf("wrong deleted state: %v", deleted)
@@ -125,12 +138,13 @@ func records(t *testing.T, client server) {
 
 func list(t *testing.T, client server) {
 	create(t, client, "tags", "Tag", "conformance-tag", `{"handle":"conformance-tag","name":"Conformance","color":"#000000","priority":0}`)
-	// The titles sort differently from either insertion order or handle order.
+	// Lists are ordered by Gramps ID, which sorts differently from insertion,
+	// handle and title order.
 	for _, source := range []struct{ handle, body string }{
-		{"conformance-s2", `{"handle":"conformance-s2","title":"Third","tag_list":["conformance-tag"]}`},
-		{"conformance-s3", `{"handle":"conformance-s3","title":"First","tag_list":["conformance-tag"]}`},
-		{"conformance-s1", `{"handle":"conformance-s1","title":"Second","tag_list":["conformance-tag"]}`},
-		{"conformance-s4", `{"handle":"conformance-s4","title":"Ordinary source"}`},
+		{"conformance-s2", `{"handle":"conformance-s2","gramps_id":"C0003","title":"First","tag_list":["conformance-tag"]}`},
+		{"conformance-s3", `{"handle":"conformance-s3","gramps_id":"C0001","title":"Third","tag_list":["conformance-tag"]}`},
+		{"conformance-s1", `{"handle":"conformance-s1","gramps_id":"C0002","title":"Second","tag_list":["conformance-tag"]}`},
+		{"conformance-s4", `{"handle":"conformance-s4","gramps_id":"C0004","title":"Ordinary source"}`},
 	} {
 		create(t, client, "sources", "Source", source.handle, source.body)
 	}

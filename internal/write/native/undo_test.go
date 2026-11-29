@@ -34,8 +34,12 @@ func undoServer(t *testing.T, reply, state string) (write.Runtime, *atomic.Int32
 			query = r.URL.RawQuery
 			testcheck.Check(t).Result(fmt.Fprint(w, reply))
 		case "GET /api/tasks/job-one":
-			if state == "refused" {
+			switch state {
+			case "refused":
 				w.WriteHeader(http.StatusForbidden)
+				return
+			case "lost":
+				testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"job-one","state":"FAILURE","status":"lost","info":"The task stopped responding and was abandoned","result_object":"The task stopped responding and was abandoned"}`))
 				return
 			}
 			testcheck.Check(t).Result(fmt.Fprintf(w, `{"task_id":"job-one","state":%q,"info":"Object has changed","result_object":%s}`, state, undoTransaction))
@@ -83,9 +87,9 @@ func TestUndoReportsTheServerTransaction(t *testing.T) {
 }
 
 func TestUndoReportsUnfinishedAndFailedJobs(t *testing.T) {
-	for _, mode := range []string{"no wait", "timeout", "poll refused", "failure"} {
+	for _, mode := range []string{"no wait", "timeout", "poll refused", "lost", "failure"} {
 		t.Run(mode, func(t *testing.T) {
-			state := map[string]string{"no wait": "PENDING", "timeout": "PENDING", "poll refused": "refused", "failure": "FAILURE"}[mode]
+			state := map[string]string{"no wait": "PENDING", "timeout": "PENDING", "poll refused": "refused", "lost": "lost", "failure": "FAILURE"}[mode]
 			runtime, _, query := undoServer(t, `{"task":{"id":"job-one"}}`, state)
 			options := undoOptions()
 			options.Job.Wait = mode != "no wait"
@@ -97,7 +101,7 @@ func TestUndoReportsUnfinishedAndFailedJobs(t *testing.T) {
 				if err != nil || result.Outcome.Outcome != "started" || writetest.Document(t, result.Value).Str("job_id") != "job-one" || !strings.Contains(*query, "force=false") {
 					t.Fatal(result, err)
 				}
-			case "timeout", "poll refused":
+			case "timeout", "poll refused", "lost":
 				if !errors.As(err, &unknown) || unknown.Result.Outcome != "uncertain" || writetest.Document(t, unknown.Details).Str("job_id") != "job-one" || !strings.Contains(unknown.Result.Recovery[0], "server-job wait job-one") {
 					t.Fatal(result, err)
 				}

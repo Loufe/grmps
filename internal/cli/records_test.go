@@ -27,7 +27,6 @@ func TestReadBooleanFlagsOverrideQuery(t *testing.T) {
 		args []string
 	}{
 		{"backlinks", []string{"people", "list"}},
-		{"semantic", []string{"search", "Ada"}},
 	} {
 		for _, scenario := range []struct {
 			name, query, flag, want string

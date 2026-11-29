@@ -24,7 +24,7 @@ const syncApplyHelp = "FILE is the transaction list produced by the Gramps deskt
 
 const syncApplyExample = "  grmps sync apply changes.json --target-tree TREE_UUID --baseline 1234 --dry-run"
 
-const mediaImportArchiveHelp = nativeImportHelp + "\n\nOnly media records whose file is missing are filled, matched by MD5 checksum or, without one, by stored path; existing files are kept. The server offers no preview, so --dry-run shows the CLI's own plan, and restored files are checked by SHA-256 and length."
+const mediaImportArchiveHelp = nativeImportHelp + "\n\nRecords missing their file are filled, matched by MD5 checksum or, without one, by path or else by a file name unique on both sides, which becomes the record's path unless a different file is stored there. The server offers no preview, so --dry-run shows the CLI's plan; restored files are checked by SHA-256 and length."
 
 const mediaImportArchiveExample = "  grmps media import-archive media.zip --target-tree TREE_UUID --dry-run\n  grmps media import-archive media.zip --target-tree TREE_UUID --expect REVIEW_HASH --receipt archive-receipt.json"
 

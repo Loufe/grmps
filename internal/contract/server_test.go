@@ -22,7 +22,7 @@ import (
 	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
-// The manifest digest pins both supported architectures of API 3.23.1.
+// The manifest digest pins both supported architectures of API 3.26.1.
 const serverImage = "docker.io/dmstraub/gramps-webapi:v3.26.1@sha256:12c5e6404bc9f61a98f4e400bb006438221141625fe2716c91606cf0dd9ccaa2"
 
 // The queued profile keeps its filesystem broker, result database and worker

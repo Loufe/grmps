@@ -53,7 +53,8 @@ with app.app_context():
 	parsed, err = (job.Runtime{Client: client, PollInterval: 100 * time.Millisecond}).Await(t.Context(), parsed, 30*time.Second)
 	result := resource.Object{"result": parsed.Result}.Obj("result")
 	missing, countErr := resource.JSONInt(result["missing"])
-	// The native count groups missing originals by checksum, not by record.
+	// The job counts every media record missing its original, private ones
+	// included (api/media_importer.py:346-361).
 	if err != nil || countErr != nil || missing <= 0 || result.Str("uploaded") != "0" {
 		t.Fatal("native archive visibility gap changed; review the client guard", result, err, countErr)
 	}

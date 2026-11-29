@@ -226,7 +226,7 @@ func applyMerges(ctx context.Context, w writer, path string, plan planmodel.Reco
 }
 
 // applySavedMerge either recovers an earlier intent or saves and sends a fresh
-// one. The native endpoint returns no operation receipt (api/resources/merge.py:137,
+// one. The native endpoint returns no operation receipt (api/resources/merge.py:135,
 // 172, 208), so an uncertain dispatch keeps the saved review for readback.
 func applySavedMerge(ctx context.Context, w writer, path string, plan planmodel.Reconciliation, files planFiles, i int) (write.Result, error) {
 	client, saved := w.client(), &plan.Merges[i]

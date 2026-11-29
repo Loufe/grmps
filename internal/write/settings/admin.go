@@ -254,10 +254,10 @@ func validateAdminPatch(input AdminInput) error {
 }
 
 // validateTreeName refuses a name the server stores or reads back changed: it
-// strips a rename (dbmanager.py:251) and reads the first line of the stored
-// name stripped (dbmanager.py:104), and names a tree created with an empty
-// name "unnamed tree" (dbmanager.py:66). An empty rename is the server's 422
-// (dbmanager.py:252-253) and a non-string its schema's.
+// strips a rename (dbmanager.py:261) and reads the first line of the stored
+// name stripped (dbmanager.py:114), and names a tree created with an empty
+// name "unnamed tree" (dbmanager.py:76). An empty rename is the server's 422
+// (dbmanager.py:262-263) and a non-string its schema's.
 func validateTreeName(value any, create bool) error {
 	text, ok := value.(string)
 	if !ok {
@@ -307,7 +307,7 @@ func adminInteger(value any) (int64, bool) {
 
 // treePermissions refuses a tree edit the token does not permit. The server
 // renames a tree before it checks the quota and AI-role permissions
-// (gramps-web-api 3.23.1 api/resources/trees.py:250-277), so a refused edit
+// (gramps-web-api 3.26.1 api/resources/trees.py:250-277), so a refused edit
 // could leave a partial change. Other operations rely on the server's
 // permission checks, which run before changing state.
 func treePermissions(plan AdminPlan, input AdminInput) error {

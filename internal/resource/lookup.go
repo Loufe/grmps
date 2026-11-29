@@ -92,7 +92,32 @@ func Get(ctx context.Context, client *gramps.Client, t Type, ref string, query u
 // Stored reads a record fresh by handle, avoiding the asynchronously updated
 // search index and any cached copy.
 func Stored(ctx context.Context, client *gramps.Client, t Type, handle string) (Object, error) {
-	return ReadJSON[Object](ctx, client, t.Name+"/"+url.PathEscape(handle), nil, "expected a JSON record")
+	version, err := StoredVersion(ctx, client, t, handle)
+	return version.Record, err
+}
+
+// Version is a record read fresh with the server's validator for it.
+type Version struct {
+	Record Object
+	// ETag is the validator a PUT sends as If-Match; the server refuses the
+	// update with 412 once the stored record differs. Every GET serves an
+	// ETag (api/resources/emit.py:88-93, api/cache.py:173-184), but only one
+	// without query arguments serves the record hash the PUT compares
+	// (api/resources/base.py:337-338,380-383).
+	ETag string
+}
+
+// StoredVersion reads a record fresh like Stored, with its ETag.
+func StoredVersion(ctx context.Context, client *gramps.Client, t Type, handle string) (Version, error) {
+	response, err := client.Do(ctx, gramps.Request{Method: http.MethodGet, Path: t.Name + "/" + url.PathEscape(handle), Uncompressed: true})
+	if err != nil {
+		return Version{}, err
+	}
+	record, err := DecodeJSON[Object](response.Body, "expected a JSON record")
+	if err != nil {
+		return Version{}, err
+	}
+	return Version{Record: record, ETag: response.Header.Get("ETag")}, nil
 }
 
 // ReadJSON reads one GET response as T. Request errors are returned unchanged.

@@ -20,12 +20,19 @@ type APIError struct {
 	// Fields holds the server's validation messages by dotted field path,
 	// such as "query.pagesize", each in the server's order.
 	Fields map[string][]string
+	// LockHolder is the job holding the tree's lock when the server refuses
+	// a task because another is running (api/tasks.py:143-160).
+	LockHolder string
 }
 
 const maxAPIErrorBytes = 4096
 
 func (e *APIError) Error() string {
-	return fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.StatusCode, e.Message)
+	message := fmt.Sprintf("%s %s: HTTP %d: %s", e.Method, e.Path, e.StatusCode, e.Message)
+	if e.LockHolder != "" {
+		message += " (job " + e.LockHolder + " is running on this tree)"
+	}
+	return message
 }
 
 // Redacted keeps the status and the validation messages of non-credential
@@ -34,7 +41,23 @@ func (e *APIError) Error() string {
 // "Unknown field." are static and never quote the submitted value.
 func (e *APIError) Redacted() *APIError {
 	fields := withoutCredentials(e.Fields)
-	return &APIError{StatusCode: e.StatusCode, Method: e.Method, Path: e.Path, Message: errorText(http.StatusText(e.StatusCode), fields), Fields: fields}
+	return &APIError{StatusCode: e.StatusCode, Method: e.Method, Path: e.Path, Message: errorText(http.StatusText(e.StatusCode), fields), Fields: fields, LockHolder: e.LockHolder}
+}
+
+// lockHolder is the job a task_locked refusal names.
+func lockHolder(data []byte) string {
+	var refusal struct {
+		Error struct {
+			Type string `json:"type"`
+			Task struct {
+				ID string `json:"id"`
+			} `json:"task"`
+		} `json:"error"`
+	}
+	if jsoninput.Decode(data, &refusal) != nil || refusal.Error.Type != "task_locked" {
+		return ""
+	}
+	return refusal.Error.Task.ID
 }
 
 // withoutCredentials keeps the messages of named fields whose path does not

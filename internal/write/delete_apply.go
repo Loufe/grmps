@@ -212,7 +212,7 @@ func deletionEffects(kind resource.Type, before resource.Object, body []byte) ([
 
 // sendDelete dispatches a deletion and returns its effects. A usable response
 // is the native transaction, complete with the server's reference cleanups
-// (gramps-web-api v3.23.1 resources/delete.py delete_object). A lost or
+// (gramps-web-api v3.26.1 api/resources/delete.py:574-581). A lost or
 // unusable one is resolved by reading: absence means the record was deleted.
 // related, when set, then reads the deletion's expected cleanups; otherwise
 // they are unknown.

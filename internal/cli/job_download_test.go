@@ -74,9 +74,57 @@ func TestJobDownloadWaitsForExistingWorkAndKeepsBinary(t *testing.T) {
 	}
 }
 
+// S3 storage answers a media archive download with a presigned URL, which is
+// fetched without the session's token; no other artifact is redirected, and a
+// storage failure names the storage host.
+func TestJobDownloadFollowsOnlyAMediaArchiveRedirectWithoutCredentials(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		artifact    string
+		unreachable bool
+		want        string
+	}{
+		"archive":     {artifact: "/api/media/archive/a.zip"},
+		"report":      {artifact: "/api/reports/r/file/processed/f.pdf", want: "redirect refused"},
+		"unreachable": {artifact: "/api/media/archive/a.zip", unreachable: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cleanEnvironment(t)
+			setEnv(t, "GRAMPS_TOKEN", "token")
+			var fetched atomic.Int32
+			storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fetched.Add(1)
+				if r.Header.Get("Authorization") != "" || r.URL.Query().Get("X-Amz-Signature") != "signed" {
+					t.Error("presigned download carried credentials or lost its signature", r.Header, r.URL)
+				}
+				testcheck.Check(t).Result(fmt.Fprint(w, "archive"))
+			}))
+			storageHost := storage.Listener.Addr().String()
+			if tc.unreachable {
+				storage.Close()
+				tc.want = "on " + storageHost + " failed"
+			} else {
+				defer storage.Close()
+			}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/tasks/t1" {
+					testcheck.Check(t).Result(fmt.Fprintf(w, `{"task_id":"t1","state":"SUCCESS","result_object":{"url":%q}}`, tc.artifact))
+					return
+				}
+				http.Redirect(w, r, "http://"+storageHost+"/bucket/a.zip?X-Amz-Signature=signed", http.StatusTemporaryRedirect)
+			}))
+			defer server.Close()
+			out, _, err := execute(t, "", "--url", server.URL, "--config", filepath.Join(t.TempDir(), "absent.json"), "server-job", "download", "t1", "--output", "-")
+			if tc.want == "" && (err != nil || out != "archive" || fetched.Load() != 1) || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want) || fetched.Load() != 0) {
+				t.Fatal("artifact redirect handled wrongly", out, err, fetched.Load())
+			}
+		})
+	}
+}
+
 func TestJobDownloadTimeoutAndFailureNeverRestartWork(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"FAILURE", "REVOKED", "PROGRESS", "slow artifact"} {
+	for _, mode := range []string{"FAILURE", "REVOKED", "PROGRESS", "slow artifact", "lost"} {
 		t.Run(mode, func(t *testing.T) {
 			cleanEnvironment(t)
 			setEnv(t, "GRAMPS_TOKEN", "token")
@@ -87,6 +135,11 @@ func TestJobDownloadTimeoutAndFailureNeverRestartWork(t *testing.T) {
 				if r.URL.Path == "/api/tasks/t1" {
 					if mode == "slow artifact" {
 						testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","state":"SUCCESS","result_object":{"url":"/api/media/archive/a.zip"}}`))
+						return
+					}
+					if mode == "lost" {
+						// An abandoned export only failed; it wrote nothing.
+						testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","name":"export_db","state":"FAILURE","status":"lost","info":"disk full"}`))
 						return
 					}
 					testcheck.Check(t).Result(fmt.Fprintf(w, `{"task_id":"t1","state":%q,"info":"disk full"}`, mode))
@@ -108,7 +161,7 @@ func TestJobDownloadTimeoutAndFailureNeverRestartWork(t *testing.T) {
 				if !errors.Is(err, context.DeadlineExceeded) {
 					t.Fatal("job ignored deadline", err)
 				}
-			} else if !strings.Contains(err.Error(), "disk full") {
+			} else if !strings.Contains(err.Error(), "disk full") || mode == "lost" && (!strings.Contains(err.Error(), "abandoned") || strings.Contains(err.Error(), "changed the tree")) {
 				t.Fatal("job failure reason lost", err)
 			}
 			if _, err := os.Stat(destination); !os.IsNotExist(err) {

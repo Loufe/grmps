@@ -33,6 +33,9 @@ func (r NativeResponse) State() State {
 	return Pending
 }
 
+// Lost reports a job last observed as lost, like Status.Lost.
+func (r NativeResponse) Lost() bool { return lost(r.JobStatus) }
+
 func ParseNativeResponse(body []byte) (NativeResponse, error) {
 	var result any
 	if err := jsoninput.DecodeStrict(body, &result); err != nil {

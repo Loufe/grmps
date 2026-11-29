@@ -128,7 +128,7 @@ type dnaMatchPlan struct {
 func (runtime Runtime) DNAMatch(ctx context.Context, o DNAMatchOptions) (DNAResult, error) {
 	if o.Segments != nil {
 		// Headerless side detection reads each row's sixth value unstripped
-		// (gramps-web-api 3.23.1 api/dna.py:146-150), so a CRLF row's "M\r"
+		// (gramps-web-api 3.26.1 api/dna.py:146-150), so a CRLF row's "M\r"
 		// would hide the side column; store LF line endings.
 		text := strings.ReplaceAll(*o.Segments, "\r\n", "\n")
 		o.Segments = &text

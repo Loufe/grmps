@@ -26,7 +26,7 @@ Record writes (create, edit, attach, delete, merge, media upload and reconcile a
   grmps sources merge S0001 S0002 --dry-run
   grmps sources merge S0001 S0002 --expect REVIEW_HASH --accept-discard title
 
-Writes from this machine wait for one local lock shared by every account under the same configuration directory (--lock-timeout). Other clients are outside it, so updates are checked against a fresh copy of the original record.
+Writes from this machine wait for one local lock shared by every account under the same configuration directory (--lock-timeout). Other clients are outside it, so updates are checked against a fresh copy of the original record, and the server refuses an update as stale_review if the record changes after that read.
 
 --max-record-changes N (or GRAMPS_MAX_RECORD_CHANGES) refuses a write before it starts when it may change more than N records; --max-image-uploads N (or GRAMPS_MAX_IMAGE_UPLOADS) does the same for the image uploads of a saved plan, and 0 means no limit. Each record a request may change counts once, including reciprocal links and every person whose birth or death selection an event-type edit may change; a later request changing it counts again. Plan limits cover the whole plan, including completed work. Not counted: %s. Other clients can still edit between the check and a request.
 

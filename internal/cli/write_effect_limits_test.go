@@ -36,7 +36,7 @@ func TestOrdinaryEventLimitIncludesNativePersonEffects(t *testing.T) {
 				}
 				fake.Seed(t, "events", after)
 				rows := []resource.Object{grampsfake.Transaction(resource.Events, before, after)}
-				// gramps-web-api 3.23.1 resources/util.py:1838-1873 commits
+				// gramps-web-api 3.26.1 api/resources/util.py:1871-1906 commits
 				// these person-index effects when Birth becomes Residence.
 				for _, handle := range []string{"person1", "person2"} {
 					old := fake.Record(resource.People, handle)
