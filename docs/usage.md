@@ -48,7 +48,7 @@ Give the assistant its own Gramps Web account with the role that fits what it sh
 
 The assistant searches, reads and edits records, evidence, media, tasks and history with the same previews, limits and verification as a terminal. It has three kinds of tool, which the app can approve separately: tools that only read, which are safe to always allow; a tool for writes that need no review hash; and a tool for deletions, merges and other writes confirmed with `--expect`, which is worth approving each time.
 
-It has the research commands only, which `grmps help` lists for it: not `api`, authentication, users, server settings, backups, exports, reports, imports, `reconcile` or `sync`, among others. It cannot name a file on the computer running grmps: `@FILE`, `--save`, path flags and commands that take a file do not exist for it. It sees images through `media preview`.
+`grmps help` lists the commands it has: not `api`, authentication, users, server settings, imports, `reconcile` or `sync`, among others. It reaches no file on the computer running grmps unless it is given a folder, through the extension's "Folder for files" setting or `GRAMPS_FOLDER` in other entries. There it can read genealogy files with `collection`, upload pictures and save backups, exports and long output; importing a file into the tree still runs from a terminal. It sees images through `media preview`.
 
 ## Writing
 

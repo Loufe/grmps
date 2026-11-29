@@ -36,7 +36,7 @@ func (a *app) collectionCommand() *cobra.Command {
 		Long:  collectionHelp,
 	}
 	var read collection.ReadOptions
-	pathFlag(root, root.PersistentFlags(), &read.MediaRoot, "media-root", "Root of original media files; resolve stored paths, then unique basenames", completeDirectory)
+	pathFlag(root, root.PersistentFlags(), &read.MediaRoot, "media-root", "Root of original media files; resolve stored paths, then unique basenames", completeDirectory, pathRead)
 	inspect := pathArgument(&cobra.Command{
 		Use:     "inspect FILE",
 		Short:   "Summarize a file: checksum, record counts, identities and problems",
@@ -115,7 +115,7 @@ func (a *app) collectionCommand() *cobra.Command {
 	extract.Flags().BoolVar(&selection.Siblings, "siblings", false, "Include full and half siblings of seeds")
 	extract.Flags().BoolVar(&selection.Spouses, "include-spouses", false, "Include spouses of selected people without further traversal")
 	extract.Flags().IntVar(&selection.MaxPeople, "max-people", 500, "Maximum selected people (1–10000; completeness reports truncation)")
-	fileFlag(extract, &outputPath, "output", "New private bundle file (refuse overwrites)")
+	savedFileFlag(extract, &outputPath, "output", "New private bundle file (refuse overwrites)")
 	requireFlags(extract, "person")
 	requireFlags(extract, "output")
 	root.AddCommand(inspect, list, show, extract)

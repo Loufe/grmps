@@ -205,7 +205,7 @@ func (a *app) auditAcceptCommand() *cobra.Command {
 		},
 	}
 	auditScopeFlags(cmd, &options.AuditOptions)
-	fileFlag(cmd, &options.File, "file", "Accepted-findings JSON file to create or update")
+	savedFileFlag(cmd, &options.File, "file", "Accepted-findings JSON file to create or update")
 	cmd.Flags().StringVar(&options.Reason, "reason", "", "Why the findings need no change")
 	requireFlags(cmd, "file")
 	requireFlags(cmd, "reason")

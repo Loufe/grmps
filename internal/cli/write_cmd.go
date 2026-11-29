@@ -52,7 +52,7 @@ func writeThen[T any](a *app, cmd *cobra.Command, run writeFunc[T], output func(
 // write that the server runs as a job.
 func nativeWriteFlags(cmd *cobra.Command, options *native.ImportOptions, preview string) {
 	attachReviewFlags(cmd, expectRequired, &options.DryRun, &options.Expect, preview)
-	fileFlag(cmd, &options.Receipt, "receipt", "Required new private durable receipt file for execution")
+	savedFileFlag(cmd, &options.Receipt, "receipt", "Required new private durable receipt file for execution")
 	jobFlags(cmd, &options.Job, phasedJobHelp(true))
 }
 

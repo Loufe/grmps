@@ -186,7 +186,7 @@ func (a *app) calendarTokenCommand() *cobra.Command {
 		}
 		attachReviewFlags(cmd, expectRequired, &dryRun, &expect, "Preview the token change without writing")
 		if action == "create" {
-			fileFlag(cmd, &path, "output", "New private bound credential JSON file; stdout is refused")
+			savedFileFlag(cmd, &path, "output", "New private bound credential JSON file; stdout is refused")
 			requireFlags(cmd, "output")
 			cmd.Flags().BoolVar(&rotate, "rotate", false, "Explicitly invalidate an existing active calendar token")
 		}

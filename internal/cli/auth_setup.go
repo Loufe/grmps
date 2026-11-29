@@ -74,14 +74,15 @@ func checkSecretArgument(flag, value string) error {
 }
 
 // secretArgument reads the secret a flag names as @FILE or @-; a remote run
-// reads no @FILE.
+// reads @FILE only inside its folder.
 func secretArgument(ctx context.Context, stdin io.Reader, flag, value string) ([]byte, error) {
 	if err := checkSecretArgument(flag, value); err != nil {
 		return nil, err
 	}
 	input := stdin
 	if path := value[1:]; path != "-" {
-		if err := checkLocalFile(ctx); err != nil {
+		path, err := localFile(ctx, path)
+		if err != nil {
 			return nil, err
 		}
 		file, err := fileinput.Open(ctx, path)

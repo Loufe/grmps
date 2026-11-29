@@ -152,7 +152,7 @@ func (a *app) command(version string) *cobra.Command {
 			if err := a.checkGlobalFlags(cmd, args); err != nil {
 				return err
 			}
-			if err := a.checkRemote(cmd); err != nil {
+			if err := a.checkRemote(cmd, args); err != nil {
 				return err
 			}
 			if err := a.resolveLimits(cmd); err != nil {
@@ -182,10 +182,11 @@ func (a *app) command(version string) *cobra.Command {
 	}
 	root.AddCommand(completionCommand())
 	root.PersistentFlags().StringVar(&a.serverURL, "url", "", "Gramps Web URL (or GRAMPS_URL; otherwise saved login)")
-	pathFlag(root, root.PersistentFlags(), &a.configPath, "config", "Session file (or GRAMPS_CONFIG; otherwise GRAMPS_CONFIG_DIR or OS config directory)", completeFile)
+	completedString(root, root.PersistentFlags(), &a.configPath, "config", "Session file (or GRAMPS_CONFIG; otherwise GRAMPS_CONFIG_DIR or OS config directory)", completeFile)
 	root.PersistentFlags().StringVar(&a.account, "account", "", "Named account session (or GRAMPS_ACCOUNT), e.g. research or archive")
-	localFlag(root.PersistentFlags(), "url", false)
-	localFlag(root.PersistentFlags(), "account", false)
+	for _, session := range []string{"url", "config", "account"} {
+		fixedFlag(root.PersistentFlags(), session)
+	}
 	root.MarkFlagsMutuallyExclusive("account", "config")
 	positiveDurationFlag(root.PersistentFlags(), &a.timeout, "timeout", 30*time.Second, "Timeout for each HTTP request, or for each stall of a streamed transfer")
 	root.PersistentFlags().DurationVar(&a.deadline, "deadline", 0, "Deadline for the whole command, including requests, waits and execution (0 disables)")
@@ -200,7 +201,7 @@ func (a *app) command(version string) *cobra.Command {
 	root.PersistentFlags().BoolVarP(&a.verbose, "verbose", "v", false, "Report request timings and counts, cache activity and workflow phases on stderr, without credentials or bodies")
 	root.PersistentFlags().BoolVar(&a.progress, "progress", false, "Report workflow progress on stderr (also included with --verbose)")
 	a.limitFlags(root)
-	pathFlag(root, root.PersistentFlags(), &a.save, "save", "Write standard output to a new private file, never overwriting, and print its path, size and SHA-256", completeFile)
+	pathFlag(root, root.PersistentFlags(), &a.save, "save", "Write standard output to a new private file, never overwriting, and print its path, size and SHA-256", completeFile, pathSave)
 	root.AddCommand(a.schemaCommand(), a.querySchemaCommand(), a.authCommand(), a.searchCommand(), a.apiCommand(), a.backupCommand(), a.serverJobCommand(), a.taskCommand(), a.historyCommand(), a.importCommand(), a.reconcileCommand(), a.filtersCommand(), a.typesCommand(), a.collectionCommand(), a.reportCommand(), a.exportCommand(), a.treeCommand(), a.searchIndexCommand(), a.receiptCommand())
 	for _, t := range resource.Types {
 		root.AddCommand(a.resourceCommand(t))

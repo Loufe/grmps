@@ -15,7 +15,7 @@ const backupExample = "  grmps backup ~/gramps-backups\n  grmps backup ~/gramps-
 
 func (a *app) backupCommand() *cobra.Command {
 	var options backup.TreeOptions
-	cmd := pathArgument(&cobra.Command{
+	cmd := savedArgument(&cobra.Command{
 		Use:     "backup DIR",
 		Short:   "Save the tree as Gramps XML and its media as a ZIP in DIR",
 		Long:    backupHelp,
@@ -27,7 +27,7 @@ func (a *app) backupCommand() *cobra.Command {
 				return backup.Tree(ctx, client, options)
 			})
 		},
-	}, 0, completeParentDirectory)
+	}, completeParentDirectory)
 	cmd.Flags().BoolVar(&options.NoMedia, "no-media", false, "Save only the tree export")
 	positiveDurationFlag(cmd.Flags(), &options.MaxWait, "max-wait", 10*time.Minute, "Longest time to wait for each export or verification step")
 	cmd.AddCommand(a.backupMediaCommand())
@@ -40,7 +40,7 @@ const backupMediaHelp = "Downloads each file that is missing locally or whose MD
 
 func (a *app) backupMediaCommand() *cobra.Command {
 	var options backup.MirrorOptions
-	cmd := pathArgument(&cobra.Command{
+	cmd := savedArgument(&cobra.Command{
 		Use:     "media DIR",
 		Short:   "Mirror every media original into a plain directory, downloading only new or changed files",
 		Long:    backupMediaHelp,
@@ -52,7 +52,8 @@ func (a *app) backupMediaCommand() *cobra.Command {
 				return backup.MirrorMedia(ctx, client, options)
 			})
 		},
-	}, 0, completeDirectory)
+	}, completeDirectory)
 	cmd.Flags().BoolVar(&options.Prune, "prune", false, "Remove local files that no longer correspond to a server media original")
+	fixedFlag(cmd.Flags(), "prune")
 	return cmd
 }

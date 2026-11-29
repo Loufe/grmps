@@ -74,7 +74,7 @@ func (a *app) collectionMatchCommand() *cobra.Command {
 		},
 	}, 0, completeFile)
 	fileFlag(matching, &match.Previous, "mapping", "Fully applied import plan from this server/tree; reuse scoped identities with fresh target reads")
-	fileFlag(matching, &match.Output, "output", "New private mapping file (refuse overwrites)")
+	savedFileFlag(matching, &match.Output, "output", "New private mapping file (refuse overwrites)")
 	matching.Flags().BoolVar(&match.Match.CreateUnmatched, "create-unmatched", false, "Approve creation of selected people with no name or same-surname birth-year candidates")
 	matching.Flags().BoolVar(&match.Match.IncludeOppositeSex, "include-opposite-sex", false, "Show name and surname candidates whose known sex differs from the source person, with a sex conflict")
 	matching.Flags().BoolVar(&match.Match.DeferBoundaries, "defer-boundaries", false, "Explicitly omit all unselected relatives; report deferred family links")
@@ -161,7 +161,7 @@ func (a *app) collectionPrepareCommand() *cobra.Command {
 		},
 	}, 0, completeFile)
 	fileFlag(preparing, &prep.Mapping, "mapping", "Edited mapping from import match")
-	fileFlag(preparing, &prep.Output, "output", "New private reconciliation file (refuse overwrites)")
+	savedFileFlag(preparing, &prep.Output, "output", "New private reconciliation file (refuse overwrites)")
 	directoryFlag(preparing, &prep.Convert.MediaRoot, "media-root", "Relocated media root; verify against the original manifest")
 	preparing.Flags().StringArrayVar(&prep.Convert.Accept, "accept-omission", nil, "Acknowledge an exact CODE:SOURCE, @FILE/@- list, or code with --expect (repeatable)")
 	preparing.Flags().StringArrayVar(&prep.Convert.CorrectLinks, "correct-link", nil, "Apply one comparison.link_corrections key after checking its before/after and primary effects; requires an unchanged source-owned link (repeatable)")

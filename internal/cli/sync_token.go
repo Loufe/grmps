@@ -68,7 +68,7 @@ func (a *app) syncTokenMutationCommand(action string) *cobra.Command {
 	}
 	if action == "create" {
 		cmd.Flags().StringVar(&opts.Label, "label", "", "Unique device label (1–100 characters)")
-		fileFlag(cmd, &opts.Output, "output", "New private sync credential JSON file; stdout is refused")
+		savedFileFlag(cmd, &opts.Output, "output", "New private sync credential JSON file; stdout is refused")
 		requireFlags(cmd, "label")
 		requireFlags(cmd, "output")
 	} else {

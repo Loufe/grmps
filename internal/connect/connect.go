@@ -90,6 +90,20 @@ func Runtime(ctx context.Context, options Options) (write.Runtime, error) {
 // shares, including sessions selected by --config or GRAMPS_CONFIG.
 func LockPath(options Options) (string, error) { return options.shared("write.lock") }
 
+// SessionDirectories are the directories that hold this run's logins: the
+// configuration root every session shares and that of the selected session.
+func SessionDirectories(options Options) ([]string, error) {
+	selected, err := options.path()
+	if err != nil {
+		return nil, err
+	}
+	root, err := options.shared("")
+	if err != nil {
+		return nil, err
+	}
+	return []string{root, filepath.Dir(selected)}, nil
+}
+
 // shared is the file name in the configuration root that every session
 // shares, after checking the session selection.
 func (o Options) shared(name string) (string, error) {

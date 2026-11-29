@@ -71,7 +71,9 @@ Reference arguments given as @FILE or @- list references separated by whitespace
   grmps notes edit N0001 --input @note.json`, fileinput.MaxBufferedInputBytes>>20)
 
 // assistantTopic is also what grmps mcp sends an assistant when it connects.
-const assistantTopic = `An assistant connected through grmps mcp works on the tree with tools that each run one grmps command, given as its words without grmps. A command's help, from gramps_help, is its reference; read it before first using a command. Help is written for a terminal: @FILE, --save, path flags and the tree, receipt, server-job and auth commands it mentions do not exist here, so give values inline or through a write tool's input with @-.
+const assistantTopic = `An assistant connected through grmps mcp works on the tree with tools that each run one grmps command, given as its words without grmps. A command's help, from gramps_help, is its reference; read it before first using a command. Help is written for a terminal: the tree, receipt, server-job and auth commands it mentions do not exist here.
+
+@FILE, --save and path flags and arguments name files only in the folder the user set for grmps, as paths relative to it; without a folder they are refused, so give values inline or through a write tool's input with @-. There, collection reads a RootsMagic, GEDCOM or Gramps XML file, media upload adds a picture, and backup, export and --save keep what is too long to print. A command that saves a file runs through gramps_write.
 
 Records are named by Gramps ID, such as I0001 for a person or S0001 for a source, and links by TYPE:ID, such as person:I0001 (see grmps help input). Find records with gramps_search, then read them with gramps_show, whose views name linked records by Gramps ID, or gramps_review for people.
 

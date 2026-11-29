@@ -10,6 +10,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -23,20 +24,25 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// connectMCP runs grmps mcp on a pair of pipes against the fake and connects
-// a client to it; the server must end cleanly when the client closes.
-func connectMCP(t *testing.T) (*grampsfake.Server, *mcp.ClientSession) {
+// connectMCP runs grmps mcp on a pair of pipes against the fake, with the
+// KEY=VALUE settings added to its environment, and connects a client to it;
+// the server must end cleanly when the client closes.
+func connectMCP(t *testing.T, settings ...string) (*grampsfake.Server, *mcp.ClientSession) {
 	t.Helper()
-	fake, session, _ := serveMCP(t)
+	fake, session, _ := serveMCP(t, settings...)
 	return fake, session
 }
 
 // serveMCP is connectMCP that also returns end, which closes the client,
 // waits for the server to end and returns what it wrote to standard error.
-func serveMCP(t *testing.T) (*grampsfake.Server, *mcp.ClientSession, func() string) {
+func serveMCP(t *testing.T, settings ...string) (*grampsfake.Server, *mcp.ClientSession, func() string) {
 	t.Helper()
 	fake, _ := recordServer(t)
 	setEnv(t, "GRAMPS_URL", fake.URL)
+	for _, setting := range settings {
+		key, value, _ := strings.Cut(setting, "=")
+		setEnv(t, key, value)
+	}
 	serverIn, clientOut := io.Pipe()
 	clientIn, serverOut := io.Pipe()
 	// t.Context ends before cleanup, which must see the server end on its own.
@@ -129,6 +135,53 @@ func TestMCPHelpListsReachableCommandsWithoutGlobalFlags(t *testing.T) {
 	text, failed = callTool(t, session, "gramps_help", map[string]any{"command": []string{"people", "show"}})
 	if failed || !strings.Contains(text, "--sections") || strings.Contains(text, "--url") {
 		t.Fatal("command help", failed, text)
+	}
+}
+
+func TestMCPFolderIsTheOnlyPlaceToolsReachFiles(t *testing.T) {
+	t.Parallel()
+	folder, outside := scopeFolder(t)
+	_, session := connectMCP(t, "GRAMPS_FOLDER="+folder)
+	text, failed := callTool(t, session, "gramps_help", nil)
+	if failed || !strings.Contains(text, "\n  collection ") || !strings.Contains(text, "\n  backup ") {
+		t.Fatal("help with a folder lacks the file commands", text)
+	}
+	if text, failed = callTool(t, session, "gramps_read", map[string]any{"args": []string{"collection", "people", "family.ged"}}); failed || !strings.Contains(text, "Alex") {
+		t.Fatal("read a file in the folder", failed, text)
+	}
+	if text, failed = callTool(t, session, "gramps_read", map[string]any{"args": []string{"collection", "people", outside}}); !failed || !strings.Contains(text, "must be inside the folder") {
+		t.Fatal("read a file outside the folder", failed, text)
+	}
+	if text, failed = callTool(t, session, "gramps_read", map[string]any{"args": []string{"--save", "saved.json", "status"}}); !failed || !strings.Contains(text, "this run only reads") {
+		t.Fatal("the read tool saved a file", failed, text)
+	}
+	if text, failed = callTool(t, session, "gramps_write", map[string]any{"args": []string{"--save", "saved.json", "status"}}); failed || !strings.Contains(text, filepath.Join(folder, "saved.json")) {
+		t.Fatal("the write tool saved no file", failed, text)
+	}
+}
+
+func TestMCPWithoutAFolderHasNoFileCommands(t *testing.T) {
+	t.Parallel()
+	// An app may pass an unset optional setting as its placeholder.
+	_, session := connectMCP(t, "GRAMPS_FOLDER=${user_config.folder}")
+	text, failed := callTool(t, session, "gramps_help", nil)
+	if failed || strings.Contains(text, "\n  collection ") || strings.Contains(text, "\n  backup ") || !strings.Contains(text, "\n  export ") {
+		t.Fatal("help without a folder", failed, text)
+	}
+	if text, failed = callTool(t, session, "gramps_write", map[string]any{"args": []string{"--save", "saved.json", "status"}}); !failed || !strings.Contains(text, "until the user sets a folder") {
+		t.Fatal("saved a file without a folder", failed, text)
+	}
+}
+
+func TestMCPRefusesAFolderThatHoldsItsLogins(t *testing.T) {
+	t.Parallel()
+	sessions := testEnv(t).getenv("GRAMPS_CONFIG_DIR")
+	for _, folder := range []string{sessions, filepath.Dir(sessions), filepath.Join(sessions, "missing"), "relative"} {
+		setEnv(t, "GRAMPS_FOLDER", folder)
+		_, _, err := execute(t, "", "mcp")
+		if ExitCode(err) != ExitUsage || !strings.Contains(err.Error(), "GRAMPS_FOLDER") {
+			t.Errorf("mcp served the folder %s: %v", folder, err)
+		}
 	}
 }
 

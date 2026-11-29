@@ -133,7 +133,7 @@ func (a *app) apiCommand() *cobra.Command {
 	inputFlag(cmd, &options.data, "data", "JSON body, @FILE, or @- to read stdin")
 	fileFlag(cmd, &options.file, "file", "Send unchanged bytes from this regular file")
 	cmd.Flags().StringVar(&options.contentType, "content-type", "application/octet-stream", "MIME type for --file")
-	fileFlag(cmd, &options.output, "output", "Save exact response bytes to a new file; refuse overwrites")
+	savedFileFlag(cmd, &options.output, "output", "Save exact response bytes to a new file; refuse overwrites")
 	cmd.MarkFlagsMutuallyExclusive("data", "file")
 	cmd.Flags().BoolVar(&options.noAuth, "no-auth", false, "Send no credentials (for public endpoints)")
 	attachReviewFlags(cmd, previewOnly, &options.dryRun, nil, "Show the method, URL and body without sending anything")

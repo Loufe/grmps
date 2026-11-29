@@ -30,7 +30,9 @@ const mediaImportArchiveExample = "  grmps media import-archive media.zip --targ
 
 func (a *app) nativeImportCommand(operation string) *cobra.Command {
 	opts := native.ImportOptions{Input: native.ImportInput{Operation: operation}}
-	cmd := pathArgument(&cobra.Command{
+	// A server job over a whole file is finished with its receipt, which an
+	// assistant has no commands for.
+	cmd := terminalOnly(pathArgument(&cobra.Command{
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"write": "true"},
 		Long:        nativeImportHelp,
@@ -46,7 +48,7 @@ func (a *app) nativeImportCommand(operation string) *cobra.Command {
 				return native.Import(ctx, runtime, opts)
 			})
 		},
-	}, 0, completeFile)
+	}, 0, completeFile))
 	switch operation {
 	case "restore":
 		cmd.Use, cmd.Short, opts.Input.Extension = "restore FILE", "Replace every record in the tree with a Gramps XML backup", "gramps"
@@ -73,7 +75,7 @@ func (a *app) nativeImportCommand(operation string) *cobra.Command {
 	cmd.Flags().StringVar(&opts.Input.TargetTree, "target-tree", "", "Active tree UUID, given exactly")
 	requireFlags(cmd, "target-tree")
 	nativeWriteFlags(cmd, &opts, "Preview the changes without writing")
-	directoryFlag(cmd, &opts.Staging, "staging-dir", "Volume/directory for immutable upload snapshots (default system temporary directory)")
+	pathFlag(cmd, cmd.Flags(), &opts.Staging, "staging-dir", "Volume/directory for immutable upload snapshots (default system temporary directory)", completeDirectory, pathSave)
 	return cmd
 }
 
@@ -122,7 +124,7 @@ func (a *app) nativeVerifyCommand() *cobra.Command {
 	var opts job.NativeOptions
 	var file string
 	var noActive bool
-	verify := pathArgument(&cobra.Command{
+	verify := savedArgument(&cobra.Command{
 		Use:         "verify FILE",
 		Short:       "Check that an interrupted import, restore or sync finished correctly",
 		Args:        cobra.ExactArgs(1),
@@ -137,7 +139,7 @@ func (a *app) nativeVerifyCommand() *cobra.Command {
 				return native.RecoverImport(ctx, runtime, args[0], file, noActive, opts)
 			})
 		},
-	}, 0, completeFile)
+	}, completeFile)
 	jobFlags(verify, &opts, phasedJobHelp(true))
 	fileFlag(verify, &file, "file", "Unchanged original backup at a moved path (restore verification only)")
 	verify.Flags().BoolVar(&noActive, "no-active-job", false, "Confirm you checked the server's jobs and no job without a recorded ID remains")
