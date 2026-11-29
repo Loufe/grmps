@@ -161,12 +161,33 @@ func mergeIncoming(ctx context.Context, client *gramps.Client, lookup *resource.
 	return entries, nil
 }
 
+// combinedFields names the survivor's fields a Gramps 6.0.8 merge sets from
+// both candidates instead of keeping the survivor's value, each with whether
+// it takes the other's value: privacy is private if either is
+// (gramps/gen/lib/privacybase.py:84-91, called by every primary object's
+// merge, such as person.py:610 and note.py:255), a family of Unknown type
+// takes the other's type (family.py:445-446) and a citation takes whichever
+// confidence comes first in level_priority [0, 4, 1, 3, 2]
+// (citation.py:318-324).
+func combinedFields(kind resource.Type, survivor, other resource.Object) map[string]bool {
+	fields := map[string]bool{"private": other["private"] == true}
+	switch {
+	case kind == resource.Families && survivor.Str("type") == "Unknown":
+		fields["type"] = true
+	case kind == resource.Citations:
+		priority := []string{"0", "4", "1", "3", "2"}
+		first, second := slices.Index(priority, survivor.Str("confidence")), slices.Index(priority, other.Str("confidence"))
+		fields["confidence"] = second >= 0 && second < first
+	}
+	return fields
+}
+
 // discardedMergeFields lists the other candidate's meaningful fields that the
 // native merge replaces with the survivor's value.
 func discardedMergeFields(kind resource.Type, survivor, other resource.Object) []string {
-	discarded := []string{}
+	discarded, combined := []string{}, combinedFields(kind, survivor, other)
 	for _, field := range slices.Sorted(maps.Keys(other)) {
-		if slices.Contains(schema.ServerManaged, field) || field == "_class" || field == "private" || slices.Contains(Lists[kind], field) {
+		if _, ok := combined[field]; ok || slices.Contains(schema.ServerManaged, field) || field == "_class" || slices.Contains(Lists[kind], field) {
 			continue
 		}
 		if kind == resource.People && slices.Contains([]string{"primary_name", "birth_ref_index", "death_ref_index"}, field) {
@@ -175,13 +196,7 @@ func discardedMergeFields(kind resource.Type, survivor, other resource.Object) [
 		if kind == resource.Families && slices.Contains([]string{"father_handle", "mother_handle"}, field) {
 			continue
 		}
-		if kind == resource.Families && field == "type" && survivor.Str("type") == "Unknown" {
-			continue
-		}
 		if kind == resource.Places && field == "name" {
-			continue
-		}
-		if kind == resource.Citations && field == "confidence" {
 			continue
 		}
 		meaningful := meaningfulMergeValue(other[field])

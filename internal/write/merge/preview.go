@@ -125,6 +125,22 @@ func nameIdentity(name resource.Object) []string {
 	return identity
 }
 
+// mergeChanges lists the survivor's fields that take the other's different
+// value (combinedFields) as change entries.
+func mergeChanges(plan planmodel.MergePlan) []resource.Object {
+	before, after := resource.Object{}, resource.Object{}
+	for field, takesOther := range combinedFields(plan.Type, plan.Survivor, plan.Other) {
+		if !takesOther {
+			continue
+		}
+		if value, ok := plan.Survivor[field]; ok {
+			before[field] = value
+		}
+		after[field] = plan.Other[field]
+	}
+	return resource.Changes(before, after)
+}
+
 // MergeDiscard is a field whose value the removed record loses: the survivor's kept value and the other's lost value, with the Gramps IDs of the records they name. A conflicting birth or death selection names its event handles.
 type MergeDiscard struct {
 	Field  string `json:"field"`

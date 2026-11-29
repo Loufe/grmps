@@ -88,7 +88,7 @@ grmps people detach-event I0001 --event E0001 --dry-run
 grmps people clear-primary I0001 --primary birth --dry-run
 ```
 
-Merges keep the first record. The preview lists every nonempty field the other record would lose, and each needs its own `--accept-discard FIELD`; conflicting external identifiers and different media originals block the merge. Refresh saved mappings or plans that reference a removed handle.
+Merges keep the first record. The preview lists every nonempty field the other record would lose, and each needs its own `--accept-discard FIELD`; conflicting external identifiers and different media originals block the merge. Under `changed` it lists each survivor value the merge replaces: the survivor becomes private if the other is, a family of Unknown type takes the other's type and a citation takes the confidence further from Normal, the lower when both are equally far. Refresh saved mappings or plans that reference a removed handle.
 
 ## Evidence audits
 

@@ -34,7 +34,7 @@ func (a *app) mergeCommand(kind resource.Type) *cobra.Command {
 			})
 		},
 	}
-	attachReviewFlags(cmd, expectRequired, &options.DryRun, &options.Expect, "Preview the records it changes, what joins the survivor, discarded values and blockers without writing")
+	attachReviewFlags(cmd, expectRequired, &options.DryRun, &options.Expect, "Preview the records it changes, what joins the survivor, survivor values it replaces, discarded values and blockers without writing")
 	cmd.Flags().StringArrayVar(&options.Accepted, "accept-discard", nil, "Explicitly accept a listed nonempty field lost from the removed record (repeatable)")
 	return cmd
 }

@@ -55,7 +55,13 @@ func nativeMerge(t *testing.T, s session, kind resource.Type, first, second stri
 	if committed := newestTransactionRecords(t, s); preview.Str("record_changes") != strconv.Itoa(committed) {
 		t.Fatal("merge preview counted", preview["record_changes"], "records, but its transaction committed", committed, preview["incoming"])
 	}
-	return s.stored(t, kind, first), preview
+	merged := s.stored(t, kind, first)
+	for _, change := range resource.List(preview["changed"]) {
+		if fmt.Sprint(merged[change.Str("field")]) != fmt.Sprint(change["to"]) {
+			t.Fatal("predicted survivor value differs from the stored one", change, merged)
+		}
+	}
+	return merged, preview
 }
 
 // newestTransactionRecords counts the distinct records the newest
@@ -120,8 +126,10 @@ func TestNativeMergeContract(t *testing.T) {
 		first := s.written(t, "", "families", "create", "--father", parent.Str("handle"))
 		second := s.written(t, "", "families", "create", "--mother", parent.Str("handle"))
 		// Two absent parents also exercise the native empty-handle arguments.
-		empty := s.written(t, "", "families", "create")
-		nativeMerge(t, s, resource.Families, first.Str("handle"), empty.Str("handle"))
+		empty := s.written(t, "", "families", "create", "--relationship", "Married")
+		if _, preview := nativeMerge(t, s, resource.Families, first.Str("handle"), empty.Str("handle")); fmt.Sprint(preview["changed"]) != "[map[field:type from:Unknown to:Married]]" {
+			t.Fatal("family merge preview did not predict that an Unknown survivor takes the other's type", preview["changed"])
+		}
 		empty = s.written(t, "", "families", "create")
 		nativeMerge(t, s, resource.Families, empty.Str("handle"), second.Str("handle"))
 	})
@@ -131,9 +139,11 @@ func TestNativeMergeContract(t *testing.T) {
 		second := s.written(t, "", "events", "create", "--type", "Birth", "--date", "1881", "--to", "person:"+person.Str("handle"), "--primary", "birth")
 		nativeMerge(t, s, resource.Events, first.Str("handle"), second.Str("handle"), "date")
 		source := s.written(t, "", "sources", "create", "--set", "title=Book")
-		c1 := s.written(t, "", "citations", "create", "--source", source.Str("handle"), "--set", "page=42")
-		c2 := s.written(t, "", "citations", "create", "--source", source.Str("handle"), "--set", "page=42", "--to", "person:"+person.Str("handle"))
-		nativeMerge(t, s, resource.Citations, c1.Str("handle"), c2.Str("handle"))
+		c1 := s.written(t, "", "citations", "create", "--source", source.Str("handle"), "--set", "page=42", "--set", "confidence=2")
+		c2 := s.written(t, "", "citations", "create", "--source", source.Str("handle"), "--set", "page=42", "--set", "confidence=4", "--set", "private=true", "--to", "person:"+person.Str("handle"))
+		if _, preview := nativeMerge(t, s, resource.Citations, c1.Str("handle"), c2.Str("handle")); len(resource.List(preview["changed"])) != 2 {
+			t.Fatal("citation merge preview did not predict the confidence and privacy the survivor takes", preview["changed"])
+		}
 	})
 	t.Run("duplicate event removal renumbers incoming vital selections", func(t *testing.T) {
 		checkNativeEventRemovalRenumbering(t, s)

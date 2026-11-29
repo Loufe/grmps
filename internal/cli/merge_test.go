@@ -430,3 +430,26 @@ func TestMergePreviewNamesReferencedRecordsByID(t *testing.T) {
 		t.Fatal("preview sent a write")
 	}
 }
+
+func TestMergePreviewReportsSurvivorValuesTheMergeReplaces(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, kind, survivor, other, want string
+	}{
+		{"a private other makes the survivor private", "notes", `"private":false,"text":{"string":"Same"}`, `"private":true,"text":{"string":"Same"}`, "[map[field:private from:false to:true]]"},
+		{"an Unknown family takes the other's type", "families", `"type":"Unknown"`, `"type":"Married"`, "[map[field:type from:Unknown to:Married]]"},
+		{"a citation takes the confidence further from Normal", "citations", `"confidence":2`, `"confidence":4`, "[map[field:confidence from:2 to:4]]"},
+		{"a merge that keeps these values reports none", "citations", `"confidence":1,"private":true`, `"confidence":3,"private":false`, "[]"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			fake, base := recordServer(t)
+			fake.SeedJSON(t, test.kind, `{"handle":"r1","gramps_id":"X1",`+test.survivor+`}`)
+			fake.SeedJSON(t, test.kind, `{"handle":"r2","gramps_id":"X2",`+test.other+`}`)
+			preview := executeImport(t, base, test.kind, "merge", "X1", "X2", "--dry-run")
+			if fmt.Sprint(preview["changed"]) != test.want || len(resource.List(preview["discarded"])) != 0 {
+				t.Fatal(preview["changed"], preview["discarded"])
+			}
+		})
+	}
+}

@@ -123,7 +123,7 @@ type mergeReview struct {
 
 func (review mergeReview) ReviewHash() (string, error) { return review.hash, nil }
 
-// MergePreview reviews merging other into survivor: the other records the merge commits and their references it moves, what the removed record brings to the survivor, the values it loses, the birth and death selections, the selection indexes it shifts, whether the home person moves to the survivor, which history undo does not reverse, what blocks it and the native merge arguments. Media is the survivor's reviewed original, null for other record types.
+// MergePreview reviews merging other into survivor: the other records the merge commits and their references it moves, what the removed record brings to the survivor, the survivor's values it replaces with the other's, as change entries, the values it loses, the birth and death selections, the selection indexes it shifts, whether the home person moves to the survivor, which history undo does not reverse, what blocks it and the native merge arguments. Media is the survivor's reviewed original, null for other record types.
 type MergePreview struct {
 	write.PreviewHead
 	Action          string                      `json:"action"`
@@ -132,6 +132,7 @@ type MergePreview struct {
 	Other           resource.RecordRef          `json:"other"`
 	Incoming        []MergeRecord               `json:"incoming"`
 	Carried         MergeCarried                `json:"carried"`
+	Changed         []resource.Object           `json:"changed"`
 	Discarded       []MergeDiscard              `json:"discarded"`
 	VitalSelections []planmodel.MergeVital      `json:"vital_selections"`
 	VitalShifts     []planmodel.MergeVitalShift `json:"vital_shifts"`
@@ -146,7 +147,7 @@ type MergePreview struct {
 func (review mergeReview) Preview(hash string) any {
 	plan := review.MergePlan
 	label := func(ref resource.Reference) string { return review.labels[ref] }
-	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: resource.RefOf(plan.Type, plan.Survivor), Other: resource.RefOf(plan.Type, plan.Other), Incoming: mergeRecords(plan), Carried: mergeCarried(plan, label), Discarded: mergeDiscards(plan, label), VitalSelections: plan.Vitals, VitalShifts: plan.VitalShifts, HomePerson: plan.HomePerson, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, RecordChanges: plan.RecordChanges(), CanApply: plan.ValidateDiscard(review.accepted) == nil}
+	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: resource.RefOf(plan.Type, plan.Survivor), Other: resource.RefOf(plan.Type, plan.Other), Incoming: mergeRecords(plan), Carried: mergeCarried(plan, label), Changed: mergeChanges(plan), Discarded: mergeDiscards(plan, label), VitalSelections: plan.Vitals, VitalShifts: plan.VitalShifts, HomePerson: plan.HomePerson, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, RecordChanges: plan.RecordChanges(), CanApply: plan.ValidateDiscard(review.accepted) == nil}
 }
 
 // Run returns the verified survivor as the result's Record.
