@@ -2,7 +2,7 @@
 
 Standalone Gramps Web CLI, written in Go. Keep shared assistant guidance in this file. It is the one home for the project's rules and applies to every contributor, human or AI-assisted; other documents link here instead of restating them:
 
-- [CONTRIBUTING.md](CONTRIBUTING.md): setup, what each check covers, submitting a change and reporting a bug.
+- [CONTRIBUTING.md](CONTRIBUTING.md): setup, submitting a change and reporting a bug.
 - [docs/architecture.md](docs/architecture.md): package ownership, layers, how reads and writes flow, output types, the testing strategy and the designs decided against.
 - [docs/maintaining.md](docs/maintaining.md): API upgrades, schema regeneration, contract suite mechanics and releases.
 - [docs/design.md](docs/design.md): what the CLI guarantees, the server gaps and recovery.

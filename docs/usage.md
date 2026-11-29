@@ -8,6 +8,17 @@ grmps people get I0001 --result record --jq '.primary_name'
 grmps help import prepare
 ```
 
+## Install and update
+
+`go install` puts `grmps` in `$(go env GOPATH)/bin`, which must be on your `PATH`; run it again to update. Release archives hold one executable for Linux, macOS or Windows on amd64 or arm64. Before extracting one, check it against the release's `checksums.txt`:
+
+```sh
+sha256sum --ignore-missing --check checksums.txt       # Linux
+shasum -a 256 --ignore-missing --check checksums.txt   # macOS
+```
+
+On Windows, compare `Get-FileHash .\ARCHIVE.zip -Algorithm SHA256` with the archive's line in `checksums.txt`. To update, replace the executable and restart anything still running the old one, such as an app's `grmps mcp`. Logins and configuration are stored apart from the executable and survive updates. `grmps --version` prints the installed version.
+
 ## Output and input
 
 `grmps help output` describes output formats, `--result`, `--jq` and `--save`; `grmps help input` describes record references, `@FILE` and `@-` input and its size limit. `--error-format json` gives structured failures on standard error.
@@ -37,7 +48,7 @@ Sessions are stored as plain text with owner-only permissions (mode 0600 on Unix
 
 - **Claude Desktop:** install the `grmps_vVERSION.mcpb` extension from the release. It contains grmps and asks for the server URL, username and password.
 - **Claude Code:** `claude mcp add --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD --transport stdio --scope user gramps -- /path/to/grmps mcp`
-- **Codex:** `codex mcp add gramps --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD -- /path/to/grmps mcp`
+- **Codex and ChatGPT desktop:** `codex mcp add gramps --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD -- /path/to/grmps mcp`
 - **Any other app:** an entry with the downloaded binary as its command:
 
 ```json
