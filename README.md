@@ -1,4 +1,4 @@
-# grmps
+# <img src="docs/logo.svg" alt="" width="36" height="36" align="absmiddle"> grmps
 
 A command-line client for [Gramps Web](https://www.grampsweb.org/), written in Go.
 Use it to research a tree, edit records, merge duplicates, inspect RootsMagic,
