@@ -57,7 +57,7 @@ func (a *app) anniversariesCommand() *cobra.Command {
 	query.Flags().StringVar(&options.AsOf, "as-of", "", "Gregorian YYYY-MM-DD for year counts (default today, or --on)")
 	query.Flags().StringArrayVar(&options.Types, "type", nil, "Canonical event type to include (repeatable OR)")
 	query.Flags().StringVar(&options.Locale, "locale", "", "Translation code (2–5 characters)")
-	countLimitFlag(query, &options.Limit, 0, "Maximum matching events to read; 0 means all")
+	countLimitFlag(query, &options.Limit, "Maximum matching events to read; 0 means all")
 	group.AddCommand(query, a.anniversaryExportCommand(), a.calendarTokenCommand())
 	return group
 }

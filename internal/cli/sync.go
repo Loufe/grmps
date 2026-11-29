@@ -12,7 +12,7 @@ const syncStatusHelp = "Gramps desktop must run the same Gramps major and minor 
 
 const syncStatusExample = "  grmps sync status"
 
-const syncChangesExample = "  grmps sync changes --after-id 1234 --limit 0"
+const syncChangesExample = "  grmps sync changes --after-id 1234 --all"
 
 const syncChangesHelp = "--after-id is the last change ID the desktop has seen; if it no longer exists, the history was reset and a full comparison is needed. A complete result includes baseline_candidate, the ID to record once the desktop has applied every change and copied its media. Media files are not included; export generate gramps gives a full copy of the tree."
 
@@ -34,7 +34,7 @@ func (a *app) syncCommand() *cobra.Command {
 		},
 	})
 	var after string
-	var size, limit int
+	var paging pageFlags
 	changes := &cobra.Command{
 		Use:     "changes",
 		Short:   "List the changes after a change ID, with full before and after records",
@@ -46,14 +46,13 @@ func (a *app) syncCommand() *cobra.Command {
 				return err
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
-				return endpoint.SyncChanges(ctx, client, after, size, limit)
+				return endpoint.SyncChanges(ctx, client, after, paging.Paging)
 			})
 		},
 	}
 	changes.Flags().StringVar(&after, "after-id", "", "Exact previous transaction ID (0 starts at the beginning)")
 	requireFlags(changes, "after-id")
-	positiveIntFlag(changes, &size, "page-size", defaultPageSize, "Changes per page")
-	countLimitFlag(changes, &limit, 100, "Maximum returned transactions; 0 reads the full interval")
+	paging.attach(changes, "transactions", false)
 	root.AddCommand(changes, a.nativeImportCommand("sync"))
 	return root
 }

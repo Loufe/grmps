@@ -17,7 +17,9 @@ import (
 type UndoOptions struct {
 	ID            string
 	DryRun, Force bool
-	Job           job.NativeOptions
+	// Stored previews the transaction as stored, reference rows included.
+	Stored bool
+	Job    job.NativeOptions
 }
 
 func (options *UndoOptions) Validate() error {
@@ -49,6 +51,9 @@ func Undo(ctx context.Context, runtime write.Runtime, options UndoOptions) (writ
 		preview := UndoPreview{PreviewHead: write.PreviewHead{DryRun: true}}
 		if preview.Transaction, err = undoResponse("transaction", transaction.Body); err != nil {
 			return write.Result{}, err
+		}
+		if !options.Stored {
+			preview.Transaction = resource.RecordChanges(preview.Transaction)
 		}
 		if preview.Check, err = undoResponse("check", check.Body); err != nil {
 			return write.Result{}, err

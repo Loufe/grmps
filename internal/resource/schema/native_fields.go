@@ -63,6 +63,38 @@ func applyNativeFields(s *Node, class string) {
 // request. They are never native fields or stored with a record.
 var ResponseSections = []string{"profile", "extended", "backlinks"}
 
+// unadvertisedSections are the response sections the pinned document leaves
+// out of a class's schema: soundex on request for people and families
+// (api/resources/base.py:89-94) and a note's formatted text
+// (api/resources/notes.py:54-70).
+var unadvertisedSections = map[string][]string{"Person": {"soundex"}, "Family": {"soundex"}, "Note": {"formatted"}}
+
+// RequestedSections maps each response section a read returns only on request
+// to the query parameter that requests it: backlinks, soundex, profile and
+// extend (api/resources/base.py:87-112) and a note's formats
+// (api/resources/notes.py:54-70).
+var RequestedSections = map[string]string{"backlinks": "backlinks", "soundex": "soundex", "profile": "profile", "extended": "extend", "formatted": "formats"}
+
+// ReadFields lists, sorted, the root fields a read of kind's records can
+// return: the advertised ones but _class, which reads never carry
+// (api/resources/emit.py:117-143), the native-only ones and the unadvertised
+// response sections.
+func ReadFields(kind Kind) ([]string, error) {
+	record, err := Record(kind)
+	if err != nil {
+		return nil, err
+	}
+	fields := slices.AppendSeq(slices.Clone(unadvertisedSections[kind.Class()]), maps.Keys(record.Properties))
+	fields = slices.DeleteFunc(fields, func(field string) bool { return field == "_class" })
+	for _, difference := range nativeFieldDifferences {
+		if difference.Class == kind.Class() && difference.Native {
+			fields = append(fields, difference.Field)
+		}
+	}
+	slices.Sort(fields)
+	return slices.Compact(fields), nil
+}
+
 // ServerManaged are the root fields the server assigns or computes: the record
 // identity, its change time and the response sections. Planned changes and
 // generic mutations never treat them as record content; checks that ignore

@@ -96,7 +96,7 @@ func (a *app) dnaCommand() *cobra.Command {
 		cmd.Flags().StringVar(&options.Locale, "locale", "", "Translation code (2–5 characters)")
 		cmd.Flags().BoolVar(&options.IncludeRaw, "raw", false, "Include the stored note and SNP text")
 		if mode == "matches" {
-			countLimitFlag(cmd, &options.Limit, 0, "Maximum matches displayed in summary (0 means all)")
+			countLimitFlag(cmd, &options.Limit, "Maximum matches displayed in summary (0 means all)")
 		}
 		group.AddCommand(cmd)
 	}

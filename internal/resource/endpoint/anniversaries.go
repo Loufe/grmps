@@ -65,7 +65,7 @@ func AnniversaryQuery(ctx context.Context, client *gramps.Client, options Annive
 	if err := dates.AnniversaryDates(selection.Dates); err != nil {
 		return AnniversaryList{}, err
 	}
-	query := url.Values{"dates": {selection.Dates}, "profile": {"all"}, "sort": {"-date"}, "page": {"1"}, "pagesize": {"100"}}
+	query := url.Values{"dates": {selection.Dates}, "profile": {"all"}, "sort": {"-date"}}
 	if options.Locale != "" {
 		query.Set("locale", options.Locale)
 	}
@@ -77,7 +77,7 @@ func AnniversaryQuery(ctx context.Context, client *gramps.Client, options Annive
 		body, _ := resource.EncodeText(resource.Object{"function": "or", "rules": rules})
 		query.Set("rules", body)
 	}
-	collection, err := resource.ReadCollectionLimit(ctx, client, "events/", query, true, options.Limit)
+	collection, err := resource.ReadPages(ctx, client, "events/", query, resource.Paging{Page: 1, Size: 100, Limit: options.Limit, All: true})
 	if err != nil {
 		return AnniversaryList{}, err
 	}

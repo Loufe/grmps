@@ -20,6 +20,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gazetteer"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/observe"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
@@ -417,7 +418,35 @@ func (a *app) outputReceipt(cmd *cobra.Command, data []byte, outcome *planmodel.
 	if err != nil {
 		return &outputError{Err: err, Result: outcome}
 	}
+	if outcome == nil && a.jq != "" {
+		a.incompleteNotice(cmd, data)
+	}
 	return nil
+}
+
+// incompleteNotice reports on stderr a read whose unfiltered result says it is
+// incomplete, which a --jq filter can leave out.
+func (a *app) incompleteNotice(cmd *cobra.Command, data []byte) {
+	var head struct {
+		Complete         *bool `json:"complete"`
+		SectionsComplete *bool `json:"sections_complete"`
+	}
+	notice := ""
+	switch {
+	case jsoninput.Decode(data, &head) != nil:
+	case head.Complete != nil && !*head.Complete:
+		notice = "The unfiltered result reports complete: false, which --jq may hide."
+		// Every paged read declares --page-size beside --all and --limit.
+		if cmd.Flags().Lookup("page-size") != nil {
+			notice += " --all or a larger --limit reads the rest."
+		}
+	case head.SectionsComplete != nil && !*head.SectionsComplete:
+		notice = "The unfiltered result reports sections_complete: false, which --jq may hide; section_status names the partial sections."
+	}
+	if notice != "" {
+		// Notices are best effort; the result has already been output.
+		_, _ = fmt.Fprintln(a.diagnosticWriter(cmd), notice)
+	}
 }
 
 func (a *app) outputValue(cmd *cobra.Command, value any) error {

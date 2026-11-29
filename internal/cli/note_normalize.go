@@ -63,7 +63,7 @@ func (a *app) noteNormalizeCommand() *cobra.Command {
 	cmd.Flags().StringVar(&retype, "retype", "", "Change notes of exact type FROM to TO, as FROM=TO")
 	cmd.Flags().StringVar(&findings, "findings", "", "Select notes from audit run JSON in @FILE or @-")
 	cmd.Flags().StringArrayVar(&findingIDs, "finding", nil, "Select a finding ID from --findings (repeatable)")
-	countLimitFlag(cmd, &limit, 0, "Maximum selected notes, in input order; 0 selects all")
+	countLimitFlag(cmd, &limit, "Maximum selected notes, in input order; 0 selects all")
 	attachReviewFlags(cmd, expectRequired, &options.DryRun, &options.Expect, "Preview changed, unchanged and skipped notes without writing")
 	return cmd
 }

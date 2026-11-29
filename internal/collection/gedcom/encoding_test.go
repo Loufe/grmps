@@ -159,9 +159,9 @@ func TestReadGEDCOM7ExternalIdentities(t *testing.T) {
 
 func TestGEDCOMBCBirthDoesNotMatchPositiveYear(t *testing.T) {
 	s := integrationRead(t, "7.0", "0 @I1@ INDI\n1 NAME Alex /Example/\n1 BIRT\n2 DATE 44 BCE\n")
-	page, err := s.People(context.Background(), collection.PeopleOptions{Page: 1, PageSize: 10, BirthYear: 44})
-	if err != nil || page.Count != 0 {
-		t.Fatal("BC birth matched a positive year", page, err)
+	people, err := s.People(context.Background(), collection.PeopleOptions{BirthYear: 44})
+	if err != nil || len(people) != 0 {
+		t.Fatal("BC birth matched a positive year", people, err)
 	}
 }
 

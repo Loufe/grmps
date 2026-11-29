@@ -68,7 +68,7 @@ var tools = []tool{
 	{
 		name: "gramps_search", class: Read,
 		description: "Search every record by text; returns a table of matches with Gramps IDs.",
-		params:      []param{str("text", "Words to find").need(), list("types", "Record types to include").oneOf(searchTypes...), num("limit", "Most results; 0 returns all").atLeast(0).or(20)},
+		params:      []param{str("text", "Words to find").need(), list("types", "Record types to include").oneOf(searchTypes...), num("limit", "Most results, 1 to 200").atLeast(1).atMost(200).or(20)},
 		handle: command(func(a arguments) []string {
 			line := []string{"search", "--format=text", "--limit=" + strconv.Itoa(a.Limit)}
 			if len(a.Types) > 0 {

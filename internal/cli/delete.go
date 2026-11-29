@@ -128,7 +128,7 @@ func (a *app) noteDeleteCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&options.Unlink, "unlink", false, "Let the server remove the notes from the records that own them in the same deletion")
 	cmd.Flags().StringVar(&findings, "findings", "", "Select "+string(audit.RuleNoteImportDate)+" notes that only repeat their owners' dates from audit run JSON in @FILE or @-")
 	cmd.Flags().StringArrayVar(&findingIDs, "finding", nil, "Select a finding ID from --findings (repeatable)")
-	countLimitFlag(cmd, &limit, 0, "Maximum selected findings, in input order; 0 selects all")
+	countLimitFlag(cmd, &limit, "Maximum selected findings, in input order; 0 selects all")
 	attachReviewFlags(cmd, expectRequired, &options.DryRun, &options.Expect, "Show full records and incoming references without deleting")
 	return cmd
 }

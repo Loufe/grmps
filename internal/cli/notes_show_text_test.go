@@ -74,7 +74,6 @@ func TestNotesShowExplicitDataKeepsFullStructuredValues(t *testing.T) {
 		args []string
 	}{
 		{"json", []string{"--format", "json"}},
-		{"projection", []string{"--format", "text", "--keys", "gramps_id,text"}},
 		{"jq", []string{"--format", "text", "--jq", "."}},
 		{"stored records", []string{"--format", "text", "--result", "record"}},
 	} {

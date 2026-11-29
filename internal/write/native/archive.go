@@ -71,13 +71,13 @@ func inspectNativeArchive(ctx context.Context, snapshot *stagedfile.Snapshot) ([
 }
 
 func nativeMediaCatalog(ctx context.Context, client *gramps.Client) ([]resource.Object, []string, error) {
-	query := url.Values{"pagesize": {"1000"}}
-	catalog, err := resource.ReadCollection(ctx, client, "media/", query)
+	query := url.Values{}
+	catalog, err := resource.ReadCollection(ctx, client, "media/", query, 1000)
 	if err != nil {
 		return nil, nil, err
 	}
 	query.Set("filemissing", "true")
-	missing, err := resource.ReadCollection(ctx, client, "media/", query)
+	missing, err := resource.ReadCollection(ctx, client, "media/", query, 1000)
 	if err != nil {
 		return nil, nil, err
 	}

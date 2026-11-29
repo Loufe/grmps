@@ -23,7 +23,7 @@ type NativeTimelineOptions struct {
 func (o NativeTimelineOptions) Validate(kind resource.Type) error {
 	for _, key := range []string{"keys", "skipkeys", "strip", "page"} {
 		if _, found := o.Options[key]; found {
-			return fault.InvalidInput(fmt.Errorf("timeline option %s is unavailable; use --keys or --limit after the complete native scope is read", key))
+			return fault.InvalidInput(fmt.Errorf("timeline option %s is unavailable; use --jq or --limit after the complete native scope is read", key))
 		}
 	}
 	if _, err := resource.EncodeQueryOptions(o.Options); err != nil {
@@ -113,8 +113,7 @@ func NativeTimeline(ctx context.Context, client *gramps.Client, kind resource.Ty
 			query.Set("relative_events", "Birth,Death")
 		}
 	}
-	query.Set("pagesize", "500")
-	page, err := resource.ReadCollection(ctx, client, kind.Name+"/"+url.PathEscape(anchor.Str("handle"))+"/timeline", query)
+	page, err := resource.ReadCollection(ctx, client, kind.Name+"/"+url.PathEscape(anchor.Str("handle"))+"/timeline", query, 500)
 	if err != nil {
 		return nil, err
 	}

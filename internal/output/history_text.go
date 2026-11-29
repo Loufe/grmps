@@ -86,7 +86,8 @@ func changedRecord(row map[string]any) map[string]any {
 	if id := cmp.Or(after["gramps_id"], before["gramps_id"]); id != nil {
 		record["gramps_id"] = id
 	}
-	if before != nil && after != nil {
+	// A missing side, an add's old state or a delete's new one, reads as {}.
+	if len(before) > 0 && len(after) > 0 {
 		fields := []any{}
 		for _, change := range resource.Changes(before, after) {
 			change["label"] = change["field"]

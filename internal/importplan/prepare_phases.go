@@ -120,7 +120,7 @@ func cloneMatches(records []Match) ([]Match, error) {
 
 func (p *planner) resolveMapping(ctx context.Context, m *Mapping) error {
 	m.IdentityDiagnostics = nil
-	people, err := resource.ReadCollection(ctx, p.client, "people/", url.Values{"pagesize": {"500"}, "keys": {"handle,attribute_list"}})
+	people, err := resource.ReadCollection(ctx, p.client, "people/", url.Values{"keys": {"handle,attribute_list"}}, 500)
 	if err != nil {
 		return err
 	}

@@ -26,19 +26,19 @@ func TestListTasksOrdersFiltersAndPaginatesMatches(t *testing.T) {
 		}
 		return ids, result
 	}
-	ids, result := page(resource.TaskListOptions{Page: 2, PageSize: 2})
+	ids, result := page(resource.TaskListOptions{Paging: resource.Paging{Page: 2, Size: 2}})
 	if fmt.Sprint(ids) != "[S1 S4]" || *result.Total != 4 || result.Complete || result.NextPage != nil {
 		t.Fatal("second page of unfinished tasks", ids, result)
 	}
-	ids, result = page(resource.TaskListOptions{Page: 1, PageSize: 2, IncludeDone: true})
+	ids, result = page(resource.TaskListOptions{Paging: resource.Paging{Page: 1, Size: 2}, IncludeDone: true})
 	if fmt.Sprint(ids) != "[S0 S2]" || *result.Total != 5 || result.Complete || result.NextPage == nil || *result.NextPage != 2 {
 		t.Fatal("first page including Done", ids, result)
 	}
-	ids, result = page(resource.TaskListOptions{Page: 1, PageSize: 1, All: true, Statuses: []string{"open"}, Priority: "HIGH"})
+	ids, result = page(resource.TaskListOptions{Paging: resource.Paging{Page: 1, Size: 1, All: true}, Statuses: []string{"open"}, Priority: "HIGH"})
 	if fmt.Sprint(ids) != "[S0 S3]" || !result.Complete || result.NextPage != nil {
 		t.Fatal("all matching high-priority open tasks", ids, result)
 	}
-	if ids, result = page(resource.TaskListOptions{Page: 9, PageSize: 2}); len(ids) != 0 || result.Records == nil || *result.Total != 4 {
+	if ids, result = page(resource.TaskListOptions{Paging: resource.Paging{Page: 9, Size: 2}}); len(ids) != 0 || result.Records == nil || *result.Total != 4 {
 		t.Fatal("page beyond the matching set", ids, result)
 	}
 }

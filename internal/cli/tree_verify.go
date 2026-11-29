@@ -94,7 +94,7 @@ const missingMediaExample = "  grmps media missing --fail-if-missing"
 const missingMediaHelp = "Each missing file is listed with its stored path, checksum and the records that use it. --fail-if-missing exits nonzero when any are missing. Restore a file with media replace --missing."
 
 func (a *app) missingMediaCommand() *cobra.Command {
-	var size, limit int
+	var paging pageFlags
 	var owners, fail bool
 	cmd := &cobra.Command{
 		Use:     "missing",
@@ -104,7 +104,7 @@ func (a *app) missingMediaCommand() *cobra.Command {
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
-				result, err := resource.MissingMedia(ctx, client, size, limit, owners, a.raw)
+				result, err := resource.MissingMedia(ctx, client, paging.Paging, owners, a.raw)
 				if err != nil {
 					return nil, err
 				}
@@ -115,8 +115,7 @@ func (a *app) missingMediaCommand() *cobra.Command {
 			})
 		},
 	}
-	positiveIntFlag(cmd, &size, "page-size", defaultPageSize, "Records per page (positive)")
-	countLimitFlag(cmd, &limit, 0, "Maximum missing records to inspect (0 means all)")
+	paging.attach(cmd, "records", false)
 	cmd.Flags().BoolVar(&owners, "owners", true, "Include the records that use each file, with crop and link details")
 	cmd.Flags().BoolVar(&fail, "fail-if-missing", false, "Exit nonzero after returning missing records")
 	return cmd

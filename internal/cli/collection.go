@@ -12,15 +12,14 @@ import (
 )
 
 type collectionOptions struct {
-	all       bool
-	limit     int
+	paging    resource.Paging
 	fields    []string
 	transform func(resource.Object) resource.Object
 }
 
 func (a *app) collection(cmd *cobra.Command, path string, query url.Values, options collectionOptions) error {
 	return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
-		result, err := resource.ReadCollectionLimit(ctx, client, path, query, options.all, options.limit)
+		result, err := resource.ReadPages(ctx, client, path, query, options.paging)
 		if err != nil {
 			return nil, err
 		}
@@ -28,20 +27,29 @@ func (a *app) collection(cmd *cobra.Command, path string, query url.Values, opti
 			if options.transform != nil {
 				record = options.transform(record)
 			}
-			if result.Records[i], err = projectKeys(record, options.fields); err != nil {
-				return nil, err
+			if len(options.fields) > 0 {
+				if record, err = resource.Project(record, options.fields); err != nil {
+					return nil, err
+				}
 			}
+			result.Records[i] = record
 		}
-		return collectionEnvelope(result, options.all), nil
+		return collectionEnvelope(result, options.paging.All), nil
 	})
 }
 
 // collectionEnvelope reports a collection read; reading every page leaves no
 // page number.
-func collectionEnvelope(result resource.Collection, all bool) output.Collection {
+func collectionEnvelope(result resource.Collection, all bool) output.Collection[resource.Object] {
+	return pageEnvelope(result.Records, result.Total, result.Complete, resource.Paging{Page: result.Page, Size: result.PageSize, All: all}, result.NextPage)
+}
+
+// pageEnvelope reports the records a paged read selected; reading every page
+// leaves no page number.
+func pageEnvelope[T any](records []T, total *int, complete bool, paging resource.Paging, next *int) output.Collection[T] {
 	var page *int
-	if !all {
-		page = &result.Page
+	if !paging.All {
+		page = &paging.Page
 	}
-	return output.Collection{Listing: resource.ListingOf(result.Records, result.Total, result.Complete), Page: page, PageSize: result.PageSize, NextPage: result.NextPage}
+	return output.Collection[T]{Listing: resource.ListingOf(records, total, complete), Page: page, PageSize: paging.PageSize(), NextPage: next}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"strconv"
 
 	"github.com/Loufe/grmps/internal/gramps"
 )
@@ -62,8 +61,8 @@ type MissingMediaOwner struct {
 }
 
 // MissingMedia lists the media records whose original file is missing on the server.
-func MissingMedia(ctx context.Context, client *gramps.Client, pageSize, limit int, owners, raw bool) (*MissingMediaReport, error) {
-	page, err := ReadCollectionLimit(ctx, client, "media/", url.Values{"filemissing": {"true"}, "page": {"1"}, "pagesize": {strconv.Itoa(pageSize)}}, true, limit)
+func MissingMedia(ctx context.Context, client *gramps.Client, paging Paging, owners, raw bool) (*MissingMediaReport, error) {
+	page, err := ReadPages(ctx, client, "media/", url.Values{"filemissing": {"true"}}, paging)
 	if err != nil {
 		return nil, fmt.Errorf("native missing-media inspection failed: %w", err)
 	}

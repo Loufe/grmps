@@ -248,7 +248,7 @@ func (l *Lookup) CheckPersonExternalIdentities(ctx context.Context, before, pers
 		return nil
 	}
 	if l.identityOwners == nil {
-		people, err := ReadCollection(ctx, l.client, "people/", url.Values{"pagesize": {"500"}, "keys": {"handle,attribute_list"}})
+		people, err := ReadCollection(ctx, l.client, "people/", url.Values{"keys": {"handle,attribute_list"}}, 500)
 		if err != nil {
 			return err
 		}

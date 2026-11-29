@@ -154,6 +154,12 @@ func list(t *testing.T, client server) {
 	checkList(t, get(t, client, "sources/", params), "3", []string{"conformance-s1"})
 	params.Set("page", "4")
 	checkList(t, get(t, client, "sources/", params), "3", nil)
+	// An unknown keys field is dropped, not refused (gramps-web-api v3.26.1
+	// api/resources/emit.py:122,136); readFlags.checkKeys refuses it first.
+	unknown := get(t, client, "sources/", url.Values{"keys": {"invented"}, "page": {"1"}, "pagesize": {"1"}})
+	if rows := decode[[]resource.Object](t, unknown); len(rows) != 1 || len(rows[0]) != 0 {
+		t.Errorf("an unknown keys field no longer returns empty records: %s", unknown.Body)
+	}
 }
 
 func checkList(t *testing.T, response *gramps.Response, total string, handles []string) {
@@ -250,9 +256,9 @@ func history(t *testing.T, client server) {
 	if len(changes) != 2 || object.Header.Get("X-Total-Count") != "2" || changes[0].Str("trans_type") != "0" || changes[1].Str("transaction_id") != rows[0].Str("id") || changes[1].Obj("old_data").Str("gender") != "1" || changes[1].Obj("new_data").Str("gender") != "0" {
 		t.Fatalf("object history lost the changes or their order: %s", object.Body)
 	}
-	add := decode[resource.Object](t, get(t, client, listPath+changes[0].Str("transaction_id"), url.Values{"new": {"true"}}))
+	add := decode[resource.Object](t, get(t, client, listPath+changes[0].Str("transaction_id"), url.Values{"old": {"true"}, "new": {"true"}}))
 	changes = resource.List(add["changes"])
-	if add.Str("id") == "" || add["description"] != nil || len(changes) != 1 || changes[0].Obj("new_data").Str("gramps_id") != "I9101" || changes[0]["old_data"] != nil {
+	if old, ok := changes[0]["old_data"].(map[string]any); add.Str("id") == "" || add["description"] != nil || len(changes) != 1 || changes[0].Obj("new_data").Str("gramps_id") != "I9101" || !ok || len(old) != 0 {
 		t.Errorf("wrong create transaction state: %v", add)
 	}
 }

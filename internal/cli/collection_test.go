@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,7 +39,7 @@ func TestSearchAllPreservesFiltersAndDifferentRecordTypes(t *testing.T) {
 		t.Fatalf("exhaustive search lost types/pages: %s, %v, %v", out, pages, err)
 	}
 	pages = nil
-	out, _, err = execute(t, "", "--url", server.URL, "--config", filepath.Join(t.TempDir(), "absent.json"), "search", "Register", "--type", "person,source", "--all", "--page-size", "1", "--limit", "1", "--jq", "[.count, .total]")
+	out, _, err = execute(t, "", "--url", server.URL, "--config", filepath.Join(t.TempDir(), "absent.json"), "search", "Register", "--type", "person,source", "--page-size", "1", "--limit", "1", "--jq", "[.count, .total]")
 	if err != nil || out != "[1,2]\n" || len(pages) != 1 {
 		t.Fatalf("search limit read past its bound: %s, %v, %v", out, pages, err)
 	}
@@ -52,9 +53,12 @@ func TestHistoryListLimitKeepsTheTotal(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	out, _, err := execute(t, "", append(base, "history", "list", "--limit", "2", "--jq", "[.count, .total]")...)
-	if err != nil || out != "[2,3]\n" || server.LatestTransaction() == "" {
-		t.Fatal("history list limit", out, err)
+	out, diagnostics, err := execute(t, "", append(base, "history", "list", "--limit", "2", "--jq", "[.count, .total]")...)
+	if err != nil || out != "[2,3]\n" || server.LatestTransaction() == "" || !strings.Contains(diagnostics, "The unfiltered result reports complete: false, which --jq may hide. --all or a larger --limit reads the rest.") {
+		t.Fatal("history list limit or its incomplete notice", out, diagnostics, err)
+	}
+	if _, diagnostics, err = execute(t, "", append(base, "history", "list", "--all", "--jq", ".count")...); err != nil || diagnostics != "" {
+		t.Fatal("a complete filtered result printed a notice", diagnostics, err)
 	}
 }
 
@@ -64,7 +68,7 @@ func TestRecordListsAllHaveStructuredCompletenessAndSupportJQ(t *testing.T) {
 	server.SeedJSON(t, "sources", `{"handle":"s1","gramps_id":"S1","title":"Same","reporef_list":[{"_class":"RepoRef","ref":"r1","call_number":"A 12","media_type":"Book","future":9007199254740993}]}`)
 	server.Seed(t, "sources", resource.Object{"handle": "s2", "gramps_id": "S2", "title": "Same"}, resource.Object{"handle": "s3", "gramps_id": "S3", "title": "Third"})
 	out, _, err := execute(t, "", append(base, "sources", "list", "--page-size", "2")...)
-	var page output.Collection
+	var page output.Collection[resource.Object]
 	if decodeErr := jsoninput.Decode([]byte(out), &page); decodeErr != nil {
 		t.Fatal(decodeErr)
 	}
@@ -75,7 +79,7 @@ func TestRecordListsAllHaveStructuredCompletenessAndSupportJQ(t *testing.T) {
 		t.Fatal("summary lost nested metadata or numeric precision", out)
 	}
 	out, _, err = execute(t, "", append(base, "sources", "list", "--all", "--page-size", "2", "--keys", "title")...)
-	page = output.Collection{}
+	page = output.Collection[resource.Object]{}
 	if decodeErr := jsoninput.Decode([]byte(out), &page); decodeErr != nil {
 		t.Fatal(decodeErr)
 	}
@@ -87,12 +91,34 @@ func TestRecordListsAllHaveStructuredCompletenessAndSupportJQ(t *testing.T) {
 	if err != nil || out != "\"S1\"\n\"S2\"\n\"S3\"\n" {
 		t.Fatalf("--all/filter/raw lost result pages: %s, %v", out, err)
 	}
-	start := len(server.Requests())
-	if _, _, err := execute(t, "", append(base, "sources", "list", "--all", "--page", "2")...); err == nil || !strings.Contains(err.Error(), "page 1") || len(server.Requests()) != start {
-		t.Fatalf("conflicting --all/page sent a request: %v", err)
-	}
 	out, _, err = execute(t, "", append(base, "tasks", "list", "--all")...)
 	if err != nil || !strings.Contains(out, `"records":[]`) {
 		t.Fatalf("empty task list did not retain an array: %s, %v", out, err)
+	}
+}
+
+// TestPagingFlagsShareOneStopRule reads one page by default, pages until
+// --limit records or the end and refuses paging no read can follow.
+func TestPagingFlagsShareOneStopRule(t *testing.T) {
+	t.Parallel()
+	server, base := recordServer(t)
+	for i := 1; i <= 3; i++ {
+		server.Seed(t, "sources", resource.Object{"handle": fmt.Sprintf("s%d", i), "gramps_id": fmt.Sprintf("S%d", i)})
+	}
+	for _, args := range [][]string{{"--all", "--page", "2"}, {"--all", "--limit", "2"}, {"--query", "page=2"}} {
+		if _, _, err := execute(t, "", append(append(base, "sources", "list"), args...)...); err == nil || len(server.Requests()) != 0 {
+			t.Fatalf("conflicting paging %v sent a request: %v", args, err)
+		}
+	}
+	for _, test := range []struct{ args, want string }{
+		{"--page-size 2", `[2,3,false,2,["S1","S2"]]`},
+		{"--page-size 2 --limit 3", `[3,3,true,null,["S1","S2","S3"]]`},
+		{"--limit 2", `[2,3,false,2,["S1","S2"]]`},
+		{"--page 3 --limit 5", `[0,3,false,null,[]]`},
+	} {
+		args := append(append(slices.Clone(base), "sources", "list", "--jq", "[.count, .total, .complete, .next_page, (.records | map(.gramps_id))]"), strings.Fields(test.args)...)
+		if out, _, err := execute(t, "", args...); err != nil || out != test.want+"\n" {
+			t.Fatalf("sources list %s: %s, %v", test.args, out, err)
+		}
 	}
 }

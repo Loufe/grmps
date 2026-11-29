@@ -68,7 +68,7 @@ func TestFamilyShowManyKeepsOrderedReferencesAndSharesEvidenceReads(t *testing.T
 	}
 }
 
-func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotalsUnderProjection(t *testing.T) {
+func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotals(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
 	fake.SeedJSON(t, "people", `{"handle":"child","gramps_id":"I1","primary_name":{"first_name":"Selected child"}}`)
@@ -77,11 +77,11 @@ func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotalsUnderProjecti
 	fake.SeedJSON(t, "notes", `{"handle":"note","gramps_id":"N1","text":{"string":"Context"}}`)
 	fake.SeedJSON(t, "media", `{"handle":"media","gramps_id":"O1","desc":"Image"}`)
 	fake.SeedJSON(t, "families", `{"handle":"family","gramps_id":"F1","father_handle":"unread-father","mother_handle":"unread-mother","child_ref_list":[{"ref":"child","frel":"Adopted","mrel":"Birth","future":9007199254740993},{"ref":"unread-child"}],"event_ref_list":[{"ref":"event","role":"Family"},{"ref":"unread-event"}],"citation_list":["citation","unread-citation"],"note_list":["note","unread-note"],"media_list":[{"ref":"media"},{"ref":"unread-media"}],"attribute_list":[{"type":"Selected","value":"First"},{"type":"Unselected","value":"Second"}],"future":9007199254740993}`)
-	view := executeImport(t, base, "families", "show", "handle:family", "--sections", "children,events,evidence,notes,media,attributes", "--linked-limit", "1", "--evidence", "citations", "--keys", "children.records.reference,events.records.reference.role")
+	view := executeImport(t, base, "families", "show", "handle:family", "--sections", "children,events,evidence,notes,media,attributes", "--linked-limit", "1", "--evidence", "citations")
 	for _, section := range []string{"children", "events", "evidence", "notes", "media", "attributes"} {
 		status := view.Obj("section_status").Obj(section)
 		if status.Str("count") != "1" || status.Str("total") != "2" || status["complete"] != false {
-			t.Fatal("projection lost a bounded family section's totals", section, view)
+			t.Fatal("a bounded family section lost its totals", section, view)
 		}
 	}
 	if view["sections_complete"] != false || resource.List(view.Obj("children")["records"])[0].Obj("reference").Str("future") != "9007199254740993" {

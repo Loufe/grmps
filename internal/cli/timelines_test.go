@@ -34,9 +34,9 @@ func TestPlaceAndOwnTimelineFiltersHierarchyAndLimits(t *testing.T) {
 	if result["complete"] != false || result["scope_complete"] != false || result.Str("count") != "1" {
 		t.Fatal("place bound presented as complete", result)
 	}
-	result = executeImport(t, base, "places", "timeline", "P1", "--descendants", "--limit", "1", "--keys", "records.description")
+	result = executeImport(t, base, "places", "timeline", "P1", "--descendants", "--limit", "1")
 	if result["complete"] != false || result.Str("total") != "3" {
-		t.Fatal("projection/limit lost scope", result)
+		t.Fatal("limit lost scope", result)
 	}
 	result = executeImport(t, base, "people", "timeline", "I1", "--event-classes", "residence", "--dates", "1880/6/1-1880/6/30", "--evidence", "none")
 	if result.Str("count") != "1" || resource.List(result["records"])[0].Str("gramps_id") != "E2" {

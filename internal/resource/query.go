@@ -37,7 +37,7 @@ func boundQuery(expression string, env Object, columns ...string) StructuredQuer
 // queryEvery reads every page of a query grmps wrote, refusing a partial
 // result.
 func queryEvery(ctx context.Context, client *gramps.Client, kind Type, query StructuredQuery) ([]Object, error) {
-	result, err := QueryRecords(ctx, client, kind, query, true, 0)
+	result, err := QueryRecords(ctx, client, kind, query, Paging{All: true})
 	if err != nil {
 		return nil, err
 	}
@@ -58,9 +58,10 @@ type QueryResult struct {
 	Pages      int      `json:"pages"`
 }
 
-// QueryRecords never takes the write lock. Cursor completion is checked against
-// totals when available; all-page reads reject changing totals/repeated cursors.
-func QueryRecords(ctx context.Context, client *gramps.Client, kind Type, query StructuredQuery, all bool, maximum int) (QueryResult, error) {
+// QueryRecords reads the cursor pages paging's stop rule selects, from the
+// query's cursor at its page size. Cursor completion is checked against totals
+// when available; multi-page reads reject changing totals/repeated cursors.
+func QueryRecords(ctx context.Context, client *gramps.Client, kind Type, query StructuredQuery, paging Paging) (QueryResult, error) {
 	reader := queryReader{
 		result:      QueryResult{Items: make([]Object, 0), StartAfter: query.After},
 		seen:        map[string]bool{query.After: true},
@@ -69,14 +70,14 @@ func QueryRecords(ctx context.Context, client *gramps.Client, kind Type, query S
 	}
 	for {
 		page := query
-		if maximum > 0 && maximum-reader.result.Count < page.Limit {
-			page.Limit = maximum - reader.result.Count
+		if paging.Limit > 0 && paging.Limit-reader.result.Count < page.Limit {
+			page.Limit = paging.Limit - reader.result.Count
 		}
 		if err := reader.readPage(ctx, client, kind, page); err != nil {
 			return reader.result, err
 		}
 		result := reader.result
-		if !all || result.Exhausted || maximum > 0 && result.Count >= maximum {
+		if result.Exhausted || !paging.More(result.Count) {
 			return result, nil
 		}
 		query.After = *result.NextAfter

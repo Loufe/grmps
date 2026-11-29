@@ -54,21 +54,21 @@ func TestStructuredQueryPaginationAndContinuation(t *testing.T) {
 	defer server.Close()
 	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 	query := StructuredQuery{Select: []string{"handle", "count(events) as events"}, Limit: 2, Count: true}
-	first, err := QueryRecords(t.Context(), client, People, query, true, 2)
+	first, err := QueryRecords(t.Context(), client, People, query, Paging{Limit: 2})
 	if err != nil || first.Complete || first.Exhausted || first.Count != 2 || *first.NextAfter != "h2" || *first.Total != 3 {
 		t.Fatal("capped query lost continuation", first, err)
 	}
 	query.After = *first.NextAfter
-	tail, err := QueryRecords(t.Context(), client, People, query, true, 0)
+	tail, err := QueryRecords(t.Context(), client, People, query, Paging{All: true})
 	if err != nil || tail.Complete || !tail.Exhausted || tail.Count != 1 || tail.StartAfter != "h2" {
 		t.Fatal("cursor suffix incorrectly claims completeness", tail, err)
 	}
 	query.After = ""
-	whole, err := QueryRecords(t.Context(), client, People, query, true, 0)
+	whole, err := QueryRecords(t.Context(), client, People, query, Paging{All: true})
 	if err != nil || !whole.Complete || whole.Count != 3 || whole.Pages != 2 {
 		t.Fatal("whole query incomplete", whole, err)
 	}
-	one, err := QueryRecords(t.Context(), client, People, query, false, 1)
+	one, err := QueryRecords(t.Context(), client, People, query, Paging{Limit: 1})
 	if err != nil || one.Count != 1 || *one.NextAfter != "h1" {
 		t.Fatal("limit skipped records", one, err)
 	}
@@ -105,7 +105,7 @@ func TestStructuredQueryRejectsChangingAndMalformedResponses(t *testing.T) {
 			}))
 			defer server.Close()
 			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
-			_, err := QueryRecords(t.Context(), client, People, StructuredQuery{Limit: 1, Count: true}, true, 0)
+			_, err := QueryRecords(t.Context(), client, People, StructuredQuery{Limit: 1, Count: true}, Paging{All: true})
 			var domain *fault.Error
 			if err == nil || tc.conflict != (errors.As(err, &domain) && domain.Code == fault.ConflictCode) {
 				t.Fatal("unsafe query accepted or misclassified", err)

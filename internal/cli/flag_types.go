@@ -242,8 +242,8 @@ func positiveIntFlag(cmd *cobra.Command, p *int, name string, value int, usage s
 }
 
 // countLimitFlag declares a nonnegative --limit where 0 means unbounded.
-func countLimitFlag(cmd *cobra.Command, p *int, value int, usage string) {
-	intRangeFlag(cmd.Flags(), p, "limit", value, 0, math.MaxInt, "must be nonnegative (0 means unbounded)", usage)
+func countLimitFlag(cmd *cobra.Command, p *int, usage string) {
+	intRangeFlag(cmd.Flags(), p, "limit", 0, 0, math.MaxInt, "must be nonnegative (0 means unbounded)", usage)
 }
 
 // batchSizeFlag declares the records grouped per transaction.

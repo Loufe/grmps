@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,7 +40,7 @@ func TestExpandedResearchViewsPreserveReferencesProvenanceAndBoundaries(t *testi
 		t.Fatal("original/ownership context lost", media)
 	}
 	startPlace := len(fake.Requests())
-	placeMetadata := executeImport(t, base, "places", "show", "P1", "--sections", "attributes", "--evidence", "none", "--keys", "name,type,local_name,alternate_locations,urls")
+	placeMetadata := executeImport(t, base, "places", "show", "P1", "--sections", "attributes", "--evidence", "none")
 	urls := resource.List(placeMetadata["urls"])
 	locations := resource.List(placeMetadata["alternate_locations"])
 	if placeMetadata.Str("name") != "Town, County" || placeMetadata.Str("type") != "Town" || placeMetadata.Obj("local_name").Str("value") != "Town" || placeMetadata.Obj("local_name").Str("lang") != "en" {
@@ -51,16 +52,41 @@ func TestExpandedResearchViewsPreserveReferencesProvenanceAndBoundaries(t *testi
 	if len(fake.Requests()[startPlace:]) != 1 {
 		t.Fatal("native place metadata fetched unrelated records", fake.Requests()[startPlace:])
 	}
-	place := executeImport(t, base, "places", "show", "P1", "--sections", "hierarchy", "--hierarchy-depth", "0", "--keys", "hierarchy.nodes.name")
+	place := executeImport(t, base, "places", "show", "P1", "--sections", "hierarchy", "--hierarchy-depth", "0")
 	if place["sections_complete"] != false || place.Obj("section_status").Obj("hierarchy")["complete"] != false || !strings.Contains(string(mustJSON(t, place)), "county") {
-		t.Fatal("hierarchy bound disappeared under projection", place)
+		t.Fatal("hierarchy bound disappeared", place)
 	}
-	limited := executeImport(t, base, "events", "show", "E1", "--sections", "participants", "--linked-limit", "1", "--keys", "participants.records.owner.name")
+	limited := executeImport(t, base, "events", "show", "E1", "--sections", "participants", "--linked-limit", "1")
 	if limited["sections_complete"] != false || limited.Obj("section_status").Obj("participants").Str("total") != "2" {
-		t.Fatal("owner bound disappeared under projection", limited)
+		t.Fatal("owner bound disappeared", limited)
 	}
 	if len(mutations(fake.Requests()[start:])) != 0 {
 		t.Fatal("research views wrote records")
+	}
+}
+
+// A place's hierarchy follows its parents up and its enclosed places down, so
+// a town leaves out its sibling and the county holds both; an enclosed
+// place's other parent, which is not walked, is listed in the boundary.
+func TestPlaceHierarchyFollowsParentsUpAndEnclosedPlacesDown(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "places", `{"handle":"county","gramps_id":"P1","title":"County"}`)
+	fake.SeedJSON(t, "places", `{"handle":"parish","gramps_id":"P2","title":"Parish"}`)
+	fake.SeedJSON(t, "places", `{"handle":"town","gramps_id":"P3","title":"Town","placeref_list":[{"ref":"county"}]}`)
+	fake.SeedJSON(t, "places", `{"handle":"village","gramps_id":"P4","title":"Village","placeref_list":[{"ref":"county"},{"ref":"parish"}]}`)
+	for _, test := range []struct {
+		root, nodes, boundary string
+	}{{"P3", "P1,P3", ""}, {"P1", "P1,P3,P4", "parish"}} {
+		hierarchy := executeImport(t, base, "places", "show", test.root, "--sections", "hierarchy").Obj("hierarchy")
+		ids := []string{}
+		for _, node := range resource.List(hierarchy["nodes"]) {
+			ids = append(ids, node.Str("gramps_id"))
+		}
+		boundary := strings.Join(resource.HandleValues(hierarchy, "boundary"), ",")
+		if slices.Sort(ids); strings.Join(ids, ",") != test.nodes || boundary != test.boundary || hierarchy["complete"] != (test.boundary == "") {
+			t.Fatal("place hierarchy crossed to a sibling, lost an enclosed place or hid an unwalked parent", test.root, hierarchy)
+		}
 	}
 }
 

@@ -60,7 +60,6 @@ func TestSelectedRecordTextPreservesRequestedFields(t *testing.T) {
 		{"omit keys", []string{"sources", "get", "S1", "--omit-keys", "title"}, false},
 		{"native skipkeys", []string{"sources", "get", "S1", "-q", "skipkeys=title"}, false},
 		{"list projection", []string{"sources", "list", "--keys", "handle"}, true},
-		{"show projection", []string{"sources", "show", "S1", "--keys", "handle"}, false},
 		{"stored record", []string{"sources", "show", "S1", "--result", "record"}, false},
 		{"stored list", []string{"sources", "list", "--result", "record"}, true},
 		{"raw API", []string{"api", "GET", "sources/s1"}, false},

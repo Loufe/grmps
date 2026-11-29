@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 
 	"github.com/spf13/cobra"
 
@@ -14,8 +13,8 @@ import (
 
 // validateTaskList rejects invalid filters before any server read.
 func validateTaskList(o resource.TaskListOptions) error {
-	if o.All && o.Page != 1 {
-		return fault.InvalidInput(errors.New("--all reads from page 1; remove the page override"))
+	if err := o.Paging.Validate(); err != nil {
+		return err
 	}
 	for _, subject := range o.Subjects {
 		if _, _, err := resource.EvidenceSubject(resource.Notes, subject); err != nil {
@@ -30,7 +29,8 @@ const taskListHelp = "Done tasks are left out unless you pass --include-done or 
 const taskListExample = "  grmps tasks list --all\n  grmps tasks list --subject person:I0001 --include-done"
 
 func (a *app) taskListCommand() *cobra.Command {
-	options := resource.TaskListOptions{Page: 1, PageSize: defaultPageSize}
+	var options resource.TaskListOptions
+	var paging pageFlags
 	cmd := &cobra.Command{
 		Use:     "list",
 		Short:   "List research tasks, highest priority first",
@@ -38,24 +38,21 @@ func (a *app) taskListCommand() *cobra.Command {
 		Example: taskListExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			options.Records = a.raw
+			options.Records, options.Paging = a.raw, paging.Paging
 			if err := validateTaskList(options); err != nil {
 				return err
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
 				result, err := resource.ListTasks(ctx, client, options)
-				return collectionEnvelope(result, options.All), err
+				return collectionEnvelope(result, options.Paging.All), err
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&options.All, "all", false, "Return all matching tasks from page 1")
+	paging.attach(cmd, "tasks", true)
 	cmd.Flags().BoolVar(&options.IncludeDone, "include-done", false, "Include finished tasks; independent of pagination")
 	enumArrayFlag(cmd, &options.Statuses, "status", "Status (repeatable alternatives)", resource.TaskStatuses())
 	enumFlag(cmd, &options.Priority, "priority", "", "Filter by priority", resource.TaskPriorities())
 	cmd.Flags().StringArrayVar(&options.Subjects, "subject", nil, "Match any concerned TYPE:ID or TYPE:HANDLE (repeatable)")
-	positiveIntFlag(cmd, &options.Page, "page", 1, "Matching-task page number")
-	positiveIntFlag(cmd, &options.PageSize, "page-size", defaultPageSize, "Matching tasks per output page")
-	cmd.MarkFlagsMutuallyExclusive("all", "page")
 	return cmd
 }
 

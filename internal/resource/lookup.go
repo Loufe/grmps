@@ -578,8 +578,7 @@ func (l *Lookup) TagByName(ctx context.Context, name string) (Object, error) {
 		if query == nil {
 			query = url.Values{}
 		}
-		query.Set("pagesize", "1000")
-		result, err := ReadCollection(ctx, l.client, "tags/", query)
+		result, err := ReadCollection(ctx, l.client, "tags/", query, 1000)
 		if err != nil {
 			return nil, err
 		}

@@ -44,9 +44,12 @@ func (s *Server) commit(description string, changes []change) {
 	s.transactions = append(s.transactions, resource.Object{"id": number(id), "connection": map[string]any{"id": number(1), "user_id": "Test", "timestamp": timestamp}, "description": description, "first": number(first), "last": number(s.changes), "undo": false, "timestamp": timestamp, "changes": rows})
 }
 
+// nativeData returns a change side as the server stores it; a missing side,
+// an add's old state or a delete's new one, reads as {} (gramps-web-api
+// v3.26.1 undodb.py:119-122).
 func nativeData(kind resource.Type, record resource.Object) any {
 	if record == nil {
-		return nil
+		return map[string]any{}
 	}
 	return map[string]any(NativeState(kind, record))
 }

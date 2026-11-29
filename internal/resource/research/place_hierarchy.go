@@ -45,13 +45,41 @@ func (l *Reader) PlaceHierarchy(ctx context.Context, root string) (Hierarchy, er
 			links = append(links, HierarchyLink{Child: place.Str("handle"), Parent: parent.Str("ref"), Reference: parent})
 		}
 	}
+	// An enclosed place's other parents are not walked, so they join the
+	// boundary: every link names a place read or listed there.
+	listed := map[string]bool{}
+	for _, handle := range walk.boundary {
+		listed[handle] = true
+	}
+	for _, place := range walk.places {
+		listed[place.Str("handle")] = true
+	}
+	for _, link := range links {
+		if !listed[link.Parent] {
+			listed[link.Parent] = true
+			walk.boundary = append(walk.boundary, link.Parent)
+		}
+	}
 	return Hierarchy{Root: root, Nodes: nodes, Links: links, Count: len(nodes), Complete: len(walk.boundary) == 0, Boundary: walk.boundary, Depth: l.view.HierarchyDepth, MaxPlaces: l.view.LinkedLimit}, nil
 }
 
+// placeNode is a place to read and the directions to follow from it: the root
+// both ways, a place reached upward only its parents and one reached downward
+// only the places it encloses, so siblings and cousins stay out.
 type placeNode struct {
-	handle string
-	depth  int
+	handle    string
+	depth     int
+	direction placeDirection
 }
+
+// placeDirection is the way a hierarchy walk follows a place's links.
+type placeDirection int
+
+const (
+	upward placeDirection = 1 << iota
+	downward
+	bothWays = upward | downward
+)
 
 // placeWalk is one root's breadth-first walk: its queue, visited set, the
 // places it read in order and the unread boundary handles.
@@ -62,7 +90,7 @@ type placeWalk struct {
 	boundary []string
 }
 
-// walkPlaceHierarchies walks each root's parents and child places. Every walk
+// walkPlaceHierarchies walks each root's ancestors and enclosed places. Every walk
 // keeps its own order, visited set and place bound; each breadth-first level
 // reads the eligible places and backlinks of all walks in shared batches.
 // read returns the places kept in the walks: borrowed records when the walk
@@ -70,16 +98,14 @@ type placeWalk struct {
 func (l *Reader) walkPlaceHierarchies(ctx context.Context, roots []string, read func(context.Context, resource.Type, string) (resource.Object, error)) ([]placeWalk, error) {
 	walks := make([]placeWalk, len(roots))
 	for i, root := range roots {
-		walks[i] = placeWalk{queue: []placeNode{{root, 0}}, seen: map[string]bool{}, boundary: []string{}}
+		walks[i] = placeWalk{queue: []placeNode{{handle: root, direction: bothWays}}, seen: map[string]bool{}, boundary: []string{}}
 	}
 	for {
 		selected := make([][]placeNode, len(walks))
-		batch := []string{}
+		batch := []placeNode{}
 		for i := range walks {
 			selected[i] = walks[i].nextLevel(l.view)
-			for _, item := range selected[i] {
-				batch = append(batch, item.handle)
-			}
+			batch = append(batch, selected[i]...)
 		}
 		if len(batch) == 0 {
 			return walks, nil
@@ -116,19 +142,24 @@ func (w *placeWalk) nextLevel(view Options) []placeNode {
 	return selected
 }
 
-// visitPlace keeps one read place and queues its parents and child places.
+// visitPlace keeps one read place and queues the places in its directions.
 func (l *Reader) visitPlace(ctx context.Context, walk *placeWalk, item placeNode, read func(context.Context, resource.Type, string) (resource.Object, error)) error {
 	place, err := read(ctx, resource.Places, item.handle)
 	if err != nil {
 		return err
 	}
 	walk.places = append(walk.places, place)
-	parents, _, err := place.ObjectsField("placeref_list")
-	if err != nil {
-		return err
+	if item.direction&upward != 0 {
+		parents, _, err := place.ObjectsField("placeref_list")
+		if err != nil {
+			return err
+		}
+		for _, parent := range parents {
+			walk.queue = append(walk.queue, placeNode{handle: parent.Str("ref"), depth: item.depth + 1, direction: upward})
+		}
 	}
-	for _, parent := range parents {
-		walk.queue = append(walk.queue, placeNode{parent.Str("ref"), item.depth + 1})
+	if item.direction&downward == 0 {
+		return nil
 	}
 	refs, err := l.researchIncoming(ctx, resource.Places, item.handle)
 	if err != nil {
@@ -136,18 +167,22 @@ func (l *Reader) visitPlace(ctx context.Context, walk *placeWalk, item placeNode
 	}
 	for _, ref := range refs {
 		if ref.Type == resource.Places {
-			walk.queue = append(walk.queue, placeNode{ref.Handle, item.depth + 1})
+			walk.queue = append(walk.queue, placeNode{handle: ref.Handle, depth: item.depth + 1, direction: downward})
 		}
 	}
 	return nil
 }
 
-// warmPlaceLevel reads one hierarchy level's places and their backlinks in
-// shared batches; records already read are not requested again.
-func (l *Reader) warmPlaceLevel(ctx context.Context, handles []string) error {
-	refs := make([]resource.Reference, len(handles))
-	for i, handle := range handles {
-		refs[i] = resource.Reference{Type: resource.Places, Handle: handle}
+// warmPlaceLevel reads one hierarchy level's places, and the backlinks of
+// those followed downward, in shared batches; records already read are not
+// requested again.
+func (l *Reader) warmPlaceLevel(ctx context.Context, nodes []placeNode) error {
+	handles, refs := make([]string, len(nodes)), []resource.Reference{}
+	for i, node := range nodes {
+		handles[i] = node.handle
+		if node.direction&downward != 0 {
+			refs = append(refs, resource.Reference{Type: resource.Places, Handle: node.handle})
+		}
 	}
 	if err := l.warmResearchIncoming(ctx, refs); err != nil {
 		return err

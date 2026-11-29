@@ -6,6 +6,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -55,6 +56,13 @@ func TestNativeUndoReciprocalFamilyContract(t *testing.T) {
 	preview := s.command(t, "", "history", "undo", id, "--dry-run")
 	if preview.Obj("check").Str("total_changes") != "3" {
 		t.Fatal("preview omitted native reciprocal changes", preview)
+	}
+	// The stored transaction carries reference rows, class "7", which every
+	// view leaves out (resource.RecordChanges).
+	reference := func(change resource.Object) bool { return change.Str("obj_class") == "7" }
+	stored, view := s.command(t, "", "history", "get", id, "--result", "record"), s.command(t, "", "history", "get", id)
+	if !slices.ContainsFunc(resource.List(stored["changes"]), reference) || len(resource.List(view["changes"])) != 3 || slices.ContainsFunc(resource.List(preview.Obj("transaction")["changes"]), reference) {
+		t.Fatal("history reference rows are gone from the stored transaction or shown in a view", stored, view, preview)
 	}
 	result := s.command(t, "", "history", "undo", id)
 	if result["verified"] != true || len(resource.List(result["affected"])) != 3 {

@@ -28,9 +28,10 @@ type SyncChangeList struct {
 	User              string `json:"user"`
 }
 
-// SyncChanges captures an exact, stable native transaction interval. A bounded
-// page has a resumable cursor but cannot advance the synchronization baseline.
-func SyncChanges(ctx context.Context, client *gramps.Client, after string, size, limit int) (SyncChangeList, error) {
+// SyncChanges captures an exact, stable native transaction interval, in the
+// pages paging's stop rule selects. A bounded read has a resumable cursor but
+// cannot advance the synchronization baseline.
+func SyncChanges(ctx context.Context, client *gramps.Client, after string, paging resource.Paging) (SyncChangeList, error) {
 	lower, ok := new(big.Int).SetString(after, 10)
 	if !ok || lower.Sign() < 0 {
 		return SyncChangeList{}, fault.InvalidInput(errors.New("sync changes requires a nonnegative exact --after-id"))
@@ -60,13 +61,10 @@ func SyncChanges(ctx context.Context, client *gramps.Client, after string, size,
 	cursor := new(big.Int).Set(lower)
 	records := []resource.Object{}
 	complete := cursor.Cmp(upper) == 0
-	for !complete {
-		pageSize := size
-		if limit > 0 {
-			pageSize = min(pageSize, limit-len(records))
-			if pageSize == 0 {
-				break
-			}
+	for pages := 0; !complete && (pages == 0 || paging.More(len(records))); pages++ {
+		pageSize := paging.Size
+		if paging.Limit > 0 {
+			pageSize = min(pageSize, paging.Limit-len(records))
 		}
 		response, err := client.Get(ctx, "transactions/history/", url.Values{"sort": {"id"}, "after_id": {cursor.String()}, "before_id": {through}, "page": {"1"}, "pagesize": {strconv.Itoa(pageSize)}, "old": {"true"}, "new": {"true"}})
 		if err != nil {

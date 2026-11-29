@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
 func TestUndoInvalidOptionsFailBeforeHTTP(t *testing.T) {
@@ -34,6 +37,18 @@ func TestHistoryListReportsNumericTotal(t *testing.T) {
 	for i := range 3 {
 		fake.Seed(t, "notes", resource.Object{"handle": fmt.Sprintf("n%d", i), "gramps_id": fmt.Sprintf("N%d", i)})
 	}
+	// The server logs reference-map updates as changes of class "7".
+	fake.Override("GET /api/transactions/history/", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		recorder := httptest.NewRecorder()
+		next(recorder, r)
+		var transactions []resource.Object
+		testcheck.Check(t).Error(jsoninput.Decode(recorder.Body.Bytes(), &transactions))
+		for _, transaction := range transactions {
+			transaction["changes"] = append(transaction["changes"].([]any), map[string]any{"obj_class": "7", "trans_type": json.Number("0"), "obj_handle": "n0", "ref_handle": "t0", "old_data": map[string]any{}, "new_data": []any{"n0", "Note", "t0", "Tag"}})
+		}
+		w.Header().Set("X-Total-Count", recorder.Header().Get("X-Total-Count"))
+		testcheck.Check(t).Error(json.NewEncoder(w).Encode(transactions))
+	})
 	out, _, err := execute(t, "", append(base, "history", "list", "--page-size", "2")...)
 	if err != nil {
 		t.Fatal(err)
@@ -45,6 +60,15 @@ func TestHistoryListReportsNumericTotal(t *testing.T) {
 	records := resource.List(value["records"])
 	if value["total"] != json.Number("3") || value["count"] != json.Number("2") || value["complete"] != false || value["next_page"] != json.Number("2") || len(records) != 2 || records[0].Str("id") != "3" || records[1].Str("id") != "2" {
 		t.Fatal("history list lost collection metadata", out)
+	}
+	if changes := resource.List(records[0]["changes"]); len(changes) != 1 || changes[0].Str("obj_class") != "Note" {
+		t.Fatal("history list kept a reference row", out)
+	}
+	if text, _, err := execute(t, "", append(base, "history", "list", "--format", "text")...); err != nil || strings.Contains(text, "added 7") || !strings.Contains(text, "added Note") {
+		t.Fatal("history text counted a reference row", text, err)
+	}
+	if out, _, err = execute(t, "", append(base, "history", "list", "--result", "record", "--jq", "[.records[0].changes[].obj_class]")...); err != nil || out != "[\"Note\",\"7\"]\n" {
+		t.Fatal("stored history lost its reference row", out, err)
 	}
 }
 

@@ -98,9 +98,10 @@ func TestShowManyHierarchiesBatchEachDepthAndKeepUnreadBoundaries(t *testing.T) 
 			t.Fatal("per-root traversal or boundary changed", view)
 		}
 	}
-	// Each depth reads its places and backlinks in one batch; repeated roots
-	// and rendering reuse them.
-	assertResearchBatches(t, fake.Requests(), map[string]int{"places": 1, "places backlinks": 2})
+	// Each depth reads its places in one batch, with backlinks only for the
+	// roots, since parents are followed only upward; repeated roots and
+	// rendering reuse them.
+	assertResearchBatches(t, fake.Requests(), map[string]int{"places": 2, "places backlinks": 1})
 }
 
 func TestShowCompleteHierarchyKeepsAnEmptyBoundaryList(t *testing.T) {

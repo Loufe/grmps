@@ -12,33 +12,19 @@ import (
 type PeopleOptions struct {
 	Search               string
 	BirthYear, DeathYear int
-	Page, PageSize       int
-	All, Full            bool
 }
 
 func (o PeopleOptions) Validate() error {
-	if o.All && o.Page != 1 {
-		return fmt.Errorf("--all starts at page 1; do not combine it with another --page")
-	}
 	if o.BirthYear < 0 || o.DeathYear < 0 {
 		return fmt.Errorf("year filters cannot be negative")
 	}
 	return nil
 }
 
-type PeoplePage struct {
-	Records  []any `json:"records"`
-	Count    int   `json:"count"`
-	Total    int   `json:"total"`
-	Complete bool  `json:"complete"`
-	Page     *int  `json:"page"`
-	PageSize int   `json:"page_size"`
-	NextPage *int  `json:"next_page"`
-}
-
-func (s *Snapshot) People(ctx context.Context, o PeopleOptions) (PeoplePage, error) {
+// People returns every matching person in file order.
+func (s *Snapshot) People(ctx context.Context, o PeopleOptions) ([]*Record, error) {
 	if err := o.Validate(); err != nil {
-		return PeoplePage{}, err
+		return nil, err
 	}
 	people := []*Record{}
 	// Search compares the keys matching uses, so composed and decomposed
@@ -46,7 +32,7 @@ func (s *Snapshot) People(ctx context.Context, o PeopleOptions) (PeoplePage, err
 	search := identity.IdentityText(o.Search)
 	for i := range s.Records {
 		if err := ctx.Err(); err != nil {
-			return PeoplePage{}, err
+			return nil, err
 		}
 		r := &s.Records[i]
 		if r.Kind != "person" {
@@ -67,30 +53,7 @@ func (s *Snapshot) People(ctx context.Context, o PeopleOptions) (PeoplePage, err
 			people = append(people, r)
 		}
 	}
-	total := len(people)
-	result := PeoplePage{Records: []any{}, Total: total, PageSize: o.PageSize}
-	start, count := 0, total
-	if !o.All {
-		start = total
-		if o.Page-1 <= total/o.PageSize {
-			start = min((o.Page-1)*o.PageSize, total)
-		}
-		count = min(o.PageSize, total-start)
-		result.Page = &o.Page
-		if start+count < total {
-			next := o.Page + 1
-			result.NextPage = &next
-		}
-	}
-	for _, person := range people[start : start+count] {
-		if o.Full {
-			result.Records = append(result.Records, *person)
-		} else {
-			result.Records = append(result.Records, s.PersonSummary(person))
-		}
-	}
-	result.Count, result.Complete = count, o.All || count == total
-	return result, nil
+	return people, nil
 }
 
 // Vitals returns a person's dated birth and death events: the primary event

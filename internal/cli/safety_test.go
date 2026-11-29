@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -75,7 +76,7 @@ func TestListAndSearchSummariesAndPageNotice(t *testing.T) {
 
 func assertPaginatedPeopleSummary(t *testing.T, out string, err error) {
 	t.Helper()
-	var page output.Collection
+	var page output.Collection[resource.Object]
 	if decodeErr := jsoninput.Decode([]byte(out), &page); decodeErr != nil {
 		t.Fatal(decodeErr)
 	}
@@ -336,3 +337,27 @@ func TestGetWithBodyFailsBeforeReadingInput(t *testing.T) {
 type countingReader struct{ reads int }
 
 func (r *countingReader) Read([]byte) (int, error) { r.reads++; return 0, io.EOF }
+
+// TestKeysAreFieldsTheReadReturns refuses, before any request, a --keys field
+// the read cannot return: an unknown one, _class and a section whose parameter
+// is unset. show takes no --keys.
+func TestKeysAreFieldsTheReadReturns(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1"}`)
+	for _, test := range []struct{ args, want string }{
+		{"get I1 --keys handle,primary_nam.first_name", `--keys field "primary_nam" is not a person field; valid fields: `},
+		{"list --keys _class", `--keys field "_class" is not a person field`},
+		{"get I1 I1 --keys handle,backlinks", `--keys field "backlinks" comes back only when the read sets backlinks`},
+		{"list --keys soundex", `--keys field "soundex" comes back only when the read sets soundex`},
+		{"show I1 --keys handle", "unknown flag: --keys"},
+	} {
+		_, _, err := execute(t, "", append(append(slices.Clone(base), "people"), strings.Fields(test.args)...)...)
+		if ExitCode(err) != ExitUsage || !strings.Contains(fmt.Sprint(err), test.want) || len(fake.Requests()) != 0 {
+			t.Fatalf("%s was not refused before any request: %v %v", test.args, err, fake.Requests())
+		}
+	}
+	if result := executeImport(t, base, "people", "get", "I1", "--keys", "backlinks", "--backlinks"); len(result) != 1 {
+		t.Fatal("a requested section could not be selected", result)
+	}
+}

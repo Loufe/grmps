@@ -69,7 +69,7 @@ type mirrorFile struct {
 // before atomically replacing the local file. Prune removes other files.
 func MirrorMedia(ctx context.Context, client *gramps.Client, options MirrorOptions) (MirrorResult, error) {
 	result := MirrorResult{Directory: options.Directory, Downloaded: []string{}, Unverified: []string{}, NamedByHandle: []string{}, Pruned: []string{}, Failures: []MirrorFailure{}}
-	page, err := resource.ReadCollection(ctx, client, "media/", url.Values{"pagesize": {"1000"}, "keys": {"handle,gramps_id,path,checksum"}})
+	page, err := resource.ReadCollection(ctx, client, "media/", url.Values{"keys": {"handle,gramps_id,path,checksum"}}, 1000)
 	if err != nil {
 		return result, fmt.Errorf("list media records: %w", err)
 	}

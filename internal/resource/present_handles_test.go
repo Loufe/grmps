@@ -52,7 +52,7 @@ func TestStoredBatchRejectsUntrustedBatchResults(t *testing.T) {
 		name, body, total, message string
 	}{
 		{"unrequested", `[{"handle":"other"}]`, "1", "unrequested"},
-		{"repeated", `[{"handle":"a"},{"handle":"a"}]`, "2", "repeated handle"},
+		{"repeated", `[{"handle":"a"},{"handle":"a"}]`, "2", "repeated record"},
 		{"missing_handle", `[{}]`, "1", "needs a handle"},
 		{"null", `[null]`, "1", "null record"},
 		{"truncated", `[{"handle":"a"}]`, "2", "ended before"},
