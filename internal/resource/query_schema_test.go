@@ -34,9 +34,8 @@ func TestNativeQuerySchemaNamespacesAndOwnership(t *testing.T) {
 		}
 		entries, _, _ := value.ObjectsField("columns")
 		entries[0]["name"] = "corrupted-by-caller"
-		value["operators"].([]any)[0] = "corrupted-by-caller"
 		again, err := querySchema(kind)
-		if err != nil || slices.Contains(querySchemaNames(t, again, "columns"), "corrupted-by-caller") || slices.Contains(again["operators"].([]any), any("corrupted-by-caller")) {
+		if err != nil || slices.Contains(querySchemaNames(t, again, "columns"), "corrupted-by-caller") {
 			t.Fatal("query discovery shared caller-owned state", again, err)
 		}
 	}

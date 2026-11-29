@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
@@ -43,23 +42,6 @@ func compareOpenAPISchema(expected, actual resource.Object) error {
 	if version := actual.Obj("info").Str("version"); version != apiVersion {
 		return fmt.Errorf("expected API %s, got %s", apiVersion, version)
 	}
-	for _, spec := range []resource.Object{expected, actual} {
-		// Match generate-openapi.py: this enum comes from a Python set.
-		op := spec.Obj("components").Obj("schemas").Obj("QueryWhereConditionArgs").Obj("properties").Obj("op")
-		values, found, err := op.ArrayField("enum")
-		if err != nil || !found {
-			return errors.New("OpenAPI schema is missing its query operator enum")
-		}
-		operators := make([]string, len(values))
-		for i, value := range values {
-			var ok bool
-			if operators[i], ok = value.(string); !ok {
-				return errors.New("OpenAPI query operator enum contains a non-string")
-			}
-		}
-		slices.Sort(operators)
-		op["enum"] = resource.StringArray(operators)
-	}
 	if !reflect.DeepEqual(expected, actual) {
 		return errors.New("native OpenAPI schema differs from internal/resource/schema/openapi.json; regenerate with make schemas")
 	}
@@ -73,26 +55,20 @@ func TestOpenAPISchemaComparisonDetectsSameVersionDrift(t *testing.T) {
 		ok     bool
 	}{
 		{"unchanged", func(resource.Object) {}, true},
-		{"unordered query enum", func(spec resource.Object) {
-			values, _, _ := spec.Obj("components").Obj("schemas").Obj("QueryWhereConditionArgs").Obj("properties").Obj("op").ArrayField("enum")
-			slices.Reverse(values)
-		}, true},
 		{"record field", func(spec resource.Object) {
 			spec.Obj("components").Obj("schemas").Obj("Person").Obj("properties")["unexpected_field"] = map[string]any{"type": "string"}
 		}, false},
 		{"operation", func(spec resource.Object) { delete(spec.Obj("paths").Obj("/api/people/"), "post") }, false},
 		{"description", func(spec resource.Object) { spec.Obj("info")["description"] = "changed" }, false},
-		{"enum member", func(spec resource.Object) {
-			op := spec.Obj("components").Obj("schemas").Obj("QueryWhereConditionArgs").Obj("properties").Obj("op")
-			values, _, _ := op.ArrayField("enum")
-			op["enum"] = append(values, "unexpected_operator")
+		{"query body field", func(spec resource.Object) {
+			spec.Obj("components").Obj("schemas").Obj("QueryBodyArgs").Obj("properties")["where"] = map[string]any{"type": "array"}
 		}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			expected, actual := pinnedOpenAPISchema(t), pinnedOpenAPISchema(t)
 			test.change(actual)
 			if err := compareOpenAPISchema(expected, actual); (err == nil) != test.ok {
-				t.Fatalf("schema drift accepted or harmless ordering rejected: %v", err)
+				t.Fatalf("schema drift accepted or an unchanged schema rejected: %v", err)
 			}
 		})
 	}

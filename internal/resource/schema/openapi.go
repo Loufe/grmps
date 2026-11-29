@@ -16,7 +16,7 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 )
 
-const OpenAPIVersion = "3.23.1"
+const OpenAPIVersion = "3.26.1"
 
 // GrampsVersion is the native Gramps release verified with OpenAPIVersion.
 const GrampsVersion = "6.0.8"

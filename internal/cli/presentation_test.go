@@ -22,7 +22,7 @@ func TestQueryTextPreservesUserAliases(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "synthetic-token")
-	selections := []any{"gender as gender_code", "given_name as source_raw"}
+	selections := []string{"gender as gender_code", "given_name as source_raw"}
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++

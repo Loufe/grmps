@@ -8,18 +8,19 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 )
 
+// IDQuery selects the handle and Gramps ID of each record whose ID is in ids.
+func IDQuery(ids []string) StructuredQuery {
+	return boundQuery("gramps_id in Env.IDS", Object{"IDS": StringArray(ids)}, "handle", "gramps_id")
+}
+
 func (l *Lookup) resolveIDBatch(ctx context.Context, kind Type, refs, ids, handles []string) error {
 	resolved := map[string]string{}
 	for chunk := range slices.Chunk(ids, 64) {
-		query := StructuredQuery{Select: []any{"handle", "gramps_id"}, Where: []Object{{"column": "gramps_id", "op": "in", "value": StringArray(chunk)}}, Limit: 1000, Count: false}
-		result, err := QueryRecords(ctx, l.client, kind, query, true, 0)
+		rows, err := queryEvery(ctx, l.client, kind, IDQuery(chunk))
 		if err != nil {
 			return err
 		}
-		if !result.Complete {
-			return fmt.Errorf("incomplete %s ID query", kind.Singular)
-		}
-		for _, row := range result.Items {
+		for _, row := range rows {
 			id, idOK := row["gramps_id"].(string)
 			handle, handleOK := row["handle"].(string)
 			if !idOK || !handleOK || !slices.Contains(chunk, id) {

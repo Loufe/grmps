@@ -222,7 +222,7 @@ func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 	name := t.Name
 	var listFlags readFlags
 	var paging pageFlags
-	var gql, oql, filter, rules, tag string
+	var filter, rules, tag string
 	list := &cobra.Command{
 		Use:     "list",
 		Short:   "List " + t.Singular + " records with totals and completeness",
@@ -236,10 +236,8 @@ func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 			}
 			read := paging.read(cmd, values)
 			read.fields = listFlags.keys
-			for key, value := range map[string]string{"gql": gql, "oql": oql, "filter": filter} {
-				if cmd.Flags().Changed(key) {
-					values.Set(key, value)
-				}
+			if cmd.Flags().Changed("filter") {
+				values.Set("filter", filter)
 			}
 			if cmd.Flags().Changed("filter-rules") {
 				body, err := readInput(cmd, rules)
@@ -278,7 +276,8 @@ func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 			var apiErr *gramps.APIError
 			if cmd.Flags().Changed("filter-rules") && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
 				// The server answers a rule its namespace lacks with a bare 404
-				// (filters.py:341-343; see the misleading-refusals server gap).
+				// (gramps-web-api v3.26.1 api/resources/filters.py:491-493; see
+				// the misleading-refusals server gap).
 				return fmt.Errorf("%w (a --filter-rules rule may be unavailable for its namespace; inspect filters rules %s)", err, name)
 			}
 			return err
@@ -286,8 +285,6 @@ func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 	}
 	listFlags.attach(list, true)
 	paging.attach(list, "records")
-	list.Flags().StringVar(&gql, "gql", "", "Gramps QL filter expression")
-	list.Flags().StringVar(&oql, "oql", "", "Object QL filter expression")
 	list.Flags().StringVar(&filter, "filter", "", "Name of a saved Gramps filter")
 	inputFlag(list, &rules, "filter-rules", "Inline filter object, @FILE or @-")
 	list.Flags().StringVar(&tag, "tag", "", "Filter by tag name")

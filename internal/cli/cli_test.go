@@ -182,11 +182,11 @@ func TestRecordCommandsAndSearch(t *testing.T) {
 	}))
 	defer srv.Close()
 	base := []string{"--url", srv.URL, "--config", filepath.Join(t.TempDir(), "missing.json")}
-	out, _, err := execute(t, "", append(base, "people", "list", "--result", "record", "--page", "2", "--page-size", "5", "--gql", `primary_name.first_name ~ José`, "-q", "sort=surname,gramps_id")...)
+	out, _, err := execute(t, "", append(base, "people", "list", "--result", "record", "--page", "2", "--page-size", "5", "-q", "sort=surname,gramps_id")...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if path != "/api/people/" || query.Get("page") != "2" || query.Get("pagesize") != "5" || query.Get("sort") != "surname,gramps_id" || query.Get("gql") != `primary_name.first_name ~ José` {
+	if path != "/api/people/" || query.Get("page") != "2" || query.Get("pagesize") != "5" || query.Get("sort") != "surname,gramps_id" {
 		t.Fatalf("incorrect list request: %s %v", path, query)
 	}
 	if !strings.Contains(out, "9007199254740993") {

@@ -275,8 +275,8 @@ func (s *Server) index(collection, handle string) int {
 	return slices.IndexFunc(s.records[collection], func(r resource.Object) bool { return r.Str("handle") == handle })
 }
 
-// failure answers in the server's error shape (gramps-web-api v3.23.1
-// api/util.py abort_with_message).
+// failure answers in the server's error shape (gramps-web-api v3.26.1
+// api/util.py:721-740 abort_with_message).
 func (s *Server) failure(w http.ResponseWriter, status int, message string) {
 	s.respond(w, status, resource.Object{"error": map[string]any{"code": status, "message": message}})
 }

@@ -8,7 +8,7 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 )
 
-const NativeQueryModelVersion = "0.5.4"
+const NativeQueryModelVersion = "0.5.20"
 
 //go:embed query_model.json
 var queryModelJSON []byte
@@ -37,6 +37,6 @@ func Query(kind Kind) (map[string]any, error) {
 	return map[string]any{
 		"resource": kind.Name, "native_type": kind.Singular,
 		"api_version": model["api_version"], "gramps_version": model["gramps_version"], "query_model_version": model["query_model_version"],
-		"columns": record["columns"], "relationships": record["relationships"], "collections": record["collections"], "operators": model["operators"],
+		"columns": record["columns"], "relationships": record["relationships"], "collections": record["collections"],
 	}, nil
 }

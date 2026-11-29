@@ -4,6 +4,7 @@ package grampsconformance
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -156,20 +157,46 @@ func checkList(t *testing.T, response *gramps.Response, total string, handles []
 	}
 }
 
+// query pages through the identity query of every type with Gramps IDs and
+// reads family memberships, as grmps sends both.
 func query(t *testing.T, client server) {
-	create(t, client, "people", "Person", "conformance-q2", `{"handle":"conformance-q2","gramps_id":"I9002"}`)
-	create(t, client, "people", "Person", "conformance-q1", `{"handle":"conformance-q1","gramps_id":"I9001"}`)
-	create(t, client, "people", "Person", "conformance-q3", `{"handle":"conformance-q3","gramps_id":"I9003"}`)
-	const input = `{"select":["handle","gramps_id"],"where":[{"column":"gramps_id","op":"in","value":["I9002","I9001"]}],"limit":1`
-	request := gramps.Request{Method: http.MethodPost, Path: "people/query/", Body: []byte(input + "}")}
-	checkQuery(t, client, request, "conformance-q1", "I9001", "conformance-q1", "")
-	request.Body = []byte(input + `,"after":"conformance-q1","count":true}`)
-	checkQuery(t, client, request, "conformance-q2", "I9002", "", "2")
+	var records []string
+	for _, kind := range resource.Types {
+		for _, n := range []string{"2", "1", "3"} {
+			if kind.HasIDs() {
+				records = append(records, fmt.Sprintf(`{"_class":%q,"handle":"conformance-%s-q%s","gramps_id":"Q900%s"}`, resource.Class(kind), kind.Name, n, n))
+			}
+		}
+	}
+	send(t, client, gramps.Request{Method: http.MethodPost, Path: "objects/", Body: []byte("[" + strings.Join(records, ",") + "]")}, http.StatusCreated)
+	for _, kind := range resource.Types {
+		if !kind.HasIDs() {
+			continue
+		}
+		t.Run(kind.Name, func(t *testing.T) {
+			handle := "conformance-" + kind.Name + "-q"
+			page := resource.IDQuery([]string{"Q9002", "Q9001"})
+			page.Limit = 1
+			checkQuery(t, client, kind, page, handle+"1", "Q9001", handle+"1", "")
+			page.After, page.Count = handle+"1", true
+			checkQuery(t, client, kind, page, handle+"2", "Q9002", "", "2")
+		})
+	}
+	send(t, client, gramps.Request{Method: http.MethodPost, Path: "objects/", Body: []byte(`[{"_class":"Person","handle":"conformance-parent"},{"_class":"Person","handle":"conformance-child"},{"_class":"Person","handle":"conformance-other"}]`)}, http.StatusCreated)
+	send(t, client, gramps.Request{Method: http.MethodPost, Path: "objects/", Body: []byte(`[{"_class":"Family","handle":"conformance-f1","mother_handle":"conformance-parent"},{"_class":"Family","handle":"conformance-f2","child_ref_list":[{"_class":"ChildRef","ref":"conformance-child"}]},{"_class":"Family","handle":"conformance-f3","father_handle":"conformance-other"}]`)}, http.StatusCreated)
+	families, err := resource.FamiliesForPeople(t.Context(), client.writer.Client(), []string{"conformance-child", "conformance-parent"})
+	if err != nil || len(families) != 2 || families[0].Str("handle") != "conformance-f1" || families[1].Str("handle") != "conformance-f2" {
+		t.Errorf("wrong family memberships: %v, %v", families, err)
+	}
 }
 
-func checkQuery(t *testing.T, client server, request gramps.Request, handle, id, cursor, total string) {
+func checkQuery(t *testing.T, client server, kind resource.Type, query resource.StructuredQuery, handle, id, cursor, total string) {
 	t.Helper()
-	response := send(t, client, request, http.StatusOK)
+	body, err := resource.Encode(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := send(t, client, gramps.Request{Method: http.MethodPost, Path: kind.Name + "/query/", Body: body}, http.StatusOK)
 	result := decode[resource.Object](t, response)
 	items := resource.List(result["items"])
 	if len(items) != 1 || len(items[0]) != 2 || items[0].Str("handle") != handle || items[0].Str("gramps_id") != id {
@@ -266,6 +293,10 @@ func failures(t *testing.T, client server) {
 			`{"error":{"code":400,"message":"Error while processing object: $: unknown Person keys: 'invented'"}}`},
 		{"invalid query limit", "POST", "people/query/", `{"limit":0}`, 422,
 			`{"error":{"code":422,"message":"json: limit: Must be greater than or equal to 1 and less than or equal to 1000.","messages":{"json":{"limit":["Must be greater than or equal to 1 and less than or equal to 1000."]}}}}`},
+		{"structured query condition", "POST", "people/query/", `{"where":[{"column":"gramps_id","op":"eq","value":"I1"}]}`, 422,
+			`{"error":{"code":422,"message":"json: where: Unknown field.","messages":{"json":{"where":["Unknown field."]}}}}`},
+		{"unbound query value", "POST", "people/query/", `{"select":["handle"],"where_expr":"gramps_id in Env.IDS"}`, 422,
+			`{"error":{"code":422,"message":"Invalid 'where_expr'","type":"invalid_query","messages":{"json":{"where_expr":["unknown Env value: Env.IDS (known: none)"]}}}}`},
 		{"unknown history class", "GET", "transactions/history/objects/person/conformance-error", "", 422,
 			`{"error":{"code":422,"message":"Unknown object class: person"}}`},
 		{"unknown transaction", "GET", "transactions/history/999999", "", 404,

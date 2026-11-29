@@ -18,8 +18,8 @@ import tempfile
 
 PINS = {
     "gramps": "6.0.8",
-    "gramps-webapi": "3.23.1",
-    "gramps-object-query-language": "0.5.4",
+    "gramps-webapi": "3.26.1",
+    "gramps-object-query-language": "0.5.20",
 }
 
 
@@ -75,13 +75,6 @@ def schema():
 
     if spec["info"]["version"] != PINS["gramps-webapi"]:
         raise SystemExit("native OpenAPI version does not match the pinned API")
-    return normalize(spec)
-
-
-def normalize(spec):
-    # The native validator uses list(VALID_LEAF_OPS), a Python set. Enum order
-    # has no schema meaning; normalize only this known nondeterministic array.
-    spec["components"]["schemas"]["QueryWhereConditionArgs"]["properties"]["op"]["enum"].sort()
     return spec
 
 

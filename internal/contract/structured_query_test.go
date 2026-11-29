@@ -32,18 +32,17 @@ func TestStructuredQueryContract(t *testing.T) {
 	if query.Str("total") != "2" || query.Str("pages") != "2" || len(items) != 2 || items[0].Str("birthplace") != "London" || items[0].Str("events") != "2" {
 		t.Fatal("native joins, aggregate or pagination changed", query)
 	}
-	filtered := s.command(t, "", "people", "query", "--input", `{"select":["handle",{"count_of":{"relationship":"events"},"as":"events"}],"where":[{"or":[{"column":{"count_of":{"relationship":"events"}},"op":"gte","value":2},{"exists":{"relationship":"notes"}}]}]}`)
+	filtered := s.command(t, "", "people", "query", "--select", "handle", "--select", "count(events) as events", "--where-expr", "count(events) >= 2 or exists(notes)")
 	if filtered.Str("total") != "1" || resource.List(filtered["items"])[0].Str("handle") != person.Str("handle") {
-		t.Fatal("native structured conditions changed", filtered)
+		t.Fatal("native GOQL conditions changed", filtered)
 	}
 	for _, test := range []struct {
 		name, input, total string
 		flags              []string
 	}{
-		{"array replaces expression", `{"where_expr":"surname == 'Jones'"}`, "2", []string{"--where", `[{"column":"surname","op":"eq","value":"Smith"}]`}},
-		{"expression replaces array", `{"where":[{"column":"surname","op":"eq","value":"Jones"}]}`, "2", []string{"--where-expr", "surname == 'Smith'"}},
-		{"empty array clears expression", `{"where_expr":"surname == 'Jones'"}`, "3", []string{"--where", `[]`}},
-		{"empty array clears array", `{"where":[{"column":"surname","op":"eq","value":"Jones"}]}`, "3", []string{"--where", `[]`}},
+		{"expression replaces input", `{"where_expr":"surname == 'Jones'"}`, "2", []string{"--where-expr", "surname == 'Smith'"}},
+		{"empty expression clears input", `{"where_expr":"surname == 'Jones'"}`, "3", []string{"--where-expr", ""}},
+		{"input binds env", `{"where_expr":"surname == Env.SURNAME","env":{"SURNAME":"Smith"}}`, "2", nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			args := []string{"people", "query", "--select", "handle", "--input", test.input}

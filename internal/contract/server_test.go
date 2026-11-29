@@ -23,7 +23,7 @@ import (
 )
 
 // The manifest digest pins both supported architectures of API 3.23.1.
-const serverImage = "docker.io/dmstraub/gramps-webapi:v3.23.1@sha256:c11888a3cd4f8b4681bec6fba0d971df2b2310dbdd07fef1b4780e9e73b52fba"
+const serverImage = "docker.io/dmstraub/gramps-webapi:v3.26.1@sha256:12c5e6404bc9f61a98f4e400bb006438221141625fe2716c91606cf0dd9ccaa2"
 
 // The queued profile keeps its filesystem broker, result database and worker
 // PID inside the container, so no host directory is mounted.

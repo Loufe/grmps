@@ -135,7 +135,7 @@ func TestRealInputAmbiguityAndStaleSelectorsHaveJSONDomainCodes(t *testing.T) {
 		{[]string{"people", "get", "I1"}, "ambiguous"},
 		{[]string{"people", "edit-item", "handle:first", "--list", "urls", "--select", stale, "--set", "path=changed"}, "stale_review"},
 		{[]string{"people", "add-item", "handle:first", "--list", "urls", "--set", "private=true"}, "invalid_input"},
-		{[]string{"people", "query", "--where", "null"}, "invalid_input"},
+		{[]string{"people", "query", "--input", "null"}, "invalid_input"},
 		{[]string{"server-job", "wait", "native-job", "--max-wait", "0s"}, "invalid_input"},
 		{[]string{"server-job", "wait", "native-job", "--poll-interval", "0s"}, "invalid_input"},
 		{[]string{"people", "get"}, "invalid_input"},
