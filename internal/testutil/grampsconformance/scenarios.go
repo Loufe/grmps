@@ -4,6 +4,7 @@ package grampsconformance
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -105,7 +106,8 @@ func records(t *testing.T, client server) {
 	if created.Str("gramps_id") == "" || created.Obj("text").Str("string") != "\ttext\n" || created.Obj("text").Str("_class") != "StyledText" {
 		t.Errorf("created note lost native fields: %v", created)
 	}
-	got := decode[resource.Object](t, get(t, client, path, nil))
+	read := get(t, client, path, nil)
+	got := decode[resource.Object](t, read)
 	if got.Str("gramps_id") != created.Str("gramps_id") || got.Obj("text").Str("string") != "\ttext\n" || got["_class"] != nil {
 		t.Errorf("read did not return the rendered stored note: %v", got)
 	}
@@ -115,6 +117,18 @@ func records(t *testing.T, client server) {
 	if got.Obj("text").Str("string") != "Edited" || edited.Obj("old").Obj("text").Str("string") != "\ttext\n" || edited.Obj("new").Obj("text").Str("string") != "Edited" {
 		t.Errorf("update lost the old or new note: %v, %v", edited, got)
 	}
+	// A plain read's ETag is the validator an update checks.
+	_, err := client.do(t, gramps.Request{Method: http.MethodPut, Path: path, Body: []byte(update), IfMatch: read.Header.Get("ETag")})
+	var stale *gramps.APIError
+	if read.Header.Get("ETag") == "" || !errors.As(err, &stale) || stale.StatusCode != http.StatusPreconditionFailed || stale.Message != "Resource does not match provided ETag" {
+		t.Errorf("an update with a superseded ETag was not refused: %v", err)
+	}
+	// Any other read's ETag hashes its body, which an update refuses.
+	_, err = client.do(t, gramps.Request{Method: http.MethodPut, Path: path, Body: []byte(update), IfMatch: get(t, client, path, url.Values{"backlinks": {"true"}}).Header.Get("ETag")})
+	if !errors.As(err, &stale) || stale.StatusCode != http.StatusPreconditionFailed {
+		t.Errorf("an update with a projected read's ETag was not refused: %v", err)
+	}
+	send(t, client, gramps.Request{Method: http.MethodPut, Path: path, Body: []byte(update), IfMatch: get(t, client, path, nil).Header.Get("ETag")}, http.StatusOK)
 	deleted := writeRecord(t, client, http.MethodDelete, path, "", http.StatusOK, "Note", "delete", "conformance-note")
 	if deleted.Obj("old").Obj("text").Str("string") != "Edited" || deleted["new"] != nil {
 		t.Errorf("wrong deleted state: %v", deleted)
@@ -124,12 +138,13 @@ func records(t *testing.T, client server) {
 
 func list(t *testing.T, client server) {
 	create(t, client, "tags", "Tag", "conformance-tag", `{"handle":"conformance-tag","name":"Conformance","color":"#000000","priority":0}`)
-	// The titles sort differently from either insertion order or handle order.
+	// Lists are ordered by Gramps ID, which sorts differently from insertion,
+	// handle and title order.
 	for _, source := range []struct{ handle, body string }{
-		{"conformance-s2", `{"handle":"conformance-s2","title":"Third","tag_list":["conformance-tag"]}`},
-		{"conformance-s3", `{"handle":"conformance-s3","title":"First","tag_list":["conformance-tag"]}`},
-		{"conformance-s1", `{"handle":"conformance-s1","title":"Second","tag_list":["conformance-tag"]}`},
-		{"conformance-s4", `{"handle":"conformance-s4","title":"Ordinary source"}`},
+		{"conformance-s2", `{"handle":"conformance-s2","gramps_id":"C0003","title":"First","tag_list":["conformance-tag"]}`},
+		{"conformance-s3", `{"handle":"conformance-s3","gramps_id":"C0001","title":"Third","tag_list":["conformance-tag"]}`},
+		{"conformance-s1", `{"handle":"conformance-s1","gramps_id":"C0002","title":"Second","tag_list":["conformance-tag"]}`},
+		{"conformance-s4", `{"handle":"conformance-s4","gramps_id":"C0004","title":"Ordinary source"}`},
 	} {
 		create(t, client, "sources", "Source", source.handle, source.body)
 	}
@@ -139,6 +154,12 @@ func list(t *testing.T, client server) {
 	checkList(t, get(t, client, "sources/", params), "3", []string{"conformance-s1"})
 	params.Set("page", "4")
 	checkList(t, get(t, client, "sources/", params), "3", nil)
+	// An unknown keys field is dropped, not refused (gramps-web-api v3.26.1
+	// api/resources/emit.py:122,136); readFlags.checkKeys refuses it first.
+	unknown := get(t, client, "sources/", url.Values{"keys": {"invented"}, "page": {"1"}, "pagesize": {"1"}})
+	if rows := decode[[]resource.Object](t, unknown); len(rows) != 1 || len(rows[0]) != 0 {
+		t.Errorf("an unknown keys field no longer returns empty records: %s", unknown.Body)
+	}
 }
 
 func checkList(t *testing.T, response *gramps.Response, total string, handles []string) {
@@ -156,20 +177,46 @@ func checkList(t *testing.T, response *gramps.Response, total string, handles []
 	}
 }
 
+// query pages through the identity query of every type with Gramps IDs and
+// reads family memberships, as grmps sends both.
 func query(t *testing.T, client server) {
-	create(t, client, "people", "Person", "conformance-q2", `{"handle":"conformance-q2","gramps_id":"I9002"}`)
-	create(t, client, "people", "Person", "conformance-q1", `{"handle":"conformance-q1","gramps_id":"I9001"}`)
-	create(t, client, "people", "Person", "conformance-q3", `{"handle":"conformance-q3","gramps_id":"I9003"}`)
-	const input = `{"select":["handle","gramps_id"],"where":[{"column":"gramps_id","op":"in","value":["I9002","I9001"]}],"limit":1`
-	request := gramps.Request{Method: http.MethodPost, Path: "people/query/", Body: []byte(input + "}")}
-	checkQuery(t, client, request, "conformance-q1", "I9001", "conformance-q1", "")
-	request.Body = []byte(input + `,"after":"conformance-q1","count":true}`)
-	checkQuery(t, client, request, "conformance-q2", "I9002", "", "2")
+	var records []string
+	for _, kind := range resource.Types {
+		for _, n := range []string{"2", "1", "3"} {
+			if kind.HasIDs() {
+				records = append(records, fmt.Sprintf(`{"_class":%q,"handle":"conformance-%s-q%s","gramps_id":"Q900%s"}`, resource.Class(kind), kind.Name, n, n))
+			}
+		}
+	}
+	send(t, client, gramps.Request{Method: http.MethodPost, Path: "objects/", Body: []byte("[" + strings.Join(records, ",") + "]")}, http.StatusCreated)
+	for _, kind := range resource.Types {
+		if !kind.HasIDs() {
+			continue
+		}
+		t.Run(kind.Name, func(t *testing.T) {
+			handle := "conformance-" + kind.Name + "-q"
+			page := resource.IDQuery([]string{"Q9002", "Q9001"})
+			page.Limit = 1
+			checkQuery(t, client, kind, page, handle+"1", "Q9001", handle+"1", "")
+			page.After, page.Count = handle+"1", true
+			checkQuery(t, client, kind, page, handle+"2", "Q9002", "", "2")
+		})
+	}
+	send(t, client, gramps.Request{Method: http.MethodPost, Path: "objects/", Body: []byte(`[{"_class":"Person","handle":"conformance-parent"},{"_class":"Person","handle":"conformance-child"},{"_class":"Person","handle":"conformance-other"}]`)}, http.StatusCreated)
+	send(t, client, gramps.Request{Method: http.MethodPost, Path: "objects/", Body: []byte(`[{"_class":"Family","handle":"conformance-f1","mother_handle":"conformance-parent"},{"_class":"Family","handle":"conformance-f2","child_ref_list":[{"_class":"ChildRef","ref":"conformance-child"}]},{"_class":"Family","handle":"conformance-f3","father_handle":"conformance-other"}]`)}, http.StatusCreated)
+	families, err := resource.FamiliesForPeople(t.Context(), client.writer.Client(), []string{"conformance-child", "conformance-parent"})
+	if err != nil || len(families) != 2 || families[0].Str("handle") != "conformance-f1" || families[1].Str("handle") != "conformance-f2" {
+		t.Errorf("wrong family memberships: %v, %v", families, err)
+	}
 }
 
-func checkQuery(t *testing.T, client server, request gramps.Request, handle, id, cursor, total string) {
+func checkQuery(t *testing.T, client server, kind resource.Type, query resource.StructuredQuery, handle, id, cursor, total string) {
 	t.Helper()
-	response := send(t, client, request, http.StatusOK)
+	body, err := resource.Encode(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := send(t, client, gramps.Request{Method: http.MethodPost, Path: kind.Name + "/query/", Body: body}, http.StatusOK)
 	result := decode[resource.Object](t, response)
 	items := resource.List(result["items"])
 	if len(items) != 1 || len(items[0]) != 2 || items[0].Str("handle") != handle || items[0].Str("gramps_id") != id {
@@ -209,9 +256,9 @@ func history(t *testing.T, client server) {
 	if len(changes) != 2 || object.Header.Get("X-Total-Count") != "2" || changes[0].Str("trans_type") != "0" || changes[1].Str("transaction_id") != rows[0].Str("id") || changes[1].Obj("old_data").Str("gender") != "1" || changes[1].Obj("new_data").Str("gender") != "0" {
 		t.Fatalf("object history lost the changes or their order: %s", object.Body)
 	}
-	add := decode[resource.Object](t, get(t, client, listPath+changes[0].Str("transaction_id"), url.Values{"new": {"true"}}))
+	add := decode[resource.Object](t, get(t, client, listPath+changes[0].Str("transaction_id"), url.Values{"old": {"true"}, "new": {"true"}}))
 	changes = resource.List(add["changes"])
-	if add.Str("id") == "" || add["description"] != nil || len(changes) != 1 || changes[0].Obj("new_data").Str("gramps_id") != "I9101" || changes[0]["old_data"] != nil {
+	if old, ok := changes[0]["old_data"].(map[string]any); add.Str("id") == "" || add["description"] != nil || len(changes) != 1 || changes[0].Obj("new_data").Str("gramps_id") != "I9101" || !ok || len(old) != 0 {
 		t.Errorf("wrong create transaction state: %v", add)
 	}
 }
@@ -266,6 +313,10 @@ func failures(t *testing.T, client server) {
 			`{"error":{"code":400,"message":"Error while processing object: $: unknown Person keys: 'invented'"}}`},
 		{"invalid query limit", "POST", "people/query/", `{"limit":0}`, 422,
 			`{"error":{"code":422,"message":"json: limit: Must be greater than or equal to 1 and less than or equal to 1000.","messages":{"json":{"limit":["Must be greater than or equal to 1 and less than or equal to 1000."]}}}}`},
+		{"structured query condition", "POST", "people/query/", `{"where":[{"column":"gramps_id","op":"eq","value":"I1"}]}`, 422,
+			`{"error":{"code":422,"message":"json: where: Unknown field.","messages":{"json":{"where":["Unknown field."]}}}}`},
+		{"unbound query value", "POST", "people/query/", `{"select":["handle"],"where_expr":"gramps_id in Env.IDS"}`, 422,
+			`{"error":{"code":422,"message":"Invalid 'where_expr'","type":"invalid_query","messages":{"json":{"where_expr":["unknown Env value: Env.IDS (known: none)"]}}}}`},
 		{"unknown history class", "GET", "transactions/history/objects/person/conformance-error", "", 422,
 			`{"error":{"code":422,"message":"Unknown object class: person"}}`},
 		{"unknown transaction", "GET", "transactions/history/999999", "", 404,

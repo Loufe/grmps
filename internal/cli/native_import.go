@@ -24,13 +24,15 @@ const syncApplyHelp = "FILE is the transaction list produced by the Gramps deskt
 
 const syncApplyExample = "  grmps sync apply changes.json --target-tree TREE_UUID --baseline 1234 --dry-run"
 
-const mediaImportArchiveHelp = nativeImportHelp + "\n\nOnly media records whose file is missing are filled, matched by MD5 checksum or, without one, by stored path; existing files are kept. The server offers no preview, so --dry-run shows the CLI's own plan, and restored files are checked by SHA-256 and length."
+const mediaImportArchiveHelp = nativeImportHelp + "\n\nRecords missing their file are filled, matched by MD5 checksum or, without one, by path or else by a file name unique on both sides, which becomes the record's path unless a different file is stored there. The server offers no preview, so --dry-run shows the CLI's plan; restored files are checked by SHA-256 and length."
 
 const mediaImportArchiveExample = "  grmps media import-archive media.zip --target-tree TREE_UUID --dry-run\n  grmps media import-archive media.zip --target-tree TREE_UUID --expect REVIEW_HASH --receipt archive-receipt.json"
 
 func (a *app) nativeImportCommand(operation string) *cobra.Command {
 	opts := native.ImportOptions{Input: native.ImportInput{Operation: operation}}
-	cmd := pathArgument(&cobra.Command{
+	// A server job over a whole file is finished with its receipt, which an
+	// assistant has no commands for.
+	cmd := terminalOnly(pathArgument(&cobra.Command{
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"write": "true"},
 		Long:        nativeImportHelp,
@@ -46,7 +48,7 @@ func (a *app) nativeImportCommand(operation string) *cobra.Command {
 				return native.Import(ctx, runtime, opts)
 			})
 		},
-	}, 0, completeFile)
+	}, 0, completeFile))
 	switch operation {
 	case "restore":
 		cmd.Use, cmd.Short, opts.Input.Extension = "restore FILE", "Replace every record in the tree with a Gramps XML backup", "gramps"
@@ -73,7 +75,7 @@ func (a *app) nativeImportCommand(operation string) *cobra.Command {
 	cmd.Flags().StringVar(&opts.Input.TargetTree, "target-tree", "", "Active tree UUID, given exactly")
 	requireFlags(cmd, "target-tree")
 	nativeWriteFlags(cmd, &opts, "Preview the changes without writing")
-	directoryFlag(cmd, &opts.Staging, "staging-dir", "Volume/directory for immutable upload snapshots (default system temporary directory)")
+	pathFlag(cmd, cmd.Flags(), &opts.Staging, "staging-dir", "Volume/directory for immutable upload snapshots (default system temporary directory)", completeDirectory, pathSave)
 	return cmd
 }
 
@@ -111,7 +113,7 @@ func inspectReceipt(ctx context.Context, path string, raw bool) (any, error) {
 	if err != nil || raw {
 		return receipt, err
 	}
-	return receipt.Summary()
+	return receipt.Summary(), nil
 }
 
 const nativeVerifyHelp = "Follows the job in the receipt and checks the resulting records; it never sends the change again. Once the checks pass, later writes are unblocked. If the receipt has no job ID, check the server's jobs first and pass --no-active-job."
@@ -122,7 +124,7 @@ func (a *app) nativeVerifyCommand() *cobra.Command {
 	var opts job.NativeOptions
 	var file string
 	var noActive bool
-	verify := pathArgument(&cobra.Command{
+	verify := savedArgument(&cobra.Command{
 		Use:         "verify FILE",
 		Short:       "Check that an interrupted import, restore or sync finished correctly",
 		Args:        cobra.ExactArgs(1),
@@ -137,7 +139,7 @@ func (a *app) nativeVerifyCommand() *cobra.Command {
 				return native.RecoverImport(ctx, runtime, args[0], file, noActive, opts)
 			})
 		},
-	}, 0, completeFile)
+	}, completeFile)
 	jobFlags(verify, &opts, phasedJobHelp(true))
 	fileFlag(verify, &file, "file", "Unchanged original backup at a moved path (restore verification only)")
 	verify.Flags().BoolVar(&noActive, "no-active-job", false, "Confirm you checked the server's jobs and no job without a recorded ID remains")

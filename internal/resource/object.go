@@ -175,18 +175,8 @@ func EncodeText(value any) (string, error) {
 	return strings.TrimSuffix(string(body), "\n"), err
 }
 
-// encoding is encoding/json's behaviour, which every saved file and server record keeps, without HTML escaping and refusing duplicate member names. Through encoding/json/v2 it also honours the embed tag option, which composes a document from struct fields and the members of a raw or map value.
-var encoding = jsonv2.JoinOptions(json.DefaultOptionsV1(), jsontext.EscapeForHTML(false), jsontext.AllowDuplicateNames(false))
-
 // Encode writes JSON with a trailing newline: maps with sorted keys, structs in field declaration order.
-func Encode(value any) ([]byte, error) {
-	var out bytes.Buffer
-	if err := jsonv2.MarshalWrite(&out, value, encoding); err != nil {
-		return nil, err
-	}
-	out.WriteByte('\n')
-	return out.Bytes(), nil
-}
+func Encode(value any) ([]byte, error) { return jsoninput.Encode(value) }
 
 // Digest is the lowercase hex SHA-256 of a value's canonical JSON: its Encode bytes with every object's members sorted, trailing newline included. A struct and the Object with the same members share a digest, so a document can change its Go type or field order without changing the review hashes, item selectors and audit keys compared across invocations.
 func Digest(value any) (string, error) {
@@ -256,7 +246,7 @@ func canonicalString(value []byte) ([]byte, bool) {
 	if err != nil {
 		return nil, false
 	}
-	quoted, err := jsonv2.Marshal(string(text), encoding)
+	quoted, err := jsonv2.Marshal(string(text), jsoninput.Encoding)
 	return text, err == nil && bytes.Equal(quoted, value)
 }
 

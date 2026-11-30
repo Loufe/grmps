@@ -22,6 +22,9 @@ func TestSyncTokenCommandsNeverExposeNativeSecrets(t *testing.T) {
 	const secret = "synthetic-native-sync-secret"
 	writes := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/users/-/":

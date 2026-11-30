@@ -26,6 +26,9 @@ func TestMediaReplacementAuthorizesOverwriteAndKeepsRecoveryBackup(t *testing.T)
 	record := resource.Object{"handle": "abc", "gramps_id": "O1", "path": "old.txt", "mime": "text/plain", "checksum": hex.EncodeToString(sum[:]), "desc": "Retained caption"}
 	requests, puts := 0, 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/users/-/":
@@ -77,5 +80,10 @@ func TestMediaReplacementAuthorizesOverwriteAndKeepsRecoveryBackup(t *testing.T)
 	}
 	if _, _, err := execute(t, "", append(append(append([]string{}, base...), expect...), "--overwrite", "--backup", backup)...); err == nil || puts != 1 {
 		t.Fatal("existing recovery backup overwritten or replacement sent", err, puts)
+	}
+	textBackup := backup + ".retry"
+	out, _, err = execute(t, "", append(append(append([]string{}, base...), expect...), "--overwrite", "--backup", textBackup, "--format", "text")...)
+	if err == nil || !strings.Contains(out, "Previous media: O1 Retained caption") || !strings.Contains(out, textBackup+".json") || puts != 2 {
+		t.Fatal("replacement failure lost recovery details in text", out, err, puts)
 	}
 }

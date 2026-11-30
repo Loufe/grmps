@@ -31,6 +31,9 @@ func TestNamedAccountsKeepLoginRefreshAndLogoutSeparate(t *testing.T) {
 	}
 	var requests []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		switch r.URL.Path {
 		case "/api/token/":
 			var credentials map[string]string
@@ -166,6 +169,9 @@ func TestRecordCommandsAndSearch(t *testing.T) {
 	var path string
 	var query url.Values
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		path, query = r.URL.Path, r.URL.Query()
 		if r.Header.Get("Authorization") != "Bearer external-token" {
 			t.Error("missing token")
@@ -182,11 +188,11 @@ func TestRecordCommandsAndSearch(t *testing.T) {
 	}))
 	defer srv.Close()
 	base := []string{"--url", srv.URL, "--config", filepath.Join(t.TempDir(), "missing.json")}
-	out, _, err := execute(t, "", append(base, "people", "list", "--result", "record", "--page", "2", "--page-size", "5", "--gql", `primary_name.first_name ~ José`, "-q", "sort=surname,gramps_id")...)
+	out, _, err := execute(t, "", append(base, "people", "list", "--result", "record", "--page", "2", "--page-size", "5", "-q", "sort=surname,gramps_id")...)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if path != "/api/people/" || query.Get("page") != "2" || query.Get("pagesize") != "5" || query.Get("sort") != "surname,gramps_id" || query.Get("gql") != `primary_name.first_name ~ José` {
+	if path != "/api/people/" || query.Get("page") != "2" || query.Get("pagesize") != "5" || query.Get("sort") != "surname,gramps_id" {
 		t.Fatalf("incorrect list request: %s %v", path, query)
 	}
 	if !strings.Contains(out, "9007199254740993") {
@@ -213,6 +219,9 @@ func TestLoginPersistsAndStatusDoesNotPrintTokens(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path != "/api/token/" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -255,6 +264,9 @@ func TestGenericAPI(t *testing.T) {
 	cleanEnvironment(t)
 	var method, body, authorization string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		method, authorization = r.Method, r.Header.Get("Authorization")
 		var buffer bytes.Buffer
 		testcheck.Check(t).Result(buffer.ReadFrom(r.Body))
@@ -283,6 +295,9 @@ func TestRefreshPersistsAcrossCLIInvocations(t *testing.T) {
 	cleanEnvironment(t)
 	refreshes := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path == "/api/token/refresh/" {
 			refreshes++
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"renewed"}`))
@@ -343,6 +358,9 @@ func TestCLIRequestsUseSuppliedVersion(t *testing.T) {
 	cleanEnvironment(t)
 	const version = "v1.2.3-4-gabcdef"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if got := r.Header.Get("User-Agent"); got != "grmps/"+version {
 			t.Errorf("User-Agent = %q; want grmps/%s", got, version)
 		}

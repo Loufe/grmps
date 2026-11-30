@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -12,7 +13,6 @@ import (
 	"github.com/Loufe/grmps/internal/audit"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
-	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/schema"
 
@@ -22,7 +22,9 @@ import (
 // readFlags share one projection vocabulary: --keys selects stored fields
 // (dotted paths reach nested ones), --omit-keys drops top-level fields,
 // --profile adds readable profile sections and --extend adds linked records.
+// kind is the record type whose fields --keys selects.
 type readFlags struct {
+	kind      resource.Type
 	keys      []string
 	query     []string
 	profile   string
@@ -35,7 +37,7 @@ func (f *readFlags) attach(cmd *cobra.Command, record bool) {
 	cmd.Flags().StringArrayVarP(&f.query, "query", "q", nil, "API query parameter KEY=VALUE (repeatable)")
 	cmd.Flags().StringVar(&f.profile, "profile", "", "Add the API's readable profile sections, comma-separated (e.g. self,families or all)")
 	if record {
-		keysFlag(cmd, &f.keys)
+		cmd.Flags().StringSliceVar(&f.keys, "keys", nil, "Return only these record fields, comma-separated; dotted paths select nested fields, including inside arrays; unknown top-level fields are refused")
 		cmd.Flags().StringVar(&f.omitKeys, "omit-keys", "", "Omit these top-level fields, comma-separated")
 		cmd.MarkFlagsMutuallyExclusive("keys", "omit-keys")
 		cmd.Flags().StringVar(&f.extend, "extend", "", "Include linked records, comma-separated (or all)")
@@ -43,25 +45,32 @@ func (f *readFlags) attach(cmd *cobra.Command, record bool) {
 	}
 }
 
-func keysFlag(cmd *cobra.Command, keys *[]string) {
-	cmd.Flags().StringSliceVar(keys, "keys", nil, "Return only these fields, comma-separated; dotted paths select nested fields, including inside arrays; counts and completeness are kept")
-}
-
-// projectKeys applies --keys to value, keeping its counts and completeness.
-func projectKeys(value resource.Object, fields []string) (resource.Object, error) {
-	if len(fields) == 0 {
-		return value, nil
+// checkKeys refuses, before any request, a --keys field the read in values
+// cannot return: the server answers one with records that lack it, empty when
+// it was the only field (gramps-web-api v3.26.1 api/resources/emit.py:122,136;
+// see the misleading-refusals server gap). That covers a response section
+// whose parameter the read does not set.
+func (f *readFlags) checkKeys(values url.Values) error {
+	if len(f.keys) == 0 {
+		return nil
 	}
-	projected, err := resource.Project(value, fields)
+	if _, err := resource.Project(resource.Object{}, f.keys); err != nil {
+		return err
+	}
+	fields, err := schema.ReadFields(f.kind.Kind())
 	if err != nil {
-		return nil, err
+		return err
 	}
-	for _, key := range []string{"count", "total", "scope_total", "native_total", "complete", "scope_complete", "boundary", "section_status", "sections_complete"} {
-		if item, ok := value[key]; ok {
-			projected[key] = item
+	for _, field := range f.keys {
+		root, _, _ := strings.Cut(field, ".")
+		if !slices.Contains(fields, root) {
+			return fault.InvalidInput(fmt.Errorf("--keys field %q is not a %s field; valid fields: %s", root, f.kind.Singular, strings.Join(fields, ", ")))
+		}
+		if parameter, section := schema.RequestedSections[root]; section && slices.Contains([]string{"", "false", "0"}, values.Get(parameter)) {
+			return fault.InvalidInput(fmt.Errorf("--keys field %q comes back only when the read sets %s; add its flag or --query %s=VALUE", root, parameter, parameter))
 		}
 	}
-	return projected, nil
+	return nil
 }
 
 func (f *readFlags) values(cmd *cobra.Command) (url.Values, error) {
@@ -77,10 +86,10 @@ func (f *readFlags) values(cmd *cobra.Command) (url.Values, error) {
 	if cmd.Flags().Changed("backlinks") {
 		values.Set("backlinks", strconv.FormatBool(f.backlinks))
 	}
+	if err := f.checkKeys(values); err != nil {
+		return nil, err
+	}
 	if len(f.keys) > 0 {
-		if _, err := resource.Project(resource.Object{}, f.keys); err != nil {
-			return nil, err
-		}
 		roots := []string{}
 		for _, field := range f.keys {
 			root, _, _ := strings.Cut(field, ".")
@@ -123,36 +132,47 @@ func queryValues(items []string) (url.Values, error) {
 // defaultPageSize is the page size of every paged read.
 const defaultPageSize = 50
 
-// pageFlags are the paging, sort and limit flags shared by record lists and
-// search.
-type pageFlags struct {
-	page, size, limit int
-	all               bool
-	sort              string
+// pageFlags are the flags of every paged read, under the one stop rule of
+// resource.Paging: one page by default, pages until --limit records or the
+// end, or every page with --all.
+type pageFlags struct{ resource.Paging }
+
+// attach declares the flags; noun names what a page holds and numbered adds
+// --page to a read whose pages have numbers.
+func (f *pageFlags) attach(cmd *cobra.Command, noun string, numbered bool) {
+	f.Page = 1
+	positiveIntFlag(cmd, &f.Size, "page-size", defaultPageSize, strings.ToUpper(noun[:1])+noun[1:]+" per page")
+	intRangeFlag(cmd.Flags(), &f.Limit, "limit", 0, 0, math.MaxInt, "must be nonnegative", "Read pages until this many "+noun+" or the end; 0 reads one page")
+	cmd.Flags().BoolVar(&f.All, "all", false, "Read every page, checking that none changed")
+	cmd.MarkFlagsMutuallyExclusive("all", "limit")
+	if numbered {
+		positiveIntFlag(cmd, &f.Page, "page", 1, "Page to start from")
+		cmd.MarkFlagsMutuallyExclusive("all", "page")
+	}
 }
 
-// attach declares the flags; noun names what a page holds.
-func (f *pageFlags) attach(cmd *cobra.Command, noun string) {
-	positiveIntFlag(cmd, &f.page, "page", 1, "Page number (starts at 1)")
-	positiveIntFlag(cmd, &f.size, "page-size", defaultPageSize, strings.ToUpper(noun[:1])+noun[1:]+" per page")
-	cmd.Flags().BoolVar(&f.all, "all", false, "Read every page with verified completeness (starts at page 1)")
-	cmd.Flags().StringVar(&f.sort, "sort", "", "Sort keys, comma-separated; prefix with - for descending")
-	countLimitFlag(cmd, &f.limit, 0, "Maximum returned "+noun+"; 0 is unbounded, requested page offsets and totals are retained")
+// read returns the read's paging, refusing a --query page or page size,
+// which the flags own.
+func (f *pageFlags) read(values url.Values) (resource.Paging, error) {
+	for key, flag := range map[string]string{"page": "--page", "pagesize": "--page-size"} {
+		if values.Has(key) {
+			return resource.Paging{}, fault.InvalidInput(fmt.Errorf("set %s with %s, not --query", key, flag))
+		}
+	}
+	return f.Paging, nil
 }
 
-// read adds the page, page size and sort to values, keeping a --query page
-// unless the flag is given, and returns the collection read options.
-func (f *pageFlags) read(cmd *cobra.Command, values url.Values) collectionOptions {
-	if !values.Has("page") || cmd.Flags().Changed("page") {
-		values.Set("page", strconv.Itoa(f.page))
-	}
-	if !values.Has("pagesize") || cmd.Flags().Changed("page-size") {
-		values.Set("pagesize", strconv.Itoa(f.size))
-	}
+// sortFlag is --sort, which a read sends as its sort parameter.
+type sortFlag string
+
+func (s *sortFlag) attach(cmd *cobra.Command) {
+	cmd.Flags().StringVar((*string)(s), "sort", "", "Sort keys, comma-separated; prefix with - for descending")
+}
+
+func (s sortFlag) add(cmd *cobra.Command, values url.Values) {
 	if cmd.Flags().Changed("sort") {
-		values.Set("sort", f.sort)
+		values.Set("sort", string(s))
 	}
-	return collectionOptions{all: f.all, limit: f.limit}
 }
 
 func (a *app) resourceCommand(t resource.Type) *cobra.Command {
@@ -210,7 +230,7 @@ func (a *app) resourceCommand(t resource.Type) *cobra.Command {
 	return cmd
 }
 
-const recordListHelp = "List one page of summaries, or every page with --all. The output reports the total and whether the result is complete. --result record returns complete records instead of summaries. In --filter-rules, a rule may instead be a sub-filter with its own rules and a namespace bridge; filters rules TYPE lists the rules."
+const recordListHelp = "List one page of summaries; --limit reads pages until that many records and --all reads every page. The output reports the total and whether the result is complete. --result record returns complete records instead of summaries. In --filter-rules, a rule may instead be a sub-filter with its own rules and a namespace bridge; filters rules TYPE lists the rules."
 
 func recordListExample(t resource.Type) string {
 	name := t.Name
@@ -220,9 +240,10 @@ func recordListExample(t resource.Type) string {
 // recordListCommand lists one page, or every page, of t's records or summaries.
 func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 	name := t.Name
-	var listFlags readFlags
+	listFlags := readFlags{kind: t}
 	var paging pageFlags
-	var gql, oql, filter, rules, tag string
+	var sort sortFlag
+	var filter, rules, tag string
 	list := &cobra.Command{
 		Use:     "list",
 		Short:   "List " + t.Singular + " records with totals and completeness",
@@ -234,12 +255,13 @@ func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			read := paging.read(cmd, values)
-			read.fields = listFlags.keys
-			for key, value := range map[string]string{"gql": gql, "oql": oql, "filter": filter} {
-				if cmd.Flags().Changed(key) {
-					values.Set(key, value)
-				}
+			read := collectionOptions{fields: listFlags.keys}
+			if read.paging, err = paging.read(values); err != nil {
+				return err
+			}
+			sort.add(cmd, values)
+			if cmd.Flags().Changed("filter") {
+				values.Set("filter", filter)
 			}
 			if cmd.Flags().Changed("filter-rules") {
 				body, err := readInput(cmd, rules)
@@ -278,16 +300,16 @@ func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 			var apiErr *gramps.APIError
 			if cmd.Flags().Changed("filter-rules") && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
 				// The server answers a rule its namespace lacks with a bare 404
-				// (filters.py:341-343; see the misleading-refusals server gap).
+				// (gramps-web-api v3.26.1 api/resources/filters.py:491-493; see
+				// the misleading-refusals server gap).
 				return fmt.Errorf("%w (a --filter-rules rule may be unavailable for its namespace; inspect filters rules %s)", err, name)
 			}
 			return err
 		},
 	}
 	listFlags.attach(list, true)
-	paging.attach(list, "records")
-	list.Flags().StringVar(&gql, "gql", "", "Gramps QL filter expression")
-	list.Flags().StringVar(&oql, "oql", "", "Object QL filter expression")
+	paging.attach(list, "records", true)
+	sort.attach(list)
 	list.Flags().StringVar(&filter, "filter", "", "Name of a saved Gramps filter")
 	inputFlag(list, &rules, "filter-rules", "Inline filter object, @FILE or @-")
 	list.Flags().StringVar(&tag, "tag", "", "Filter by tag name")
@@ -324,8 +346,8 @@ const searchExample = "  grmps search Sample --type person\n  grmps search 'pari
 func (a *app) searchCommand() *cobra.Command {
 	var flags readFlags
 	var paging pageFlags
+	var sort sortFlag
 	var types string
-	var semantic bool
 	cmd := &cobra.Command{
 		Use:     "search TEXT",
 		Short:   "Search all records by text, with totals and completeness",
@@ -336,26 +358,27 @@ func (a *app) searchCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			read := paging.read(cmd, values)
+			var read collectionOptions
+			if read.paging, err = paging.read(values); err != nil {
+				return err
+			}
+			sort.add(cmd, values)
 			values.Set("query", strings.Join(args, " "))
 			if cmd.Flags().Changed("type") {
 				values.Set("type", types)
-			}
-			if cmd.Flags().Changed("semantic") {
-				values.Set("semantic", strconv.FormatBool(semantic))
 			}
 			if !a.summarize(values) {
 				return a.collection(cmd, "search/", values, read)
 			}
 			values.Set("profile", "self")
-			read.transform = output.SummarizeSearch
+			read.transform = resource.SummarizeSearch
 			return a.collection(cmd, "search/", values, read)
 		},
 	}
 	flags.attach(cmd, false)
-	paging.attach(cmd, "results")
+	paging.attach(cmd, "results", true)
+	sort.attach(cmd)
 	cmd.Flags().StringVar(&types, "type", "", "Object types, comma-separated (e.g. person,family,source)")
-	cmd.Flags().BoolVar(&semantic, "semantic", false, "Use semantic search, if the server has it enabled")
 	attachReadEnumCompletion(cmd, "/api/search/")
 	return cmd
 }

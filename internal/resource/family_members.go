@@ -21,22 +21,11 @@ func FamiliesForPeople(ctx context.Context, client *gramps.Client, handles []str
 	chunks := slices.Collect(slices.Chunk(requested, 64))
 	origins := map[string][]int{}
 	for index, chunk := range chunks {
-		values := StringArray(chunk)
-		query := StructuredQuery{Select: []any{"handle"}, Where: []Object{{"or": []any{
-			map[string]any{"column": "father_handle", "op": "in", "value": values},
-			map[string]any{"column": "mother_handle", "op": "in", "value": values},
-			map[string]any{"exists": map[string]any{"relationship": "children", "where": []any{
-				map[string]any{"column": "handle", "op": "in", "value": values},
-			}}},
-		}}}, Limit: 1000, Count: false}
-		result, err := QueryRecords(ctx, client, Families, query, true, 0)
+		rows, err := queryEvery(ctx, client, Families, familyMembershipQuery(chunk))
 		if err != nil {
 			return nil, err
 		}
-		if !result.Complete {
-			return nil, fmt.Errorf("incomplete family membership query")
-		}
-		for _, row := range result.Items {
+		for _, row := range rows {
 			handle, ok := row["handle"].(string)
 			if !ok {
 				return nil, fmt.Errorf("family membership query returned a malformed identity")
@@ -78,6 +67,12 @@ func FamiliesForPeople(ctx context.Context, client *gramps.Client, handles []str
 		records = append(records, family)
 	}
 	return records, nil
+}
+
+// familyMembershipQuery selects the families in which any of people is the
+// father, the mother or a child.
+func familyMembershipQuery(people []string) StructuredQuery {
+	return boundQuery("father_handle in Env.PEOPLE or mother_handle in Env.PEOPLE or exists(children, handle in Env.PEOPLE)", Object{"PEOPLE": StringArray(people)}, "handle")
 }
 
 type familyParents struct{ Father, Mother string }

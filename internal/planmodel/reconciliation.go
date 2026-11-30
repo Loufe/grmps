@@ -35,7 +35,7 @@ type ResultReference struct {
 	GrampsID string `json:"gramps_id,omitempty"`
 }
 
-const ReconciliationVersion = 11
+const ReconciliationVersion = 12
 
 // PendingPhase names the apply phase whose write a PendingTarget identifies.
 type PendingPhase string

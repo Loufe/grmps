@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"reflect"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -37,12 +39,12 @@ func (links EventLinks) Validate() error {
 	return nil
 }
 
-func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource.Object, links EventLinks) ([]Step, []string, error) {
+func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource.Object, links EventLinks) ([]Step, []Subject, error) {
 	if err := links.Validate(); err != nil {
 		return nil, nil, err
 	}
 	edits := StepEdits{}
-	linked := []string{}
+	linked := []Subject{}
 	seen := map[string]bool{}
 	for _, link := range links {
 		kind, before, err := lookup.Target(ctx, link.To)
@@ -61,7 +63,7 @@ func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource
 		}
 		key := kind.Name + "/" + before.Str("handle")
 		if !seen[key] {
-			linked = append(linked, link.To)
+			linked = append(linked, Subject{Ref: link.To, Kind: kind, Record: before})
 			seen[key] = true
 		}
 	}
@@ -221,7 +223,7 @@ func PlanEventTransfer(ctx context.Context, lookup *resource.Lookup, op planmode
 			return MutationPlan{}, err
 		}
 	}
-	plan := MutationPlan{Result: MutationResult{Record: event, Linked: []string{transfer.To}}, Steps: []Step{}, RecordStep: -1}
+	plan := MutationPlan{Result: MutationResult{Record: event, Linked: []Subject{{Ref: transfer.To, Kind: toKind, Record: to}}}, Steps: []Step{}, RecordStep: -1}
 	for _, subject := range []Step{{Type: fromKind, Before: from, After: fromAfter, Ref: transfer.From}, {Type: toKind, Before: to, After: toAfter, Ref: transfer.To}} {
 		if len(resource.Changes(subject.Before, subject.After)) > 0 {
 			plan.Steps = append(plan.Steps, subject)
@@ -264,7 +266,7 @@ func (o EventUnlinkOptions) Validate() error {
 
 // planEventUnlink resolves every subject before planning. It returns steps for
 // changed subjects and the planned state of every distinct subject.
-func planEventUnlink(ctx context.Context, lookup *resource.Lookup, o EventUnlinkOptions) (resource.Object, []Step, []resource.Object, error) {
+func planEventUnlink(ctx context.Context, lookup *resource.Lookup, o EventUnlinkOptions) (resource.Object, []Step, []Subject, error) {
 	if err := o.Validate(); err != nil {
 		return nil, nil, nil, err
 	}
@@ -277,7 +279,7 @@ func planEventUnlink(ctx context.Context, lookup *resource.Lookup, o EventUnlink
 		}
 	}
 	steps := []Step{}
-	records := []resource.Object{}
+	subjects := []Subject{}
 	seen := map[string]bool{}
 	for _, ref := range o.From {
 		kind, before, err := lookup.Target(ctx, ref)
@@ -295,12 +297,12 @@ func planEventUnlink(ctx context.Context, lookup *resource.Lookup, o EventUnlink
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("%s: %w", ref, err)
 		}
-		records = append(records, step.After)
+		subjects = append(subjects, Subject{Ref: ref, Kind: kind, Record: step.After})
 		if step.changed() {
 			steps = append(steps, step)
 		}
 	}
-	return event, steps, records, nil
+	return event, steps, subjects, nil
 }
 
 func unlinkEvent(ctx context.Context, lookup *resource.Lookup, o EventUnlinkOptions, event string, before, after resource.Object) error {
@@ -345,7 +347,7 @@ func clearPrimary(ctx context.Context, lookup *resource.Lookup, record resource.
 }
 
 func (runtime Runtime) UnlinkEvent(ctx context.Context, o EventUnlinkOptions) (Result, error) {
-	event, steps, records, err := planEventUnlink(ctx, resource.NewLookup(runtime.Client()), o)
+	event, steps, subjects, err := planEventUnlink(ctx, resource.NewLookup(runtime.Client()), o)
 	if err != nil {
 		return Result{}, err
 	}
@@ -357,21 +359,37 @@ func (runtime Runtime) UnlinkEvent(ctx context.Context, o EventUnlinkOptions) (R
 	if err != nil {
 		return Result{}, err
 	}
-	for i, record := range records {
+	records := make([]resource.Object, len(subjects))
+	for i, subject := range subjects {
+		records[i] = subject.Record
 		for _, current := range execution.Records {
-			if current.Str("handle") == record.Str("handle") {
+			if current.Str("handle") == subject.Record.Str("handle") {
 				records[i] = current
 				break
 			}
 		}
 	}
-	value := EventUnlinkResult{EventHandle: event.Str("handle"), Subjects: o.From, Primary: o.Primary}
+	value := EventUnlinkResult{EventHandle: event.Str("handle"), EventID: event.Str("gramps_id"), Subjects: o.From, Primary: o.Primary, targets: subjects}
 	return Result{Value: value, Record: resource.Object{"records": records}, Outcome: execution.Outcome, Diff: execution.Diff}, nil
 }
 
 // EventUnlinkResult names the event unlinked, when one was, the records it was unlinked from and the primary selection cleared.
 type EventUnlinkResult struct {
 	EventHandle string   `json:"event_handle,omitempty"`
+	EventID     string   `json:"-"`
 	Subjects    []string `json:"subjects"`
 	Primary     string   `json:"primary"`
+	targets     []Subject
+}
+
+func (r EventUnlinkResult) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	if r.Primary != "" {
+		p.Line("Clear primary events")
+		p.Fields(output.Field("Selection", r.Primary))
+	} else {
+		p.Line("Unlink event", r.EventID)
+	}
+	RenderLinkedSubjects(p, "Subjects", r.targets)
+	return p.Err()
 }

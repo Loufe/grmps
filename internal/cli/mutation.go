@@ -2,17 +2,20 @@ package cli
 
 import (
 	"context"
+	"io"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
 )
 
 // mutationValue reports a preview, or summary with the stored record.
-func mutationValue(r write.MutationResult, summary func(write.MutationResult) any) write.Result {
+func mutationValue(r write.MutationResult, summary func(write.MutationResult) output.Text) write.Result {
 	if r.Preview != nil {
 		return write.Result{Value: r.Preview}
 	}
@@ -21,6 +24,7 @@ func mutationValue(r write.MutationResult, summary func(write.MutationResult) an
 
 // mutationSummary identifies a written record, with a null gramps_id for a tag, then the fields the write changed, the subjects it linked or detached and the record's original URLs.
 type mutationSummary struct {
+	Name     string   `json:"-"`
 	Handle   string   `json:"handle"`
 	GrampsID any      `json:"gramps_id"`
 	Type     any      `json:"type,omitempty"`
@@ -28,18 +32,58 @@ type mutationSummary struct {
 	Linked   []string `json:"linked,omitzero"`
 	Detached []string `json:"detached,omitzero"`
 	// URLs holds original_url, or original_urls when there are several.
-	URLs resource.Object `json:",embed"`
+	URLs            resource.Object `json:",embed"`
+	linkedRecords   []write.Subject
+	detachedRecords []write.Subject
+}
+
+func (r mutationSummary) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	id, _ := r.GrampsID.(string)
+	p.Line(id, r.Name)
+	p.Fields(output.Field("Type", output.TypeName(r.Type)),
+		output.Field("Changed fields", strings.Join(r.Changed, ", ")),
+		output.Field("Original URL", r.URLs.Str("original_url")))
+	if urls, ok := r.URLs["original_urls"].([]string); ok {
+		renderMutationLinks(p, "Original URLs", urls)
+	}
+	write.RenderLinkedSubjects(p, "Linked records", r.linkedRecords)
+	write.RenderLinkedSubjects(p, "Detached records", r.detachedRecords)
+	return p.Err()
+}
+
+func renderMutationLinks(p *output.Layout, label string, links []string) {
+	if len(links) == 0 {
+		return
+	}
+	p.Section(label, len(links), func(p *output.Layout) {
+		for _, link := range links {
+			p.Line(link)
+		}
+	})
+}
+
+func mutationName(record resource.Object) string {
+	if name := resource.NameText(record.Obj("primary_name")); name != "" {
+		return name
+	}
+	for _, key := range []string{"name", "title", "description", "desc", "page"} {
+		if value := record.Str(key); value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 // summaryOf identifies the record a mutation wrote, with its original URLs.
 func summaryOf(r write.MutationResult) mutationSummary {
 	urls := resource.Object{}
 	resource.AddOriginalURLSummary(urls, r.Record)
-	return mutationSummary{Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], URLs: urls}
+	return mutationSummary{Name: mutationName(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], URLs: urls}
 }
 
 // changedSummary identifies the record and lists its changed fields.
-func changedSummary(r write.MutationResult) any { return changedFields(r) }
+func changedSummary(r write.MutationResult) output.Text { return changedFields(r) }
 
 func changedFields(r write.MutationResult) mutationSummary {
 	value := summaryOf(r)
@@ -51,8 +95,8 @@ func changedFields(r write.MutationResult) mutationSummary {
 }
 
 // linkedSummary identifies a typed record and the subjects linked to it.
-func linkedSummary(r write.MutationResult) any {
-	return mutationSummary{Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Type: r.Record["type"], Linked: r.Linked}
+func linkedSummary(r write.MutationResult) output.Text {
+	return mutationSummary{Name: mutationName(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Type: r.Record["type"], Linked: write.SubjectReferences(r.Linked), linkedRecords: r.Linked}
 }
 
 func (a *app) mutationCommand(kind resource.Type, create bool) *cobra.Command {
@@ -185,9 +229,9 @@ func checkMutation(options write.MutationInput) error {
 }
 
 // recordSummary lists the changed fields and any subjects linked to the record.
-func recordSummary(r write.MutationResult) any {
+func recordSummary(r write.MutationResult) output.Text {
 	value := changedFields(r)
-	value.Linked = r.Linked
+	value.Linked, value.linkedRecords = write.SubjectReferences(r.Linked), r.Linked
 	return value
 }
 

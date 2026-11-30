@@ -29,7 +29,7 @@ func TestJobWaitDeadlineCancelsInFlightRequest(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	_, err := (Runtime{Client: client}).Wait(context.Background(), "t1", 20*time.Millisecond)
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "server-job get t1") {
 		t.Fatalf("missing deadline and recovery instruction: %v", err)
@@ -46,7 +46,7 @@ func TestJobWaitDeadlineInterruptsPollingAndKeepsLastStatus(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","state":"PROGRESS"}`))
 	}))
 	defer srv.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	start := time.Now()
@@ -66,7 +66,7 @@ func TestJobWaitHonorsParentCancellation(t *testing.T) {
 		<-r.Context().Done()
 	}))
 	defer srv.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go func() {
@@ -86,7 +86,7 @@ func TestJobWaitStopsOnObservationErrorBeforeProgressOrAnotherPoll(t *testing.T)
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","state":"PROGRESS","info":{"current":9007199254740993}}`))
 	}))
 	defer srv.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	wantErr := errors.New("receipt destination unavailable")
 	ctx := observe.With(t.Context(), func(event observe.Event) {
 		t.Error("progress reported after failed observation save", event)
@@ -119,7 +119,7 @@ func TestJobWaitObservesPendingProgressAndSuccess(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "synthetic-token"}})
+	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic-token"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,7 +142,7 @@ func TestAwaitLeavesResultPolicyToCallers(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprintf(w, `{"task_id":%q,"state":%q,"result_object":null}`, state, state))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "synthetic"}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
 	runtime := Runtime{Client: client, PollInterval: time.Millisecond}
 	if state := (NativeResponse{JobID: "SUCCESS"}).State(); state != "PENDING" {
 		t.Fatal("unobserved job state", state)
@@ -180,7 +180,7 @@ func TestJobWaitRetriesTransientPollFailuresWithinOneBudget(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	var retries atomic.Int32
 	ctx := observe.With(t.Context(), func(event observe.Event) {
 		if strings.Contains(event.Message, "status poll failed; retrying") {
@@ -219,7 +219,7 @@ func TestJobWaitStopsAtTheSharedBudgetOrPermanentFailure(t *testing.T) {
 				w.WriteHeader(tc.status)
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 			started := time.Now()
 			status, err := (Runtime{Client: client, PollInterval: 10 * time.Millisecond}).Wait(t.Context(), "t1", tc.budget)
 			if err == nil || !strings.Contains(err.Error(), tc.want) || !strings.Contains(err.Error(), "server-job get t1") || status.State() != "PROGRESS" {
@@ -247,7 +247,7 @@ func TestJobWaitRetainsCancellationWhenAnErrorResponseArrives(t *testing.T) {
 	defer server.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}, OnRequest: func(metric gramps.RequestMetric) {
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}, OnRequest: func(metric gramps.RequestMetric) {
 		if metric.Status == http.StatusServiceUnavailable {
 			cancel()
 		}

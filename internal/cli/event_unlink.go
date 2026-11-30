@@ -7,10 +7,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const eventDetachHelp = "Removes the link with the given --role (Primary by default), or every link with --all-roles; the event itself is kept. Removing a person's main birth or death event needs --clear-primary, and no other event is promoted in its place."
+const eventDetachHelp = "Removes the link with the given --role (Primary by default), or every link with --all-roles; the event itself is kept. Removing a person's main birth or death event is refused: to keep another as the main one, first select it with people attach-event, or pass --clear-primary to leave none, which demotes the person's other Primary events of that type to Unknown."
 
 var eventDetachExamples = map[bool]string{
-	true:  "  grmps people detach-event I0001 --event E0001 --clear-primary --dry-run",
+	true:  "  grmps people attach-event I0001 --event E0002 --primary death\n  grmps people detach-event I0001 --event E0001 --dry-run",
 	false: "  grmps events detach E0001 --from person:I0001 --dry-run",
 }
 
@@ -44,7 +44,7 @@ func (a *app) eventDetachCommand(person bool) *cobra.Command {
 	cmd.Flags().StringVar(&options.Role, "role", "Primary", "Remove the event reference with this role, preserving other roles")
 	cmd.Flags().BoolVar(&options.AllRoles, "all-roles", false, "Remove every role/reference to this event on the selected subjects")
 	cmd.MarkFlagsMutuallyExclusive("all-roles", "role")
-	cmd.Flags().BoolVar(&options.ClearPrimary, "clear-primary", false, "Clear a removed primary selection and demote remaining vital Primary roles to Unknown")
+	cmd.Flags().BoolVar(&options.ClearPrimary, "clear-primary", false, "Leave no main birth or death when removing it, demoting the person's other Primary events of that type to Unknown")
 	attachReviewFlags(cmd, previewOnly, &options.DryRun, nil, "Preview removed references and adjusted primary indexes without writing")
 	return cmd
 }

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
 func TestPinnedNativeQueryModelRegeneration(t *testing.T) {
@@ -70,23 +69,14 @@ func TestNativeQueryDiscoveryContract(t *testing.T) {
 	if len(rows) != 1 || rows[0].Str("child_refs") != "1" {
 		t.Fatal("reciprocal-reference collection disagreed with native data", childRefs)
 	}
-	model, err := schema.Query(resource.People.Kind())
-	if err != nil {
-		t.Fatal(err)
-	}
-	operators, _ := model["operators"].([]any)
-	if len(operators) == 0 {
-		t.Fatal("query model advertises no operators", model)
-	}
-	values := map[string]any{"eq": "Smith", "ne": "other", "lt": "Z", "lte": "Smith", "gt": "A", "gte": "Smith", "like": "Sm%", "regex": "^Smith$", "contains": "mit", "in": []string{"Smith"}}
-	for _, op := range operators {
-		input, err := resource.Encode(resource.Object{"select": []string{"handle"}, "where": []resource.Object{{"column": "surname", "op": op, "value": values[op.(string)]}}})
+	for _, expression := range []string{"surname == 'Smith'", "surname != 'other'", "surname < 'Z'", "surname <= 'Smith'", "surname > 'A'", "surname >= 'Smith'", "like(surname, 'Sm%')", "regex(surname, '^Smith$')", "'mit' in surname", "surname in Env.SURNAMES"} {
+		input, err := resource.Encode(resource.StructuredQuery{Select: []string{"handle"}, WhereExpr: &expression, Env: resource.Object{"SURNAMES": []any{"Smith"}}, Limit: 50, Count: true})
 		if err != nil {
 			t.Fatal(err)
 		}
 		result := s.command(t, "", "people", "query", "--input", string(input))
 		if result.Str("total") != "2" || result.Str("count") != "2" || result["complete"] != true {
-			t.Fatal("advertised operator disagreed with native filtering", op, result)
+			t.Fatal("GOQL comparison disagreed with native filtering", expression, result)
 		}
 	}
 }

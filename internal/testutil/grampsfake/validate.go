@@ -15,7 +15,7 @@ import (
 )
 
 // typeKeys hold type names that normalization turns into native type objects
-// (gramps-web-api v3.23.1 api/resources/util.py fix_object_dict), as does a
+// (gramps-web-api v3.26.1 api/resources/util.py:1711 fix_object_dict), as does a
 // StyledTextTag name.
 var typeKeys = []string{"type", "place_type", "media_type", "frel", "mrel", "role", "origintype"}
 
@@ -123,7 +123,7 @@ func (c recordChecker) object(s *schema.Node, object map[string]any, path string
 			return problem
 		}
 	}
-	// Ref classes need a target (util.py:1448,1583).
+	// Ref classes need a target (util.py:1481,1616).
 	if strings.HasSuffix(class, "Ref") && falsy(object["ref"]) {
 		return reject(path, "'%s' requires a non-empty 'ref'", class)
 	}
@@ -142,26 +142,26 @@ func normalized(class, key string, value any, field string) (bool, *rejection) {
 		// The class derived from the parent key replaces a nested _class.
 		return true, nil
 	case key == "complete":
-		// A scalar complete is dropped at any level (util.py:1614,1751).
+		// A scalar complete is dropped at any level (util.py:1647,1784).
 		if _, isList := value.([]any); isObject || isList {
 			return false, reject(field, "complete is not a scalar")
 		}
 		return true, nil
 	case class == "Date" && key == "year":
-		// Computed and dropped (util.py:1508,1698).
+		// Computed and dropped (util.py:1541,1731).
 		return true, nil
 	case key == "date" && value == nil:
 		// Replaced by an empty date.
 		return true, nil
 	case slices.Contains([]string{"rect", "mother_handle", "father_handle", "famc"}, key) && falsy(value):
-		// Any falsy value becomes null, which the native schemas allow (util.py:1738).
+		// Any falsy value becomes null, which the native schemas allow (util.py:1771).
 		return true, nil
 	case class == "Event" && key == "place" && value == nil:
 		// The native schema allows a null place (gramps/gen/lib/event.py:188).
 		return true, nil
 	case isObject && (slices.Contains(typeKeys, key) || class == "StyledTextTag" && key == "name"):
 		// A native type object passes; without _class it fails later with a
-		// 500 (util.py:1581,1721,1729,1737).
+		// 500 (util.py:1614,1754,1762,1770).
 		if _, named := object["_class"].(string); !named {
 			return false, &rejection{http.StatusInternalServerError, field + ": type object without _class"}
 		}
@@ -225,7 +225,7 @@ func (c recordChecker) integer(number json.Number, path string) *rejection {
 
 // dateLength is the server's only date tuple check: four dateval values, or
 // eight for a range or span, with a missing dateval counting as four and no
-// minimum for text-only or unknown modifiers (util.py:1459-1487).
+// minimum for text-only or unknown modifiers (util.py:1492-1520).
 func dateLength(date map[string]any, path string) *rejection {
 	modifier := 0.0
 	if number, ok := date["modifier"].(json.Number); ok {

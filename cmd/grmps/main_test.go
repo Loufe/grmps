@@ -35,19 +35,7 @@ func TestSignalCancellation(t *testing.T) {
 			t.Run(sig.String()+"/"+name, func(t *testing.T) {
 				fake := grampsfake.New(t)
 				started := make(chan struct{}, 1)
-				fake.Override("/", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
-					if writing {
-						if r.Method != "POST" || r.URL.Path != "/api/notes/" {
-							t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
-							w.WriteHeader(http.StatusInternalServerError)
-							return
-						}
-						// Commit the creation, but lose its response when canceled.
-						next(httptest.NewRecorder(), r)
-					}
-					started <- struct{}{}
-					<-r.Context().Done()
-				})
+				fake.Override("/", holdCommandRequest(t, writing, started))
 				args := []string{"--url", fake.URL, "--config", filepath.Join(t.TempDir(), "session.json"), "--error-format", "json"}
 				if writing {
 					args = append(args, "notes", "create", "--text", "Signal test")
@@ -117,6 +105,29 @@ func TestSignalCancellation(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// holdCommandRequest reports the command's request on started and holds it
+// until the signal cancels it. A write's creation is committed first, but its
+// response is lost.
+func holdCommandRequest(t *testing.T, writing bool, started chan<- struct{}) func(http.ResponseWriter, *http.Request, http.HandlerFunc) {
+	return func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		// The token session reads the server version before the command's request.
+		if r.URL.Path == "/api/metadata/server/" {
+			next(w, r)
+			return
+		}
+		if writing {
+			if r.Method != "POST" || r.URL.Path != "/api/notes/" {
+				t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			next(httptest.NewRecorder(), r)
+		}
+		started <- struct{}{}
+		<-r.Context().Done()
 	}
 }
 

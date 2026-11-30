@@ -27,8 +27,8 @@ func (a *app) limitFlags(root *cobra.Command) {
 	intRangeFlag(flags, &a.limits.MaxRecordChanges, "max-record-changes", 0, 0, math.MaxInt, "must be nonnegative (0 means no limit)", "Refuse a write that may change more records than this (or GRAMPS_MAX_RECORD_CHANGES; 0 means no limit)")
 	intRangeFlag(flags, &a.limits.MaxImageUploads, "max-image-uploads", 0, 0, math.MaxInt, "must be nonnegative (0 means no limit)", "Refuse a saved plan that uploads more images than this (or GRAMPS_MAX_IMAGE_UPLOADS; 0 means no limit)")
 	// A remote caller keeps the limits of the environment that started it.
-	localFlag(flags, "max-record-changes", false)
-	localFlag(flags, "max-image-uploads", false)
+	fixedFlag(flags, "max-record-changes")
+	fixedFlag(flags, "max-image-uploads")
 }
 
 // resolveLimits reads each limit not given as a flag from its environment

@@ -15,8 +15,8 @@ import (
 	"github.com/Loufe/grmps/internal/atomicfile"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/fileinput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
-	"github.com/Loufe/grmps/internal/resource"
 	"github.com/spf13/cobra"
 )
 
@@ -112,12 +112,21 @@ func (a *app) finishSave(err error) error {
 		}
 		return errors.Join(err, &outputError{Err: errors.Join(message, replayErr), Result: saved.outcome})
 	}
-	receipt, encodeErr := resource.Encode(saveReceipt{Saved: a.save, Bytes: saved.size, SHA256: hex.EncodeToString(saved.digest.Sum(nil))})
-	if encodeErr == nil {
-		_, encodeErr = saved.out.Write(receipt)
+	receipt := saveReceipt{Saved: a.save, Bytes: saved.size, SHA256: hex.EncodeToString(saved.digest.Sum(nil))}
+	// The receipt has its own format and is never filtered by the saved command's jq.
+	options := output.Options{}
+	if a.formatter != nil && a.formatter.UsesText() {
+		options.Format = "text"
 	}
-	if encodeErr != nil {
-		return errors.Join(err, &outputError{Err: fmt.Errorf("output saved to %s but its receipt could not be printed: %w", a.save, encodeErr), Result: saved.outcome})
+	formatter, _ := output.New(options)
+	if printErr := formatter.Write(context.Background(), saved.out, receipt); printErr != nil {
+		return errors.Join(err, &outputError{Err: fmt.Errorf("output saved to %s but its receipt could not be printed: %w", a.save, printErr), Result: saved.outcome})
 	}
 	return err
+}
+
+func (r saveReceipt) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Saved", r.Saved), output.Field("Bytes", r.Bytes), output.Field("SHA256", r.SHA256))
+	return p.Err()
 }

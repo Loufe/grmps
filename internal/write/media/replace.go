@@ -16,6 +16,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -70,7 +71,7 @@ func replaceMediaOriginal(ctx context.Context, session *write.Session, before re
 		return write.Result{}, unknown
 	}
 	// The server refuses the upload with 412 when the stored checksum no
-	// longer matches If-Match (gramps-web-api v3.23.1 resources/file.py put),
+	// longer matches If-Match (gramps-web-api v3.26.1 api/resources/file.py:115-118),
 	// so the reviewed original cannot be replaced after a concurrent change.
 	response, err := session.Send(ctx, write.Exempt(write.MediaFile), gramps.Request{Method: "PUT", Path: path, Query: query, OpenBody: snapshot.OpenBody, ContentLength: original.Bytes, ContentType: options.MIME, IfMatch: strconv.Quote(before.Str("checksum"))})
 	var apiErr *gramps.APIError
@@ -133,6 +134,15 @@ type ReplaceSummary struct {
 	Detail resource.Object `json:",embed"`
 }
 
+func (r ReplaceSummary) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	renderMediaFile(p, r.RecordRef, r.Detail, r.FileVerification)
+	if r.ReplaceBackup != nil {
+		p.Fields(output.Field("Backup", r.Backup), output.Field("Backup metadata", r.Metadata))
+	}
+	return p.Err()
+}
+
 // ReplaceBackup is where --backup saved the previous original and its record.
 type ReplaceBackup struct {
 	Backup   string `json:"backup"`
@@ -148,8 +158,21 @@ type ReplaceFailure struct {
 	*ReplaceBackup
 }
 
+func (r ReplaceFailure) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Previous media:", r.PreviousRecord.Str("gramps_id"), r.PreviousRecord.Str("desc"))
+	p.Fields(output.Field("Previous file", r.PreviousRecord.Str("path")))
+	if r.ReplaceBackup != nil {
+		p.Fields(output.Field("Backup", r.Backup), output.Field("Backup metadata", r.Metadata))
+	}
+	if r.ExpectedFile.SHA256 != "" {
+		p.Fields(output.Field("Replacement SHA256", r.ExpectedFile.SHA256))
+	}
+	return p.Err()
+}
+
 // replaceFields are the record fields a file replacement sets
-// (gramps-web-api v3.23.1 resources/file.py put), plain strings in both the
+// (gramps-web-api v3.26.1 api/resources/file.py:162-165), plain strings in both the
 // native and rendered forms.
 var replaceFields = []string{"checksum", "mime", "path", "change"}
 
@@ -247,7 +270,7 @@ func Replace(ctx context.Context, runtime write.Runtime, options ReplaceOptions)
 		},
 		Stale: "media record or tree changed since review; no replacement sent",
 		Preview: func(before resource.Object, hash string) (write.Result, error) {
-			return write.Result{Value: ReplacePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Handle: before.Str("handle"), GrampsID: before.Str("gramps_id"), File: options.File, ExpectedFile: original.FileDigest, MIME: options.MIME, Missing: options.Missing, Backup: options.Backup}}, nil
+			return write.Result{Value: ReplacePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Handle: before.Str("handle"), GrampsID: before.Str("gramps_id"), Title: before.Str("desc"), File: options.File, ExpectedFile: original.FileDigest, MIME: options.MIME, Missing: options.Missing, Backup: options.Backup}}, nil
 		},
 		Send: func(ctx context.Context, session *write.Session, before resource.Object) (write.Result, error) {
 			return sendReplacement(ctx, session, before, snapshot, options)
@@ -259,12 +282,23 @@ func Replace(ctx context.Context, runtime write.Runtime, options ReplaceOptions)
 type ReplacePreview struct {
 	write.PreviewHead
 	Handle       string               `json:"handle"`
+	Title        string               `json:"-"`
 	GrampsID     string               `json:"gramps_id"`
 	File         string               `json:"file"`
 	ExpectedFile fileinput.FileDigest `json:"expected_file"`
 	MIME         string               `json:"mime"`
 	Missing      bool                 `json:"missing"`
 	Backup       string               `json:"backup"`
+}
+
+func (v ReplacePreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Replace media", v.GrampsID, v.Title)
+	p.Fields(output.Field("File", v.File), output.Field("MIME type", v.MIME),
+		output.Field("Bytes", v.ExpectedFile.Bytes), output.Field("SHA256", v.ExpectedFile.SHA256),
+		output.Field("Original missing", v.Missing), output.Field("Backup", v.Backup))
+	v.RenderText(p)
+	return p.Err()
 }
 
 // review binds the replacement to its dry run; only --overwrite, which

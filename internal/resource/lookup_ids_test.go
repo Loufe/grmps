@@ -35,7 +35,7 @@ func TestResolveIDsUsesBoundedQueriesAndFullPlanningOriginals(t *testing.T) {
 	for _, request := range fake.Requests() {
 		if request.Method == "POST" {
 			query, err := resource.DecodeQuery(request.Body)
-			if err != nil || query.Count || len(query.Where[0]["value"].([]any)) > 64 {
+			if ids, _ := query.Env["IDS"].([]any); err != nil || query.Count || len(ids) == 0 || len(ids) > 64 {
 				t.Fatal("unbounded or counted identity query", query, err)
 			}
 		} else if request.Query.Get("keys") != "" || !request.Query.Has("handles") {

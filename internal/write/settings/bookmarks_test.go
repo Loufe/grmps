@@ -45,7 +45,7 @@ func TestBookmarkStaleCatalogDanglingDeletionAndUncertainResponse(t *testing.T) 
 		}
 	}))
 	defer server.Close()
-	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "opaque"}})
+	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "opaque"}}})
 	input := BookmarkInput{Kind: resource.People, Ref: "handle:missing", Action: "delete"}
 	runtime := write.NewRuntime(writer, filepath.Join(t.TempDir(), "write.lock"))
 	preview, err := Bookmark(t.Context(), runtime, BookmarkOptions{Input: input, DryRun: true})

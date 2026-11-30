@@ -10,7 +10,8 @@ import (
 )
 
 // DetachEvent removes a selected role and remaps primary indexes to their
-// original references. Clearing a removed primary requires explicit consent.
+// original references. Removing a selected reference is refused unless
+// clearPrimary leaves that selection unset.
 func DetachEvent(record Object, handle, role string, allRoles, clearPrimary bool) error {
 	if handle == "" {
 		return fmt.Errorf("event needs a resolved handle")
@@ -50,7 +51,8 @@ func DetachEvent(record Object, handle, role string, allRoles, clearPrimary bool
 		next, exists := positions[index]
 		if !exists {
 			if !clearPrimary {
-				return fmt.Errorf("detaching this event clears %s; explicitly supply --clear-primary", field)
+				vital := strings.TrimSuffix(field, "_ref_index")
+				return fmt.Errorf("detaching this event clears %s, the main %s; to keep another %s event as the main one, first select it with people attach-event --primary %s, or supply --clear-primary (clear_primary in a reconcile transfer) to leave none, which demotes the other Primary %s events to Unknown", field, vital, vital, vital, vital)
 			}
 			next = -1
 		}

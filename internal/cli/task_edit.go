@@ -2,7 +2,9 @@ package cli
 
 import (
 	"context"
+	"io"
 
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
@@ -60,17 +62,25 @@ func (a *app) taskEditCommand() *cobra.Command {
 	return cmd
 }
 
-func taskSummary(result write.MutationResult) any {
-	return resource.TaskSummary(result.Record)
+func taskSummary(result write.MutationResult) output.Text {
+	return resource.TaskSummaryText{Summary: resource.TaskSummary(result.Record)}
 }
 
 // createdTask is a new task's summary and the records it concerns.
 type createdTask struct {
 	Summary  resource.Object `json:",embed"`
 	Subjects []string        `json:"subjects"`
+	targets  []write.Subject
+}
+
+func (r createdTask) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(resource.TaskSummaryText{Summary: r.Summary})
+	write.RenderLinkedSubjects(p, "Subjects", r.targets)
+	return p.Err()
 }
 
 // createdTaskSummary also lists the records a new task concerns.
-func createdTaskSummary(result write.MutationResult) any {
-	return createdTask{Summary: resource.TaskSummary(result.Record), Subjects: result.Linked}
+func createdTaskSummary(result write.MutationResult) output.Text {
+	return createdTask{Summary: resource.TaskSummary(result.Record), Subjects: write.SubjectReferences(result.Linked), targets: result.Linked}
 }

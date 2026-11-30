@@ -16,7 +16,7 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 )
 
-const OpenAPIVersion = "3.23.1"
+const OpenAPIVersion = "3.26.1"
 
 // GrampsVersion is the native Gramps release verified with OpenAPIVersion.
 const GrampsVersion = "6.0.8"
@@ -251,10 +251,4 @@ func mergeSchema(out, base *Node) {
 	out.Required = append(slices.Clone(out.Required), base.Required...)
 	out.ReadOnly = out.ReadOnly || base.ReadOnly
 	out.Nullable = out.Nullable || base.Nullable
-}
-
-// object returns value as a JSON object, or nil.
-func object(value any) map[string]any {
-	result, _ := value.(map[string]any)
-	return result
 }

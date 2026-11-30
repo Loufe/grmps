@@ -30,7 +30,7 @@ func TestReadManyAuthoritativeBacklinksSurviveProjectionAndLimits(t *testing.T) 
 		if result["complete"] != false || result.Str("total") != "3" || len(resource.List(result["records"])) != 1 || resource.List(result["records"])[0].Obj("backlinks") == nil {
 			t.Fatal("bounded backlink read lost metadata", result)
 		}
-		for _, request := range fake.Requests() {
+		for _, request := range commandRequests(fake.Requests()) {
 			if request.Path != "/api/sources/query/" && request.Query.Get("backlinks") != "true" {
 				t.Fatal("full record read omitted native backlink request", request)
 			}
@@ -43,6 +43,9 @@ func TestReadManyRefusesMissingOrMalformedBacklinksWithoutOutput(t *testing.T) {
 	_, base := recordServer(t)
 	for _, metadata := range []string{"", `,"backlinks":null`, `,"backlinks":{"person":"p"}`, `,"backlinks":{"person":[42]}`} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if serveServerVersion(t, w, r) {
+				return
+			}
 			w.Header().Set("X-Total-Count", "1")
 			testcheck.Check(t).Result(fmt.Fprintf(w, `[{"handle":"s","gramps_id":"S1"%s}]`, metadata))
 		}))
@@ -91,6 +94,12 @@ func TestReadManyBatchesHandlesPreservesOrderAndFailsWithoutPartialOutput(t *tes
 	}
 	if batches != 1 {
 		t.Fatal("handles not batched", batches)
+	}
+	fake.SeedJSON(t, "citations", `{"handle":"native-citation-handle","gramps_id":"C1","source_handle":"s2"}`)
+	text := commandText(t, base, []string{"sources", "get", "S2", "S1", "S2", "--limit", "2", "--backlinks"},
+		"Records (2)", "S1", "S2", "2 of 3 records, incomplete", "citation (1)")
+	if strings.Index(text, "Second") > strings.Index(text, "First") || strings.Contains(text, "native-citation-handle") {
+		t.Fatal("stored record table lost input order or revealed handles", text)
 	}
 	out, _, err := execute(t, "", append(base, "sources", "get", "handle:s1", "handle:missing")...)
 	if err == nil || out != "" || !strings.Contains(err.Error(), "omitted") {

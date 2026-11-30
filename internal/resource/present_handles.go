@@ -69,8 +69,7 @@ func readHandleChunk(ctx context.Context, client *gramps.Client, kind Type, chun
 		request = url.Values{}
 	}
 	request.Set("handles", strings.Join(chunk, ","))
-	request.Set("pagesize", "1000")
-	collection, err := ReadCollection(ctx, client, kind.Name+"/", request)
+	collection, err := ReadCollection(ctx, client, kind.Name+"/", request, 1000)
 	if err != nil {
 		return nil, err
 	}

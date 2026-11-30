@@ -26,6 +26,13 @@ type Tokens struct {
 	Sync    string `json:"sync_token,omitempty"`
 }
 
+// Session is a login's state: its tokens and the server's Gramps Web API
+// version read when they were obtained, "" when unknown.
+type Session struct {
+	Tokens        Tokens
+	ServerVersion string
+}
+
 // defaultMaxResponseBytes bounds a buffered successful response. Full-record
 // 1,000-record pages and transaction-history pages with old/new records stay
 // far below it; anything larger should be paged or streamed with Into.
@@ -44,13 +51,15 @@ type Client struct {
 	// maxResponseBytes bounds a buffered successful body; responses copied to
 	// Request.Into are not limited.
 	maxResponseBytes int64
-	// tokens starts as Config.Tokens, which config no longer holds; only a
+	// tokens starts as Config.Session.Tokens, which config no longer holds; only a
 	// refresh, a reload of the saved session or a sign-in replaces it.
 	tokens Tokens
 	config Config
 	// signedIn records that Config.SignIn replaced the login, which it does
 	// once per client so a login the server refuses again is reported.
 	signedIn bool
+	// serverVersion is the server's Gramps Web API version, "" when unknown.
+	serverVersion string
 }
 
 // Config is what a client is built with. Client has no method that reads or
@@ -62,20 +71,32 @@ type Config struct {
 	Timeout time.Duration
 	// Version names the CLI to the server; "" sends dev.
 	Version string
-	// Tokens is the login session; the zero value builds a client without one.
-	Tokens Tokens
+	// Session is the login session; the zero value builds a client without
+	// one. Its ServerVersion is "" when unknown.
+	Session Session
 	// Tree pins authenticated requests and refreshes to a reviewed tree.
-	Tree      string
-	OnRefresh func(Tokens) error
-	// ReloadTokens reads the same saved account after an authenticated 401.
+	Tree string
+	// VerifiedVersion is the Gramps Web API version grmps is verified
+	// against. When set, a refresh reads the server's version and refuses an
+	// older one, and request-shape errors name a server version other than
+	// VerifiedVersion (noteVersion).
+	VerifiedVersion string
+	// OnRefresh saves the refreshed session.
+	OnRefresh func(Session) error
+	// ReloadSession reads the same saved account after an authenticated 401.
 	// Another command may have refreshed it while this client waited for a lock.
-	ReloadTokens func(context.Context) (Tokens, error)
+	ReloadSession func(context.Context) (Session, error)
 	// LockRefresh serializes refresh and persistence for this saved account.
-	// ReloadTokens is checked again under this lock before sending a refresh.
+	// ReloadSession is checked again under this lock before sending a refresh.
 	LockRefresh func(context.Context) (func(), error)
-	// SignIn obtains and saves a new login when the server refuses the
+	// SignIn obtains and saves a new session when the server refuses the
 	// refresh token, once per client, under LockRefresh.
-	SignIn func(context.Context) (Tokens, error)
+	SignIn func(context.Context) (Session, error)
+	// ReadVersion gives the server's version before the client's first
+	// authenticated request, for a session that never signs in or refreshes,
+	// such as a GRAMPS_TOKEN access token. It is handed the read,
+	// Client.ServerVersion, so the caller can share one result among clients.
+	ReadVersion func(ctx context.Context, read func(context.Context) (string, error)) (string, error)
 	// OnRequest receives timings and safe metadata only, including auth/refresh
 	// requests. Headers, query strings, credentials and bodies are excluded.
 	OnRequest func(RequestMetric)
@@ -117,8 +138,17 @@ type Request struct {
 	// IfMatch applies the native conditional-write ETag check. It is carried
 	// unchanged across authentication replays and is never logged.
 	IfMatch string
-	NoAuth  bool
-	Into    io.Writer
+	// Uncompressed asks for the response without content coding, whose ETag a
+	// compressing proxy leaves as the server set it; Apache's mod_deflate, for
+	// one, appends -gzip by default (DeflateAlterETag AddSuffix,
+	// https://httpd.apache.org/docs/2.4/mod/mod_deflate.html#deflatealteretag),
+	// and the server would refuse that suffix as If-Match.
+	Uncompressed bool
+	NoAuth       bool
+	Into         io.Writer
+	// FollowRedirect fetches the URL a 307 answer names, once and without
+	// credentials, as a media archive download on S3 storage needs.
+	FollowRedirect bool
 	// Credential endpoints discard server-provided error text at decode time,
 	// including partial response bodies in joined transport failures; only
 	// validation messages of non-credential fields are kept.
@@ -295,15 +325,16 @@ func New(config Config) (*Client, Writer, error) {
 		config.Version = "dev"
 	}
 	u, _ := url.Parse(base)
-	tokens := config.Tokens
-	config.Tokens = Tokens{}
+	session := config.Session
+	config.Session = Session{}
 	client := &Client{
 		base:             u,
 		userAgent:        "grmps/" + config.Version,
 		timeout:          config.Timeout,
 		maxResponseBytes: defaultMaxResponseBytes,
-		tokens:           tokens,
+		tokens:           session.Tokens,
 		config:           config,
+		serverVersion:    session.ServerVersion,
 		http: &http.Client{
 			// Timeouts come from each request context; see send.
 			// Do not forward credentials or replay a write through a redirect.
@@ -394,57 +425,62 @@ func (c *Client) refresh(ctx context.Context) error {
 	if err := c.checkTree(tokens.Access); err != nil {
 		return err
 	}
+	version, err := c.refreshedVersion(ctx, tokens.Access)
+	if err != nil {
+		return err
+	}
 	if c.config.OnRefresh != nil {
-		if err := c.config.OnRefresh(tokens); err != nil {
+		if err := c.config.OnRefresh(Session{Tokens: tokens, ServerVersion: version}); err != nil {
 			return fmt.Errorf("save refreshed session: %w", err)
 		}
 	}
-	c.tokens = tokens
+	c.tokens, c.serverVersion = tokens, version
 	return nil
 }
 
 // refreshRefused reports a refresh the server refused as an unusable token:
 // flask-jwt-extended answers 401 for an expired token and 422 for one it
-// cannot verify, and the pinned server 401 for a removed user
-// (api/resources/token.py:120-123).
+// cannot verify, and the pinned server 401 for a removed user and 403 for a
+// token a password change or disabled account revoked
+// (api/resources/token.py:131-137).
 func refreshRefused(err error) bool {
 	var apiErr *APIError
-	return errors.As(err, &apiErr) && (apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusUnprocessableEntity)
+	return errors.As(err, &apiErr) && slices.Contains([]int{http.StatusUnauthorized, http.StatusForbidden, http.StatusUnprocessableEntity}, apiErr.StatusCode)
 }
 
 // signIn replaces a login the server no longer refreshes with the one
 // Config.SignIn obtains.
 func (c *Client) signIn(ctx context.Context) error {
 	c.signedIn = true
-	tokens, err := c.config.SignIn(ctx)
+	session, err := c.config.SignIn(ctx)
 	if err != nil {
 		return err
 	}
-	if err := c.checkTree(tokens.Access); err != nil {
+	if err := c.checkTree(session.Tokens.Access); err != nil {
 		return err
 	}
-	c.tokens = tokens
+	c.tokens, c.serverVersion = session.Tokens, session.ServerVersion
 	return nil
 }
 
 // reloadForRefresh adopts a session saved by another process while the refresh
 // lock is held. A newer access token avoids sending another refresh request.
 func (c *Client) reloadForRefresh(ctx context.Context) (bool, error) {
-	if c.config.ReloadTokens == nil {
+	if c.config.ReloadSession == nil {
 		return false, nil
 	}
-	latest, err := c.config.ReloadTokens(ctx)
+	latest, err := c.config.ReloadSession(ctx)
 	if err != nil {
 		return false, fmt.Errorf("reload saved session: %w", err)
 	}
-	if latest == (Tokens{}) {
+	if latest.Tokens == (Tokens{}) {
 		return false, &SessionError{Message: "saved login session was removed; run auth login"}
 	}
-	if err := c.checkTree(latest.Access); err != nil {
+	if err := c.checkTree(latest.Tokens.Access); err != nil {
 		return false, err
 	}
-	changed := latest.Access != "" && latest.Access != c.tokens.Access
-	c.tokens = latest
+	changed := latest.Tokens.Access != "" && latest.Tokens.Access != c.tokens.Access
+	c.tokens, c.serverVersion = latest.Tokens, latest.ServerVersion
 	return changed, nil
 }
 
@@ -501,9 +537,16 @@ func (w Writer) Do(ctx context.Context, r Request) (*Response, error) {
 	return w.client.do(ctx, r)
 }
 
-// do sends one request. An authenticated 401 can replay with a newer saved
-// session, then refresh once if needed. Other failures are never retried.
+// do sends one request and notes the server's version in a 4xx error.
 func (c *Client) do(ctx context.Context, r Request) (*Response, error) {
+	resp, err := c.exchange(ctx, r)
+	c.noteVersion(err)
+	return resp, err
+}
+
+// exchange sends one request. An authenticated 401 can replay with a newer
+// saved session, then refresh once if needed. Other failures are never retried.
+func (c *Client) exchange(ctx context.Context, r Request) (*Response, error) {
 	if r.OpenBody != nil && (r.Body != nil || r.ContentLength < -1) {
 		return nil, &BeforeDispatchError{errors.New("streaming requests require no Body and ContentLength >= -1")}
 	}
@@ -525,6 +568,9 @@ func (c *Client) do(ctx context.Context, r Request) (*Response, error) {
 	if err := c.checkTree(c.tokens.Access); err != nil {
 		return nil, &BeforeDispatchError{err}
 	}
+	if err := c.readVersion(ctx); err != nil {
+		return nil, &BeforeDispatchError{err}
+	}
 	resp, err := c.send(ctx, r, c.tokens.Access)
 	if !unauthorizedAttempt(err) {
 		return resp, err
@@ -542,27 +588,27 @@ func (c *Client) do(ctx context.Context, r Request) (*Response, error) {
 // replaySavedSession retries an unauthorized request only when saved credentials
 // changed. stop keeps load/check failures and a completed replay from refreshing.
 func (c *Client) replaySavedSession(ctx context.Context, r Request, resp *Response, cause error) (*Response, error, bool) {
-	if c.config.ReloadTokens == nil {
+	if c.config.ReloadSession == nil {
 		return resp, cause, false
 	}
-	latest, err := c.config.ReloadTokens(ctx)
+	latest, err := c.config.ReloadSession(ctx)
 	if err != nil {
 		return nil, &BeforeDispatchError{fmt.Errorf("reload saved session: %w", err)}, true
 	}
-	if latest == (Tokens{}) {
+	if latest.Tokens == (Tokens{}) {
 		return nil, &BeforeDispatchError{&SessionError{Message: "saved login session was removed; run auth login"}}, true
 	}
-	if latest == c.tokens {
+	if latest.Tokens == c.tokens {
 		return resp, cause, false
 	}
-	if err := c.checkTree(latest.Access); err != nil {
+	if err := c.checkTree(latest.Tokens.Access); err != nil {
 		return nil, &BeforeDispatchError{err}, true
 	}
-	c.tokens = latest
-	if latest.Access == "" {
+	c.tokens, c.serverVersion = latest.Tokens, latest.ServerVersion
+	if c.tokens.Access == "" {
 		return resp, cause, false
 	}
-	resp, err = c.send(ctx, r, latest.Access)
+	resp, err = c.send(ctx, r, c.tokens.Access)
 	return resp, err, !unauthorizedAttempt(err)
 }
 
@@ -680,6 +726,9 @@ func (c *Client) send(ctx context.Context, r Request, token string) (response *R
 	}
 	a.trace.advance(requestConnect)
 	resp, err := c.http.Do(req)
+	if err == nil && r.FollowRedirect && resp.StatusCode == http.StatusTemporaryRedirect {
+		resp, err = c.followRedirect(ctx, a, resp)
+	}
 	if err == nil && streamed && !stall.stop() {
 		// The stall timeout fired as the response arrived.
 		_ = resp.Body.Close()
@@ -689,6 +738,29 @@ func (c *Client) send(ctx context.Context, r Request, token string) (response *R
 		return nil, a.fail(err)
 	}
 	return c.receive(a, resp, r, streamed, cancel)
+}
+
+// followRedirect fetches the presigned URL a media archive download on S3
+// storage redirects to (api/resources/export_media.py:116-122). The URL's
+// signature authorizes it, so the request carries no credentials, and it
+// must stay on HTTPS unless the server itself is plain HTTP. A failure then
+// names the storage host.
+func (c *Client) followRedirect(ctx context.Context, a *requestAttempt, resp *http.Response) (*http.Response, error) {
+	_ = resp.Body.Close()
+	target, err := resp.Location()
+	if err != nil {
+		return nil, fmt.Errorf("read the download redirect: %w", err)
+	}
+	if target.Scheme != "https" && target.Scheme != c.base.Scheme {
+		return nil, fmt.Errorf("download redirect to %s refused: it leaves HTTPS", target.Scheme)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("create request: %w", err)
+	}
+	a.host = target.Host
+	req.Header.Set("User-Agent", c.userAgent)
+	return c.http.Do(req)
 }
 
 func (c *Client) receive(a *requestAttempt, resp *http.Response, r Request, streamed bool, cancel context.CancelCauseFunc) (*Response, error) {
@@ -744,6 +816,9 @@ func (c *Client) newRequest(ctx context.Context, r Request, u *url.URL, stream i
 	if r.IfMatch != "" {
 		req.Header.Set("If-Match", r.IfMatch)
 	}
+	if r.Uncompressed {
+		req.Header.Set("Accept-Encoding", "identity")
+	}
 	switch {
 	case r.ContentType != "":
 		req.Header.Set("Content-Type", r.ContentType)
@@ -779,7 +854,7 @@ func (a *requestAttempt) readAPIError(resp *http.Response, body io.Reader, redac
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		message = "redirect refused; use the endpoint's exact path (including any trailing slash)"
 	}
-	apiErr := &APIError{StatusCode: resp.StatusCode, Method: a.metric.Method, Path: a.metric.Path, Message: message, Fields: fields}
+	apiErr := &APIError{StatusCode: resp.StatusCode, Method: a.metric.Method, Path: a.metric.Path, Message: message, Fields: fields, LockHolder: lockHolder(data)}
 	if readErr != nil {
 		return errors.Join(apiErr, a.fail(readErr))
 	}

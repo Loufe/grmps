@@ -1,6 +1,7 @@
 package contract_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/resource"
@@ -46,6 +47,16 @@ func TestEventRemovalContract(t *testing.T) {
 	refs := resource.List(retained["event_ref_list"])
 	if retained.Str("birth_ref_index") != "-1" || len(refs) != 1 || refs[0].Str("ref") != alternate.Str("handle") || refs[0].Str("role") != "Unknown" {
 		t.Fatal("alternate automatically promoted or lost", retained)
+	}
+	source := s.written(t, "", "sources", "create", "--title", "Birth register")
+	citation := s.written(t, "", "citations", "create", "--source", source.Str("handle"), "--page", "3")
+	rows := resource.List(s.command(t, "", "people", "items", claims.Str("handle"), "--list", "event_ref_list")["records"])
+	s.command(t, "", "people", "edit-item", claims.Str("handle"), "--list", "event_ref_list", "--select", rows[0].Str("selector"), "--add", "citation_list="+citation.Str("gramps_id"))
+	s.command(t, "", "people", "attach-event", claims.Str("handle"), "--event", alternate.Str("handle"), "--primary", "birth")
+	promoted := s.stored(t, resource.People, claims.Str("handle"))
+	refs = resource.List(promoted["event_ref_list"])
+	if promoted.Str("birth_ref_index") != "0" || len(refs) != 1 || refs[0].Str("role") != "Primary" || fmt.Sprint(refs[0]["citation_list"]) != "["+citation.Str("handle")+"]" {
+		t.Fatal("selecting a demoted birth did not promote its reference with its citation", promoted)
 	}
 	family := s.written(t, "", "families", "create")
 	s.command(t, "", "events", "attach", birth.Str("handle"), "--to", "family:"+family.Str("handle"), "--role", "Family")

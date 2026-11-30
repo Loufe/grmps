@@ -67,7 +67,7 @@ func TestStoredRejectsMalformedJSONBeforeReturningSnapshot(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			testcheck.Check(t).Result(fmt.Fprint(w, body))
 		}))
-		client, _, err := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "synthetic-token"}})
+		client, _, err := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic-token"}}})
 		if err != nil {
 			t.Fatal(err)
 		}

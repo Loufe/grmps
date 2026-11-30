@@ -35,6 +35,9 @@ func TestCitedBirthCreationAndExplicitPrimarySelection(t *testing.T) {
 	if len(resource.List(preview["steps"])) != 2 || len(mutations(server.Requests())) != 0 || !strings.Contains(out, `"field":"event_ref_list"`) || !reflect.DeepEqual(before, server.Record(resource.People, "p1")) {
 		t.Fatalf("creation preview changed a record or omitted primary selection: %s", out)
 	}
+	if !strings.Contains(out, `"handle":"created:0"`) || !strings.Contains(out, `"ref":"created:0"`) {
+		t.Fatalf("creation preview showed a handle the write will not use: %s", out)
+	}
 	out, _, err = execute(t, "", args...)
 	if err != nil {
 		t.Fatal(err)

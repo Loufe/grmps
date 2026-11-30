@@ -474,3 +474,13 @@ func scalarText(value any) string {
 }
 
 func jsonInt(value any) (int, error) { return strconv.Atoi(scalarText(value)) }
+
+// IsNative recognizes a native Gramps date object.
+func IsNative(value any) bool {
+	date, ok := value.(map[string]any)
+	if !ok {
+		return false
+	}
+	_, components := date["dateval"].([]any)
+	return components || date["_class"] == "Date"
+}

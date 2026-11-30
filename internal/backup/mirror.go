@@ -40,6 +40,7 @@ type MirrorFailure struct {
 	GrampsID string `json:"gramps_id"`
 	File     string `json:"file"`
 	Error    string `json:"error"`
+	cause    error
 }
 
 type MirrorResult struct {
@@ -69,7 +70,7 @@ type mirrorFile struct {
 // before atomically replacing the local file. Prune removes other files.
 func MirrorMedia(ctx context.Context, client *gramps.Client, options MirrorOptions) (MirrorResult, error) {
 	result := MirrorResult{Directory: options.Directory, Downloaded: []string{}, Unverified: []string{}, NamedByHandle: []string{}, Pruned: []string{}, Failures: []MirrorFailure{}}
-	page, err := resource.ReadCollection(ctx, client, "media/", url.Values{"pagesize": {"1000"}, "keys": {"handle,gramps_id,path,checksum"}})
+	page, err := resource.ReadCollection(ctx, client, "media/", url.Values{"keys": {"handle,gramps_id,path,checksum"}}, 1000)
 	if err != nil {
 		return result, fmt.Errorf("list media records: %w", err)
 	}
@@ -99,7 +100,7 @@ func MirrorMedia(ctx context.Context, client *gramps.Client, options MirrorOptio
 		status, err := mirrorOriginal(ctx, client, root, file)
 		switch {
 		case err != nil:
-			result.Failures = append(result.Failures, MirrorFailure{file.Handle, file.GrampsID, file.Name, err.Error()})
+			result.Failures = append(result.Failures, MirrorFailure{Handle: file.Handle, GrampsID: file.GrampsID, File: file.Name, Error: err.Error(), cause: err})
 		case status == "unchanged":
 			result.Unchanged++
 		case status == "unverified":

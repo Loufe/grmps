@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/observe"
 	"github.com/Loufe/grmps/internal/planmodel"
@@ -27,9 +29,10 @@ func (s *Session) executePlan(ctx context.Context, change Change, steps []Step) 
 
 // ExecuteStored runs one step whose person references the caller has checked,
 // under change. An update is guarded by current, the record the caller has
-// just read under this session; invocation caches and saved snapshots cannot
-// be substituted for it. A creation has no current record.
-func (s *Session) ExecuteStored(ctx context.Context, change Change, step Step, current resource.Object) (Execution, error) {
+// just read under this session with resource.StoredVersion; invocation caches
+// and saved snapshots cannot be substituted for it. A creation has no current
+// record.
+func (s *Session) ExecuteStored(ctx context.Context, change Change, step Step, current resource.Version) (Execution, error) {
 	return s.executeSteps(ctx, change, []Step{step}, func(ctx context.Context, change Change, step Step) (Execution, error) {
 		return s.updateFromStored(ctx, change, step, current)
 	})
@@ -188,7 +191,7 @@ func trustedResponse(ctx context.Context, client *gramps.Client, step Step, body
 
 // update retains the fresh complete-record guard before dispatching an update.
 func (s *Session) update(ctx context.Context, change Change, step Step) (Execution, error) {
-	current, err := resource.Stored(ctx, s.client, step.Type, step.After.Str("handle"))
+	current, err := resource.StoredVersion(ctx, s.client, step.Type, step.After.Str("handle"))
 	if err != nil {
 		return Execution{}, fmt.Errorf("cannot check %s %s before updating: %w", step.Type.Singular, step.After.Str("handle"), err)
 	}
@@ -196,29 +199,35 @@ func (s *Session) update(ctx context.Context, change Change, step Step) (Executi
 }
 
 // updateFromStored sends an update guarded by current, read immediately before.
-func (s *Session) updateFromStored(ctx context.Context, change Change, step Step, current resource.Object) (Execution, error) {
+// The full comparison binds the update to the reviewed original, which may be
+// older than current; If-Match binds it to current, so the server refuses it
+// if another client changes the record after that read.
+func (s *Session) updateFromStored(ctx context.Context, change Change, step Step, current resource.Version) (Execution, error) {
 	if step.After.Str("handle") != step.Before.Str("handle") {
 		return Execution{}, errors.New("an update needs the original and current records with the same handle")
 	}
-	if err := checkUnchanged(step.Type, step.Before, current); err != nil {
+	if err := checkUnchanged(step.Type, step.Before, current.Record); err != nil {
 		return Execution{}, fmt.Errorf("%w; this write was not sent", err)
 	}
 	body, err := resource.Encode(step.After)
 	if err != nil {
 		return Execution{}, err
 	}
-	request := gramps.Request{Method: "PUT", Path: step.Type.Name + "/" + url.PathEscape(step.After.Str("handle")), Body: body}
+	request := gramps.Request{Method: "PUT", Path: step.Type.Name + "/" + url.PathEscape(step.After.Str("handle")), Body: body, IfMatch: current.ETag}
 	if step.Type == resource.People {
 		if err := CheckPersonWrite(ctx, resource.NewLookup(s.client), step.After); err != nil {
 			return Execution{}, err
 		}
 	}
 	response, err := s.Send(ctx, change, request)
-	if err != nil {
-		if MayHaveCommitted(err) {
-			return resolveLostWrite(ctx, s.client, step, err)
-		}
-		return Execution{}, err
+	var apiErr *gramps.APIError
+	switch {
+	case err == nil:
+		return trustedResponse(ctx, s.client, step, response.Body)
+	case MayHaveCommitted(err):
+		return resolveLostWrite(ctx, s.client, step, err)
+	case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusPreconditionFailed:
+		return Execution{}, fault.StaleReview(fmt.Errorf("%s %s (handle %s) changed since it was read; the server refused the update: %w", step.Type.Singular, step.Before.Str("gramps_id"), step.After.Str("handle"), err))
 	}
-	return trustedResponse(ctx, s.client, step, response.Body)
+	return Execution{}, err
 }

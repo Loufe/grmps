@@ -5,11 +5,12 @@ import (
 	"errors"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
 // View renders one record's research view after WarmSelection batched its reads.
-func View(ctx context.Context, lookup *Reader, kind resource.Type, record resource.Object) (any, error) {
+func View(ctx context.Context, lookup *Reader, kind resource.Type, record resource.Object) (output.Text, error) {
 	switch kind {
 	case resource.People:
 		return document(PersonDetails(ctx, lookup, record))
@@ -48,7 +49,7 @@ type TagView struct {
 }
 
 // document returns a view as a document, or nil when it failed.
-func document[T any](view T, err error) (any, error) {
+func document[T output.Text](view T, err error) (output.Text, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +75,7 @@ func (s Selection) Validate() error {
 }
 
 // Read visits each stored record, or its research view with Expand, in reference order.
-func (s Selection) Read(ctx context.Context, lookup *resource.Lookup, visit func(any) error) error {
+func (s Selection) Read(ctx context.Context, lookup *resource.Lookup, visit func(output.Text) error) error {
 	if s.Backlinks {
 		if err := lookup.IncludeBacklinks(); err != nil {
 			return err
@@ -100,7 +101,7 @@ func (s Selection) Read(ctx context.Context, lookup *resource.Lookup, visit func
 		if err != nil {
 			return err
 		}
-		var value any = record
+		var value output.Text = record
 		if s.Expand {
 			if value, err = View(ctx, reader, s.Kind, record); err != nil {
 				return err

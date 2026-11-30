@@ -49,6 +49,9 @@ func TestPasswordStdinPreservesWhitespaceAndAcceptsSizeBoundary(t *testing.T) {
 	cleanEnvironment(t)
 	var received string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		var credentials map[string]string
 		if err := json.NewDecoder(r.Body).Decode(&credentials); err != nil {
 			t.Error(err)
@@ -72,6 +75,9 @@ func TestRunLoginSavesSessionReportedByStatus(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"synthetic-access","refresh_token":"synthetic-refresh"}`))
 	}))
 	defer server.Close()

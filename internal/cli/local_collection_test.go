@@ -3,9 +3,11 @@ package cli
 import (
 	"bytes"
 	"context"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -31,8 +33,21 @@ func TestCollectionCommandsAreOfflineAndUseSharedOutput(t *testing.T) {
 		t.Fatalf("full/filter: %s %v", out, err)
 	}
 	out, _, err = execute(t, "", append(base, "collection", "people", file, "--page-size", "1", "--format", "text")...)
-	if err != nil || !strings.Contains(out, "Alice Example") || !strings.Contains(out, "Page 1: 1 of 3 records, incomplete; next page 2") {
+	if err != nil || !strings.Contains(out, "Alice Example") || !strings.Contains(out, "1 of 3 records, incomplete; next page 2 (--page 2)") {
 		t.Fatalf("text list: %s %v", out, err)
+	}
+	out, _, err = execute(t, "", append(base, "collection", "people", file, "--search", "ally", "--jq", "[.count, .total, .complete, .records[0].name]")...)
+	if err != nil || out != "[1,1,true,\"Alice Example\"]\n" {
+		t.Fatalf("nickname search: %s %v", out, err)
+	}
+	out, _, err = execute(t, "", append(base, "collection", "people", file, "--page-size", "2", "--limit", "3", "--jq", "[.count, .complete, .next_page]")...)
+	if err != nil || out != "[3,true,null]\n" {
+		t.Fatalf("limit across pages: %s %v", out, err)
+	}
+	huge := strconv.Itoa(math.MaxInt)
+	out, _, err = execute(t, "", append(base, "collection", "people", file, "--page", huge, "--page-size", huge, "--jq", "[.count, .total, .complete]")...)
+	if err != nil || out != "[0,3,false]\n" {
+		t.Fatalf("page past the end: %s %v", out, err)
 	}
 	out, _, err = execute(t, "", append(base, "collection", "show", file, "person:1", "--result", "record", "--pretty")...)
 	if err != nil || !strings.Contains(out, "\n  \"raw\"") || strings.Contains(out, "\"families\"") {
@@ -77,7 +92,7 @@ func TestCollectionPersonLabelIsTheFirstPrimaryName(t *testing.T) {
 func TestCollectionRunnersValidateBeforeReading(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	if _, err := runCollectionPeople(ctx, "missing", collection.ReadOptions{}, collection.PeopleOptions{Page: 2, PageSize: 20, All: true}); err == nil || !strings.Contains(err.Error(), "page 1") {
+	if _, err := runCollectionPeople(ctx, "missing", collection.ReadOptions{}, collection.PeopleOptions{}, resource.Paging{Page: 2, Size: 20, All: true}, false); err == nil || !strings.Contains(err.Error(), "page 1") {
 		t.Fatalf("bad pagination reached reader: %v", err)
 	}
 	var stdout, stderr bytes.Buffer

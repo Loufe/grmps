@@ -55,7 +55,7 @@ func TestFamilyShowManyKeepsOrderedReferencesAndSharesEvidenceReads(t *testing.T
 		t.Fatal("family section counts lost", view)
 	}
 	batches := map[string]int{}
-	for _, request := range fake.Requests() {
+	for _, request := range commandRequests(fake.Requests()) {
 		if request.Method != "GET" || !request.Query.Has("handles") {
 			t.Fatal("family research scanned a collection or bypassed shared handle batches", request)
 		}
@@ -66,9 +66,11 @@ func TestFamilyShowManyKeepsOrderedReferencesAndSharesEvidenceReads(t *testing.T
 			t.Fatal("family views repeated shared linked reads", kind, count)
 		}
 	}
+	assertViewText(t, base, []string{"families", "show", "F1", "--linked-limit", "2"},
+		[]string{"F1 Married", "Parents (2)", "Children (2)", "I4", "Adopted", "Relationship context", "E1", "P1 Town", "Witness", "2 of 3 records, incomplete", "--linked-limit"})
 }
 
-func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotalsUnderProjection(t *testing.T) {
+func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotals(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
 	fake.SeedJSON(t, "people", `{"handle":"child","gramps_id":"I1","primary_name":{"first_name":"Selected child"}}`)
@@ -77,17 +79,17 @@ func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotalsUnderProjecti
 	fake.SeedJSON(t, "notes", `{"handle":"note","gramps_id":"N1","text":{"string":"Context"}}`)
 	fake.SeedJSON(t, "media", `{"handle":"media","gramps_id":"O1","desc":"Image"}`)
 	fake.SeedJSON(t, "families", `{"handle":"family","gramps_id":"F1","father_handle":"unread-father","mother_handle":"unread-mother","child_ref_list":[{"ref":"child","frel":"Adopted","mrel":"Birth","future":9007199254740993},{"ref":"unread-child"}],"event_ref_list":[{"ref":"event","role":"Family"},{"ref":"unread-event"}],"citation_list":["citation","unread-citation"],"note_list":["note","unread-note"],"media_list":[{"ref":"media"},{"ref":"unread-media"}],"attribute_list":[{"type":"Selected","value":"First"},{"type":"Unselected","value":"Second"}],"future":9007199254740993}`)
-	view := executeImport(t, base, "families", "show", "handle:family", "--sections", "children,events,evidence,notes,media,attributes", "--linked-limit", "1", "--evidence", "citations", "--keys", "children.records.reference,events.records.reference.role")
+	view := executeImport(t, base, "families", "show", "handle:family", "--sections", "children,events,evidence,notes,media,attributes", "--linked-limit", "1", "--evidence", "citations")
 	for _, section := range []string{"children", "events", "evidence", "notes", "media", "attributes"} {
 		status := view.Obj("section_status").Obj(section)
 		if status.Str("count") != "1" || status.Str("total") != "2" || status["complete"] != false {
-			t.Fatal("projection lost a bounded family section's totals", section, view)
+			t.Fatal("a bounded family section lost its totals", section, view)
 		}
 	}
 	if view["sections_complete"] != false || resource.List(view.Obj("children")["records"])[0].Obj("reference").Str("future") != "9007199254740993" {
 		t.Fatal("bounded child metadata or overall completeness lost", view)
 	}
-	for _, request := range fake.Requests() {
+	for _, request := range commandRequests(fake.Requests()) {
 		if request.Method != "GET" || !request.Query.Has("handles") {
 			t.Fatal("bounded view scanned a collection", request)
 		}
@@ -111,7 +113,8 @@ func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotalsUnderProjecti
 		t.Fatal("raw family view lost unknown data or expanded links", raw, fake.Requests()[start:])
 	}
 	text, _, err := execute(t, "", append(base, "families", "show", "handle:family", "--sections", "attributes", "--linked-limit", "1", "--format", "text")...)
-	if err != nil || !strings.Contains(text, "attributes (1 of 2, incomplete):\n  type      value\n  Selected  First\n") {
+	if err != nil || !strings.Contains(text, "Attributes (1):\n  Type      Value\n  Selected  First\n") ||
+		!strings.Contains(text, "1 of 2 records, incomplete; Increase --linked-limit") {
 		t.Fatalf("attribute section lost its text table: %v\n%s", err, text)
 	}
 }

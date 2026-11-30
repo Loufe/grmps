@@ -22,9 +22,12 @@ func TestQueryTextPreservesUserAliases(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "synthetic-token")
-	selections := []any{"gender as gender_code", "given_name as source_raw"}
+	selections := []string{"gender as gender_code", "given_name as source_raw"}
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		body, err := io.ReadAll(r.Body)
 		if err != nil {
@@ -60,7 +63,6 @@ func TestSelectedRecordTextPreservesRequestedFields(t *testing.T) {
 		{"omit keys", []string{"sources", "get", "S1", "--omit-keys", "title"}, false},
 		{"native skipkeys", []string{"sources", "get", "S1", "-q", "skipkeys=title"}, false},
 		{"list projection", []string{"sources", "list", "--keys", "handle"}, true},
-		{"show projection", []string{"sources", "show", "S1", "--keys", "handle"}, false},
 		{"stored record", []string{"sources", "show", "S1", "--result", "record"}, false},
 		{"stored list", []string{"sources", "list", "--result", "record"}, true},
 		{"raw API", []string{"api", "GET", "sources/s1"}, false},
@@ -131,5 +133,21 @@ func TestTextJQFailureBuffersWriteOutputAndKeepsReceipt(t *testing.T) {
 	}
 	if fake.Record(resource.Sources, "s1").Str("title") != "Changed" || len(resource.List(report["affected"])) != 1 || !strings.Contains(diagnostic, "s1") {
 		t.Fatal("formatting failure hid the completed write", diagnostic)
+	}
+}
+
+func TestNativeListTextPreservesRequestedProfile(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.Override("GET /api/people/{$}", func(w http.ResponseWriter, r *http.Request, _ http.HandlerFunc) {
+		if r.URL.Query().Get("profile") != "self" {
+			t.Error("missing profile query", r.URL.Query())
+		}
+		w.Header().Set("X-Total-Count", "1")
+		testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"native-person-handle","gramps_id":"I1","profile":{"name_display":"Alice Example","birth":{"date":"1889-05-02"}}}]`))
+	})
+	out := commandText(t, base, []string{"people", "list", "--profile", "self"}, "Records (1)", "I1", "profile:", "Alice Example", "1889-05-02")
+	if strings.Contains(out, "native-person-handle") {
+		t.Fatal("profile exposed a native handle", out)
 	}
 }

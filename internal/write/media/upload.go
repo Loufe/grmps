@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"path/filepath"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/observe"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/stagedfile"
@@ -143,7 +145,8 @@ func uploadMediaPlan(ctx context.Context, session *write.Session, change write.C
 	if err != nil {
 		return fail("metadata or attachments", err)
 	}
-	return completedMediaUpload(ctx, o, before, creation, steps, execution, verification, outcome), nil
+	summary := UploadSummary{Linked: o.To, targets: links.subjects(), FileVerification: verification}
+	return completedMediaUpload(ctx, summary, before, creation, steps, execution, outcome), nil
 }
 
 // uploadOriginal sends a new original, returning its stored native record
@@ -170,16 +173,18 @@ func mediaWorkflowFailure(stage string, err error, outcome planmodel.Outcome, cr
 	result := outcome
 	var execution *write.OutcomeError
 	if errors.As(err, &execution) {
-		result = write.CombineOutcomes(result, execution.Result)
+		result = result.Add(execution.Result)
 	}
 	result = result.Failed()
-	result.Recovery = []string{fmt.Sprintf("Resume media upload %q --resume %s with the same metadata and attachment flags", file, handle)}
-	result = write.DedupAffected(result)
+	recovery := fmt.Sprintf("Resume media upload %q --resume %s with the same metadata and attachment flags", file, handle)
+	result.Recovery = []string{recovery}
+	command := "grmps media upload --resume=" + output.ShellWord(handle) + " -- " + output.ShellWord(file)
+	result.RecoveryText = planmodel.RecoveryText{Instruction: recovery, Display: "Resume with " + command + " and the same metadata and attachment flags"}
 	diff := write.ExecutionDiff(err)
 	if creation != nil {
 		_, diff = write.EffectResults(write.MergeEffects([]planmodel.RecordEffect{*creation}, effects))
 	}
-	var details any
+	var details output.Text
 	if execution != nil {
 		details = execution.Details
 	}
@@ -274,7 +279,7 @@ func createdMediaDiff(media resource.Object, diff []planmodel.RecordDiff) []plan
 }
 
 // UploadStaged returns the stored native record from the upload's transaction
-// (gramps-web-api v3.23.1 resources/media.py post). The handle is assigned by
+// (gramps-web-api v3.26.1 api/resources/media.py:80-112). The handle is assigned by
 // the server, so never retry an uncertain POST: report the local digest so
 // the user can locate it before resuming.
 func UploadStaged(ctx context.Context, session *write.Session, change write.Change, snapshot *stagedfile.Snapshot, mime string) (resource.Object, error) {
@@ -290,8 +295,8 @@ func UploadStaged(ctx context.Context, session *write.Session, change write.Chan
 		}
 		return fail(nil, failure)
 	}
-	// The response is the upload's transaction (gramps-web-api v3.23.1
-	// resources/media.py post).
+	// The response is the upload's transaction (gramps-web-api v3.26.1
+	// api/resources/media.py:80-112).
 	effects, err := write.TransactionEffects(resp.Body)
 	if err != nil {
 		return fail(nil, fmt.Errorf("media uploaded but its transaction is unusable: %w; inspect media before repeating upload (SHA256 %s)", err, snapshot.Original().SHA256))
@@ -347,7 +352,7 @@ func previewMediaUpload(o UploadOptions, original resource.MediaOriginal, plan m
 		return write.Result{}, err
 	}
 	steps := append([]write.Step{{Type: resource.Media, Before: plan.before, After: plan.after}}, links...)
-	preview, err := write.Preview(steps)
+	preview, err := write.PreviewPlanned(steps, nil, "")
 	if err != nil {
 		return write.Result{}, err
 	}
@@ -361,6 +366,15 @@ type UploadPreview struct {
 	Upload UploadFile `json:"upload"`
 }
 
+func (v UploadPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Upload media")
+	p.Fields(output.Field("File", v.Upload.File), output.Field("MIME type", v.Upload.MIME),
+		output.Field("Bytes", v.Upload.Bytes), output.Field("SHA256", v.Upload.SHA256))
+	p.Document(v.StepsPreview)
+	return p.Err()
+}
+
 // UploadFile is the local file an upload sends and the media record it resumes, if any.
 type UploadFile struct {
 	File   string `json:"file"`
@@ -370,7 +384,7 @@ type UploadFile struct {
 	Resume string `json:"resume"`
 }
 
-func completedMediaUpload(ctx context.Context, o UploadOptions, before resource.Object, creation *planmodel.RecordEffect, steps []write.Step, execution write.Execution, verification resource.FileVerification, outcome planmodel.Outcome) write.Result {
+func completedMediaUpload(ctx context.Context, summary UploadSummary, before resource.Object, creation *planmodel.RecordEffect, steps []write.Step, execution write.Execution, outcome planmodel.Outcome) write.Result {
 	// The summary reads rendered fields; the stored metadata is the planned
 	// update of the rendered record.
 	stored, rendered := before, before
@@ -380,14 +394,13 @@ func completedMediaUpload(ctx context.Context, o UploadOptions, before resource.
 	if len(steps) > 0 && steps[0].Type == resource.Media {
 		stored, rendered = execution.Records[0], steps[0].After
 	}
-	outcome = write.CombineOutcomes(outcome, execution.Outcome)
+	outcome = outcome.Add(execution.Outcome)
 	diff := execution.Diff
 	if creation != nil {
 		diff = createdMediaDiff(stored, diff)
 	}
-	outcome = write.DedupAffected(outcome)
 	observe.Emit(ctx, observe.Event{Kind: "progress", Message: "Media: workflow complete"})
-	summary := UploadSummary{RecordRef: resource.RefOf(resource.Media, rendered), FileVerification: verification, Linked: o.To, Detail: resource.Media.Summary().Detail(rendered)}
+	summary.RecordRef, summary.Detail = resource.RefOf(resource.Media, rendered), resource.Media.Summary().Detail(rendered)
 	return write.Result{Value: summary, Record: stored, Outcome: outcome, Diff: diff}
 }
 
@@ -397,4 +410,19 @@ type UploadSummary struct {
 	FileVerification resource.FileVerification `json:"file_verification"`
 	Linked           []string                  `json:"linked"`
 	Detail           resource.Object           `json:",embed"`
+	targets          []write.Subject
+}
+
+func (r UploadSummary) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	renderMediaFile(p, r.RecordRef, r.Detail, r.FileVerification)
+	write.RenderLinkedSubjects(p, "Linked records", r.targets)
+	return p.Err()
+}
+
+func renderMediaFile(p *output.Layout, ref resource.RecordRef, detail resource.Object, file resource.FileVerification) {
+	p.Line(ref.TextLabel(), detail.Str("desc"), detail.Str("date"))
+	p.Fields(output.Field("File", detail.Str("path")), output.Field("MIME type", detail.Str("mime")),
+		output.Field("Original filename", detail.Str("original_filename")), output.Field("Original URL", detail.Str("original_url")),
+		output.Field("Bytes", file.Bytes), output.Field("SHA256", file.SHA256), output.Field("File verified", file.Verified))
 }

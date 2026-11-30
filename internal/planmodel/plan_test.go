@@ -71,16 +71,8 @@ func TestTaskInputAttributesAndValidation(t *testing.T) {
 	}
 }
 
-func TestMergeReviewRequiresExactDiscardsAndBoundedChanges(t *testing.T) {
-	review := MergePlan{Type: resource.People, Survivor: resource.Object{"handle": "s"}, Other: resource.Object{"handle": "o"}, Discarded: []string{"nickname"}, Incoming: []MergeIncoming{
-		{Type: resource.People, Record: resource.Object{"handle": "s"}},
-		{Type: resource.People, Record: resource.Object{"handle": "o"}},
-		{Type: resource.Families, Record: resource.Object{"handle": "s"}},
-		{Type: resource.People, Record: resource.Object{"handle": "child"}},
-	}}
-	if MergeRecordChanges(review) != 4 {
-		t.Fatal("merge must count the survivor, the removed record and redirected records", MergeRecordChanges(review))
-	}
+func TestMergeReviewRequiresExactDiscards(t *testing.T) {
+	review := MergePlan{Type: resource.People, Survivor: resource.Object{"handle": "s"}, Other: resource.Object{"handle": "o"}, Discarded: []string{"nickname"}}
 	for accepted, want := range map[string]string{"nickname": "", "": "would discard nonempty field nickname", "nickname,title": "--accept-discard title is not"} {
 		err := review.ValidateDiscard(strings.FieldsFunc(accepted, func(r rune) bool { return r == ',' }))
 		if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want)) {
@@ -92,19 +84,16 @@ func TestMergeReviewRequiresExactDiscardsAndBoundedChanges(t *testing.T) {
 	if err := blocked.ValidateDiscard([]string{"nickname"}); err == nil || !strings.Contains(err.Error(), "merge blocked") {
 		t.Fatal("blocked merge validated", err)
 	}
-	saved := SavedMerge{SurvivorID: "I1", OtherID: "I2", Accepted: []string{"nickname"}, RecordChanges: 4}
+	saved := SavedMerge{SurvivorID: "I1", OtherID: "I2", Accepted: []string{"nickname"}, RecordChanges: 2}
 	if err := saved.Reviewed(review); err != nil {
 		t.Fatal(err)
 	}
 	for name, change := range map[string]func(*MergePlan){
-		"blocked": func(p *MergePlan) { p.Blockers = []string{"private record"} },
-		"more changes": func(p *MergePlan) {
-			p.Incoming = append(p.Incoming, MergeIncoming{Type: resource.Events, Record: resource.Object{"handle": "e"}})
-		},
+		"blocked":     func(p *MergePlan) { p.Blockers = []string{"private record"} },
 		"new discard": func(p *MergePlan) { p.Discarded = append(p.Discarded, "title") },
 	} {
 		fresh := review
-		fresh.Incoming, fresh.Discarded = append([]MergeIncoming{}, review.Incoming...), append([]string{}, review.Discarded...)
+		fresh.Discarded = append([]string{}, review.Discarded...)
 		change(&fresh)
 		if err := saved.Reviewed(fresh); errorCode(err) != fault.StaleReviewCode {
 			t.Fatalf("%s: stale merge review accepted: %v", name, err)

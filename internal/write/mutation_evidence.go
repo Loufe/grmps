@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
@@ -23,13 +25,13 @@ func validateCitationSubjects(refs []string) error {
 
 // citationLinkSteps adds the citation to each named record or evidence list,
 // or removes it when detach is set.
-func citationLinkSteps(ctx context.Context, lookup *resource.Lookup, handle string, refs []string, detach bool) ([]Step, []string, error) {
+func citationLinkSteps(ctx context.Context, lookup *resource.Lookup, handle string, refs []string, detach bool) ([]Step, []Subject, error) {
 	add, remove := []string{handle}, []string(nil)
 	if detach {
 		add, remove = nil, add
 	}
 	var edits StepEdits
-	linked := []string{}
+	linked := []Subject{}
 	seen := map[string]bool{}
 	for _, ref := range refs {
 		kind, id, path, err := resource.CitationSubject(ref)
@@ -50,7 +52,7 @@ func citationLinkSteps(ctx context.Context, lookup *resource.Lookup, handle stri
 		}); err != nil {
 			return nil, nil, err
 		}
-		linked = append(linked, ref)
+		linked = append(linked, Subject{Ref: ref, Kind: kind, Record: before})
 	}
 	return edits.changed(), linked, nil
 }
@@ -79,12 +81,12 @@ func PlanEvidence(ctx context.Context, lookup *resource.Lookup, options Mutation
 		if err != nil {
 			return MutationPlan{}, err
 		}
-		links, linked, err := NoteLinkSteps(record.Str("handle"), targets)
+		links, err := NoteLinkSteps(record.Str("handle"), targets)
 		if err != nil {
 			return MutationPlan{}, err
 		}
 		plan.Steps = append(plan.Steps, links...)
-		plan.Result.Linked = linked
+		plan.Result.Linked = targets
 	default:
 		return MutationPlan{}, fmt.Errorf("%s cannot use evidence attachment planning", options.Kind.Name)
 	}
@@ -178,10 +180,45 @@ type Subject struct {
 	Record resource.Object
 }
 
+// TextLabel identifies the linked record by Gramps ID and the selected evidence path.
+func (s Subject) TextLabel() string {
+	label := s.Kind.Singular
+	if id := s.Record.Str("gramps_id"); id != "" {
+		label += ":" + id
+	}
+	if _, path, ok := strings.Cut(s.Ref, "/"); ok {
+		label += "/" + path
+	}
+	return label
+}
+
+// RenderLinkedSubjects prints one readable line for every linked record.
+func RenderLinkedSubjects(p *output.Layout, label string, subjects []Subject) {
+	if len(subjects) > 0 {
+		p.Section(label, len(subjects), func(p *output.Layout) {
+			for _, subject := range subjects {
+				p.Line(subject.TextLabel())
+			}
+		})
+	}
+}
+
+// SubjectReferences preserves the original argument spelling in the JSON receipt.
+func SubjectReferences(subjects []Subject) []string {
+	if subjects == nil {
+		return nil
+	}
+	refs := make([]string, len(subjects))
+	for i, subject := range subjects {
+		refs[i] = subject.Ref
+	}
+	return refs
+}
+
 // ResolveSubjects fetches every named record before anything is written, so a
 // mistyped reference changes nothing.
 func ResolveSubjects(ctx context.Context, lookup *resource.Lookup, refs []string) ([]Subject, error) {
-	var targets []Subject
+	targets := []Subject{}
 	seen := map[string]bool{}
 	for _, ref := range refs {
 		if _, _, err := resource.EvidenceSubject(resource.Notes, ref); err != nil {
@@ -203,20 +240,18 @@ func ResolveSubjects(ctx context.Context, lookup *resource.Lookup, refs []string
 
 // NoteLinkSteps adds the note to each target's notes, skipping targets that
 // already have it.
-func NoteLinkSteps(handle string, targets []Subject) ([]Step, []string, error) {
+func NoteLinkSteps(handle string, targets []Subject) ([]Step, error) {
 	var steps []Step
-	linked := []string{}
 	for _, target := range targets {
 		step, err := editStep(target.Kind, target.Ref, target.Record, func(after resource.Object) error {
 			return resource.EditHandleList(after, "note_list", []string{handle}, nil)
 		})
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if step.changed() {
 			steps = append(steps, step)
 		}
-		linked = append(linked, target.Ref)
 	}
-	return steps, linked, nil
+	return steps, nil
 }

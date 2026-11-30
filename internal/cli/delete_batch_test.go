@@ -123,3 +123,24 @@ func TestBatchDeletionFailurePreservesConfirmedAndUncertainHandles(t *testing.T)
 		})
 	}
 }
+
+func TestBatchFailureTextShowsPendingAndUnfinishedRecords(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	for _, id := range []string{"N1", "N2", "N3"} {
+		fake.Seed(t, "notes", resource.Object{"handle": "native-" + id, "gramps_id": id, "text": resource.Object{"string": id, "tags": []any{}}})
+	}
+	fake.Override("DELETE /api/notes/native-N2", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) {
+		http.Error(w, "rejected", http.StatusForbidden)
+	})
+	args := confirmedArgs(t, base, "notes", "delete", "N1", "N2", "N3")
+	out, _, err := execute(t, "", append(append(base, "--format", "text"), args...)...)
+	for _, want := range []string{"outcome:", "partial", "note N1 deleted", "Completed 1 of 3 steps", "Remaining steps (2):", "delete note N2", "delete note N3"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in partial receipt:\n%s", want, out)
+		}
+	}
+	if err == nil || fake.Record(resource.Notes, "native-N3") == nil {
+		t.Fatal("failed batch did not stop after the refused deletion", out, err)
+	}
+}

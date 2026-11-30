@@ -63,7 +63,7 @@ func cut(text string) string {
 	if !strings.HasSuffix(kept, "\n") {
 		kept += "\n"
 	}
-	return kept + fmt.Sprintf("[Output cut to %d of %d bytes; narrow it with --jq, --keys, --limit or a page size.]\n", end, len(text))
+	return kept + fmt.Sprintf("[Output cut to %d of %d bytes; narrow it with --jq, --keys, --limit or a page size, or keep it whole with --save FILE.]\n", end, len(text))
 }
 
 func picture(c call, a arguments) *mcp.CallToolResult {

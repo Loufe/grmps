@@ -3,10 +3,13 @@ package write
 import (
 	"context"
 	"fmt"
+	"io"
+	"strconv"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -214,6 +217,15 @@ type DeleteResult struct {
 	*resource.RecordRef
 }
 
+func (r DeleteResult) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	if r.RecordRef != nil {
+		p.Document(*r.RecordRef)
+	}
+	p.Document(r.BatchProgress)
+	return p.Err()
+}
+
 type DeleteOptions struct {
 	Kind resource.Type
 	Refs []string
@@ -236,7 +248,40 @@ type DeletePreview struct {
 	*DeleteCandidate
 }
 
-func (plan DeletePlan) Preview(hash string) any {
+func (v DeletePreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Delete", v.Type)
+	p.Fields(output.Field("Record changes", v.RecordChanges), output.Field("Can apply", v.CanApply))
+	v.Listing.RenderText(p, "Records", "", []string{"ID", "Name", "Incoming"}, func(candidate DeleteCandidate) []string {
+		return []string{candidate.Record.Str("gramps_id"), deletionLabel(v.Type, candidate.Record), strconv.Itoa(len(candidate.Incoming))}
+	})
+	for _, candidate := range v.Records {
+		if len(candidate.Incoming) == 0 {
+			continue
+		}
+		p.Section("Incoming references to "+candidate.Record.Str("gramps_id"), len(candidate.Incoming), func(p *output.Layout) {
+			for _, owner := range candidate.Incoming {
+				p.Line(owner.TextLabel(), strings.Join(owner.Paths, ", "))
+			}
+		})
+	}
+	v.PreviewHead.RenderText(p)
+	return p.Err()
+}
+
+func deletionLabel(kind string, record resource.Object) string {
+	if kind == "person" {
+		return resource.NameText(record.Obj("primary_name"))
+	}
+	for _, key := range []string{"name", "title", "description", "desc", "page", "type"} {
+		if label := record.Str(key); label != "" {
+			return label
+		}
+	}
+	return ""
+}
+
+func (plan DeletePlan) Preview(hash string) output.Text {
 	preview := DeletePreview{PreviewHead: PreviewHead{DryRun: true, ReviewHash: hash}, Action: "delete", Type: plan.Type.Singular, Listing: resource.CompleteListing(plan.Records), RecordChanges: plan.RecordChanges(), CanApply: plan.Validate() == nil}
 	if len(plan.Records) == 1 {
 		preview.DeleteCandidate = &plan.Records[0]

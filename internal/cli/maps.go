@@ -58,7 +58,7 @@ func (a *app) mapsCommand() *cobra.Command {
 				},
 			}
 			if action == "list" {
-				countLimitFlag(cmd, &limit, 0, "Maximum records to inspect (0 means all)")
+				countLimitFlag(cmd, &limit, "Maximum records to inspect (0 means all)")
 				if kind == resource.Places {
 					cmd.Flags().BoolVar(&geoJSON, "geojson", false, "Return a GeoJSON FeatureCollection with unmapped records and completeness")
 				}

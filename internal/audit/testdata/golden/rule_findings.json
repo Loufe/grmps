@@ -548,6 +548,9 @@
   "person-name-marker": [
     {
       "details": {
+        "fields": {
+          "first_name": "Anna*"
+        },
         "name": "Anna*"
       },
       "id": "sha256:9cbbc4aaaa6abf9aecdae8ffeb00851f3c8220f47fb51e3abd0d53c92d8928d4",

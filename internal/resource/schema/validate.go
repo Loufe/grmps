@@ -3,6 +3,7 @@ package schema
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/Loufe/grmps/internal/output"
 	"maps"
 	"slices"
 	"strconv"
@@ -11,9 +12,6 @@ import (
 	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/fault"
 )
-
-// GenderNames lists native Person gender codes 0-3 in order.
-var GenderNames = []string{"female", "male", "unknown", "other"}
 
 // ConfidenceNames lists native Citation confidence codes 0-4 in order.
 var ConfidenceNames = []string{"very low", "low", "normal", "high", "very high"}
@@ -32,7 +30,7 @@ func ValidatePatch(kind Kind, patch map[string]any) error {
 // workflow or the server, input the server silently drops or coerces, the
 // native date tuple and the note format code. The server rejects unknown keys,
 // wrong JSON types, nulls and out-of-range codes itself with a 400
-// (gramps-web-api v3.23.1 resources/util.py validate_object_dict).
+// (gramps-web-api v3.26.1 api/resources/util.py:1627 validate_object_dict).
 func Validate(t Kind, raw *Node, value any, path string) error {
 	s, err := Resolve(raw)
 	if err != nil {
@@ -46,7 +44,7 @@ func Validate(t Kind, raw *Node, value any, path string) error {
 		if s.Type != "object" && s.Type != "" {
 			// A native type object without _class reaches Gramps unchecked and
 			// fails with a 500, which reads as a possibly committed write
-			// (util.py:1721,1729,1737 keep it; 1581 checks only a string _class).
+			// (util.py:1754,1762,1770 keep it; 1614 checks only a string _class).
 			return fmt.Errorf("%s must be a %s, not an object", path, s.Type)
 		}
 		return validateObject(t, s, value, path)
@@ -62,7 +60,7 @@ func Validate(t Kind, raw *Node, value any, path string) error {
 	case json.Number:
 		if s.Type == "integer" && strings.ContainsAny(value.String(), ".eE") {
 			// jsonschema accepts integral floats such as 1.0 as integers, and
-			// the server then stores the float (util.py:1635).
+			// the server then stores the float (util.py:1668).
 			return fmt.Errorf("%s must be an integer", path)
 		}
 		// Gramps 6.0.8 note.py advertises format as an unbounded integer.
@@ -86,11 +84,11 @@ func validateObject(t Kind, s *Node, object map[string]any, path string) error {
 		}
 		if key == "complete" {
 			// The server drops a scalar complete at any level, including
-			// Family complete, which no advertised schema lists (util.py:1614,1751).
+			// Family complete, which no advertised schema lists (util.py:1647,1784).
 			return fmt.Errorf("%s is not stored by the server; it would be silently discarded", field)
 		}
 		if s.Name == "Date" && key == "year" && !echoedYear(object) {
-			// The server drops the computed Date.year (util.py:1508,1698).
+			// The server drops the computed Date.year (util.py:1541,1731).
 			return fmt.Errorf("%s is computed from dateval and not stored; set dateval or a readable date", field)
 		}
 		property, known := s.Properties[key]
@@ -99,7 +97,7 @@ func validateObject(t Kind, s *Node, object map[string]any, path string) error {
 		}
 		if want, cleared := clearedByServer(key, property, object[key]); cleared {
 			// The server turns any falsy rect or famc into null before checking
-			// types, so false, 0 or a misplaced "" would clear it (util.py:1738).
+			// types, so false, 0 or a misplaced "" would clear it (util.py:1771).
 			return fmt.Errorf("%s must be a %s or null; the server would clear it", field, want)
 		}
 		if err := Validate(t, property, object[key], field); err != nil {
@@ -171,7 +169,7 @@ func IntegerLimit(t Kind, path string) (int64, bool) {
 func ReadableInteger(kind Kind, path, text string) (json.Number, bool) {
 	text = strings.ToLower(strings.TrimSpace(text))
 	if kind.Name == "people" && path == "gender" {
-		code := slices.Index(GenderNames, text)
+		code := slices.Index(output.GenderNames, text)
 		return json.Number(strconv.Itoa(code)), code >= 0
 	}
 	if kind.Name == "citations" && path == "confidence" {

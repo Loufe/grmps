@@ -3,10 +3,12 @@ package cli
 import (
 	"context"
 	"errors"
+	"io"
 	"strconv"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/settings"
@@ -68,7 +70,7 @@ func (a *app) syncTokenMutationCommand(action string) *cobra.Command {
 	}
 	if action == "create" {
 		cmd.Flags().StringVar(&opts.Label, "label", "", "Unique device label (1–100 characters)")
-		fileFlag(cmd, &opts.Output, "output", "New private sync credential JSON file; stdout is refused")
+		savedFileFlag(cmd, &opts.Output, "output", "New private sync credential JSON file; stdout is refused")
 		requireFlags(cmd, "label")
 		requireFlags(cmd, "output")
 	} else {
@@ -93,4 +95,11 @@ func (a *app) syncTokenMutationCommand(action string) *cobra.Command {
 		})
 	}
 	return cmd
+}
+
+func (r syncTokenList) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Scope", r.Scope))
+	p.Document(endpoint.SyncTokenList(r.Tokens))
+	return p.Err()
 }

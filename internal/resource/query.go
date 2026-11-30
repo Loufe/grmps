@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -11,56 +12,39 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 )
 
-// StructuredQuery uses the native API grammar. Selection strings can traverse
-// relationships, assign aliases and count related records; conditions retain
-// exact literal numbers and support nested native Boolean/exists expressions.
+// StructuredQuery is the body of POST TYPE/query/ (gramps-web-api v3.26.1
+// api/resources/object_query.py:96-197). Selections, conditions and sort
+// columns are GOQL strings the server parses and checks with a 422; env holds
+// the values that Env.NAME references in them bind, with exact numbers.
 type StructuredQuery struct {
-	Select    []any        `json:"select,omitempty"`
-	Where     []Object     `json:"where,omitempty"`
-	WhereExpr *string      `json:"where_expr,omitempty"`
-	OrderBy   []QueryOrder `json:"order_by,omitempty"`
-	Limit     int          `json:"limit"`
-	After     string       `json:"after,omitempty"`
-	Locale    string       `json:"locale,omitempty"`
-	Count     bool         `json:"count"`
+	Select    []string `json:"select,omitempty"`
+	WhereExpr *string  `json:"where_expr,omitempty"`
+	Env       Object   `json:"env,omitempty"`
+	OrderBy   []string `json:"order_by,omitempty"`
+	Limit     int      `json:"limit"`
+	After     string   `json:"after,omitempty"`
+	Locale    string   `json:"locale,omitempty"`
+	Count     bool     `json:"count"`
 }
 
-type QueryOrder struct {
-	Column    string `json:"column"`
-	Direction string `json:"direction"`
+// boundQuery is the one home of the queries grmps writes itself: values reach
+// the server only through env, never spliced into the expression, so an ID or
+// handle cannot change what the condition means.
+func boundQuery(expression string, env Object, columns ...string) StructuredQuery {
+	return StructuredQuery{Select: columns, WhereExpr: &expression, Env: env, Limit: 1000}
 }
 
-// Validate bounds condition nesting. The server checks the rest of the query
-// grammar with a 422 (gramps-web-api v3.23.1 api/resources/object_query.py),
-// but recurses through nested conditions without a depth limit
-// (object_query.py:554-603; see the query-nesting server gap).
-func (q StructuredQuery) Validate() error {
-	for i, condition := range q.Where {
-		if err := checkQueryDepth(condition, 0); err != nil {
-			return fault.InvalidInput(fmt.Errorf("where[%d]: %w", i, err))
-		}
+// queryEvery reads every page of a query grmps wrote, refusing a partial
+// result.
+func queryEvery(ctx context.Context, client *gramps.Client, kind Type, query StructuredQuery) ([]Object, error) {
+	result, err := QueryRecords(ctx, client, kind, query, Paging{All: true})
+	if err != nil {
+		return nil, err
 	}
-	return nil
-}
-
-func checkQueryDepth(node Object, depth int) error {
-	if depth > 100 {
-		return errors.New("query conditions exceed 100 nesting levels")
+	if !result.Complete {
+		return nil, fmt.Errorf("incomplete %s query", kind.Singular)
 	}
-	children := List(node["and"])
-	children = append(children, List(node["or"])...)
-	if not := node.Obj("not"); not != nil {
-		children = append(children, not)
-	}
-	if exists := node.Obj("exists"); exists != nil {
-		children = append(children, List(exists["where"])...)
-	}
-	for _, child := range children {
-		if err := checkQueryDepth(child, depth+1); err != nil {
-			return err
-		}
-	}
-	return nil
+	return result.Items, nil
 }
 
 type QueryResult struct {
@@ -74,28 +58,26 @@ type QueryResult struct {
 	Pages      int      `json:"pages"`
 }
 
-// QueryRecords never takes the write lock. Cursor completion is checked against
-// totals when available; all-page reads reject changing totals/repeated cursors.
-func QueryRecords(ctx context.Context, client *gramps.Client, kind Type, query StructuredQuery, all bool, maximum int) (QueryResult, error) {
+// QueryRecords reads the cursor pages paging's stop rule selects, from the
+// query's cursor at its page size. Cursor completion is checked against totals
+// when available; multi-page reads reject changing totals/repeated cursors.
+func QueryRecords(ctx context.Context, client *gramps.Client, kind Type, query StructuredQuery, paging Paging) (QueryResult, error) {
 	reader := queryReader{
 		result:      QueryResult{Items: make([]Object, 0), StartAfter: query.After},
 		seen:        map[string]bool{query.After: true},
 		seenHandles: make(map[string]bool),
 		count:       query.Count,
 	}
-	if err := query.Validate(); err != nil {
-		return reader.result, err
-	}
 	for {
 		page := query
-		if maximum > 0 && maximum-reader.result.Count < page.Limit {
-			page.Limit = maximum - reader.result.Count
+		if paging.Limit > 0 && paging.Limit-reader.result.Count < page.Limit {
+			page.Limit = paging.Limit - reader.result.Count
 		}
 		if err := reader.readPage(ctx, client, kind, page); err != nil {
 			return reader.result, err
 		}
 		result := reader.result
-		if !all || result.Exhausted || maximum > 0 && result.Count >= maximum {
+		if result.Exhausted || !paging.More(result.Count) {
 			return result, nil
 		}
 		query.After = *result.NextAfter
@@ -207,8 +189,8 @@ func (r *queryReader) addItems(items []any) error {
 	return nil
 }
 
-// DecodeQuery rejects unsupported top-level options rather than silently
-// omitting them. Native column/selection objects retain their complete shape.
+// DecodeQuery rejects unknown fields and nulls the struct cannot carry rather
+// than silently omitting them; the server checks the GOQL strings.
 func DecodeQuery(body []byte) (StructuredQuery, error) {
 	query := StructuredQuery{Limit: 50, Count: true}
 	var raw Object
@@ -222,13 +204,8 @@ func DecodeQuery(body []byte) (StructuredQuery, error) {
 		return query, fault.InvalidInput(fmt.Errorf("query input: %w", err))
 	}
 	for key := range raw {
-		if raw[key] == nil && key != "after" && key != "where_expr" && key != "locale" {
+		if raw[key] == nil && !slices.Contains([]string{"after", "where_expr", "env", "locale"}, key) {
 			return query, fault.InvalidInput(fmt.Errorf("query %s cannot be null", key))
-		}
-	}
-	for i := range query.OrderBy {
-		if query.OrderBy[i].Direction == "" {
-			query.OrderBy[i].Direction = "asc"
 		}
 	}
 	return query, nil

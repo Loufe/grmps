@@ -59,7 +59,6 @@ archives:
           mtime: '{{ .CommitDate }}'
       - { <<: *doc, src: THIRD_PARTY_NOTICES }
       - { <<: *doc, src: README.md }
-      - { <<: *doc, src: CONTRIBUTING.md }
       - { <<: *doc, src: docs/cli.md }
       - { <<: *doc, src: docs/usage.md }
       - { <<: *doc, src: docs/design.md }

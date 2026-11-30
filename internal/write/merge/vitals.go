@@ -3,6 +3,7 @@ package merge
 import (
 	"context"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -71,11 +72,11 @@ func mergeMayNeedVitalCorrection(plan planmodel.MergePlan) bool {
 	return false
 }
 
-// checkEventMerge blocks an event merge that would move an incoming person's
-// selected birth or death (design.md "Person primary events"). When the
-// redirected selected reference collapses into an equivalent one (same event
-// and role), Gramps core unsets the selection and then selects the first
-// Primary reference to a Birth or Death event (Gramps 6.0.8
+// checkEventMerge predicts each incoming person's birth and death selections
+// and blocks a merge that would move one (design.md "Person primary events").
+// When the redirected selected reference collapses into an equivalent one
+// (same event and role), Gramps core unsets the selection and then selects the
+// first Primary reference to a Birth or Death event (Gramps 6.0.8
 // gramps/gen/lib/person.py:435-454, gramps/gen/merge/mergeeventquery.py:67-81),
 // which need not be the reference the selection collapsed into.
 func checkEventMerge(ctx context.Context, lookup *resource.Lookup, plan *planmodel.MergePlan) error {
@@ -83,21 +84,28 @@ func checkEventMerge(ctx context.Context, lookup *resource.Lookup, plan *planmod
 		if entry.Type != resource.People {
 			continue
 		}
-		refs, collapsed, err := mergedEventReferences(entry.Record, plan.Other.Str("handle"), plan.Survivor.Str("handle"))
+		refs, predicted, collapsed, err := mergedEventReferences(entry.Record, plan.Other.Str("handle"), plan.Survivor.Str("handle"))
 		if err != nil {
 			plan.Blockers = append(plan.Blockers, err.Error())
 			continue
 		}
-		if len(collapsed) == 0 {
-			continue
-		}
-		reselected, err := write.NativePrimaryIndices(ctx, lookup, resource.Object{"event_ref_list": refs})
-		if err != nil {
-			return err
+		if len(collapsed) > 0 {
+			reselected, err := write.NativePrimaryIndices(ctx, lookup, resource.Object{"event_ref_list": refs})
+			if err != nil {
+				return err
+			}
+			for _, field := range resource.PrimaryEventFields {
+				if at, ok := collapsed[field]; ok {
+					if reselected[field] != at {
+						plan.Blockers = append(plan.Blockers, fmt.Sprintf("native event merge would move person %s's selected %s from the merged reference to the first Primary %s reference; no typed operation preserves the selection; no merge can be sent", entry.Record.Str("handle"), field, field[:len(field)-len("_ref_index")]))
+					}
+					predicted[field] = reselected[field]
+				}
+			}
 		}
 		for _, field := range resource.PrimaryEventFields {
-			if want, ok := collapsed[field]; ok && reselected[field] != want {
-				plan.Blockers = append(plan.Blockers, fmt.Sprintf("native event merge would move person %s's selected %s from the merged reference to the first Primary %s reference; no typed operation preserves the selection; no merge can be sent", entry.Record.Str("handle"), field, field[:len(field)-len("_ref_index")]))
+			if index, _ := mergeVitalIndex(entry.Record, field); predicted[field] != index {
+				plan.VitalShifts = append(plan.VitalShifts, planmodel.MergeVitalShift{RecordRef: resource.RefOf(resource.People, entry.Record), Field: field, From: index, To: predicted[field]})
 			}
 		}
 	}
@@ -106,27 +114,32 @@ func checkEventMerge(ctx context.Context, lookup *resource.Lookup, plan *planmod
 
 // mergedEventReferences predicts a person's references after core redirects
 // old to survivor, removing each redirected reference equivalent to the first
-// existing survivor reference. It returns the handle and role of each
-// remaining reference and, for each selection that collapsed, the index of the
+// existing survivor reference and renumbering the selections after it
+// (gramps/gen/lib/person.py:425-454). It returns the handle and role of each
+// remaining reference, each selection's index afterwards, -1 when unset, and
+// for each selection that collapsed, which core unsets, the index of the
 // reference it collapsed into.
-func mergedEventReferences(person resource.Object, old, survivor string) ([]any, map[string]int, error) {
+func mergedEventReferences(person resource.Object, old, survivor string) ([]any, map[string]int, map[string]int, error) {
 	refs, _, err := person.ObjectsField("event_ref_list")
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	selected := map[string]int{}
 	for _, field := range resource.PrimaryEventFields {
 		if selected[field], err = mergeVitalIndex(person, field); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 	target := slices.IndexFunc(refs, func(ref resource.Object) bool { return ref.Str("ref") == survivor })
-	merged, collapsed, at := []any{}, []string{}, -1
+	merged, collapsed, at := []any{}, map[string]int{}, -1
+	predicted := maps.Clone(selected)
 	for i, ref := range refs {
 		if ref.Str("ref") == old && target >= 0 && reflect.DeepEqual(ref["role"], refs[target]["role"]) {
 			for _, field := range resource.PrimaryEventFields {
 				if selected[field] == i {
-					collapsed = append(collapsed, field)
+					collapsed[field], predicted[field] = -1, -1
+				} else if selected[field] > i {
+					predicted[field]--
 				}
 			}
 			continue
@@ -140,9 +153,8 @@ func mergedEventReferences(person resource.Object, old, survivor string) ([]any,
 		}
 		merged = append(merged, map[string]any{"ref": handle, "role": ref["role"]})
 	}
-	indexes := map[string]int{}
-	for _, field := range collapsed {
-		indexes[field] = at
+	for field := range collapsed {
+		collapsed[field] = at
 	}
-	return merged, indexes, nil
+	return merged, predicted, collapsed, nil
 }

@@ -192,27 +192,47 @@ func TestReconciliationMergeCountsPlannedFamilyLinks(t *testing.T) {
 	}
 }
 
-func TestReconciliationMergeCountsRecordsRedirectedByEarlierMerges(t *testing.T) {
+func TestReconciliationRefusesAMergeThatNowChangesMoreRecords(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
 	seedMergedPeople(t, fake)
-	fake.SeedJSON(t, "people", `{"handle":"p3","gramps_id":"I3","primary_name":{"first_name":"Anna"},"event_ref_list":[],"birth_ref_index":-1,"death_ref_index":-1,"family_list":[],"note_list":[]}`)
 	posts := nativeMerges(t, fake, nil)
 	file := filepath.Join(t.TempDir(), "plan.json")
-	input := `{"operations":[{"type":"person","merge":{"survivor":"I1","other":"I2"}},{"type":"person","merge":{"survivor":"I1","other":"I3"}}]}`
+	if _, _, err := execute(t, `{"operations":[{"type":"person","merge":{"survivor":"I1","other":"I2"}}]}`, append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...); err != nil {
+		t.Fatal(err)
+	}
+	// A family that now references the removed person is committed too.
+	fake.SeedJSON(t, "families", `{"handle":"f2","gramps_id":"F2","father_handle":"","mother_handle":"","child_ref_list":[{"ref":"p2"}]}`)
+	if _, _, err := execute(t, "", append(base, "reconcile", "apply", file)...); err == nil || !strings.Contains(err.Error(), "now changes 4 records, more than the reviewed 3") || posts.Load() != 0 {
+		t.Fatal("a merge that now changes more records was sent", err)
+	}
+}
+
+func TestReconciliationMergeCountsRecordsRedirectedByEarlierMerges(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	for _, handle := range []string{"pl1", "pl2", "pl3"} {
+		fake.SeedJSON(t, "places", fmt.Sprintf(`{"handle":%q,"gramps_id":"P%s","title":"Town","name":{"value":"Town %s"}}`, handle, handle[2:], handle[2:]))
+	}
+	fake.SeedJSON(t, "events", `{"handle":"e1","gramps_id":"E1","type":"Residence","place":"pl2"}`)
+	fake.SeedJSON(t, "events", `{"handle":"e2","gramps_id":"E2","type":"Residence","place":"pl3"}`)
+	posts := nativeMerges(t, fake, nil)
+	file := filepath.Join(t.TempDir(), "plan.json")
+	input := `{"operations":[{"type":"place","merge":{"survivor":"P1","other":"P2"}},{"type":"place","merge":{"survivor":"P3","other":"P1"}}]}`
 	if _, _, err := execute(t, input, append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...); err != nil {
 		t.Fatal(err)
 	}
-	// F1 references I2 before the plan and I1 when the second merge runs.
+	// E1 references P2 before the plan and P1 when the second merge runs;
+	// E2 references only the second survivor, which no merge commits.
 	plan, err := reconcile.Load(t.Context(), file)
 	if err != nil || len(plan.Merges) != 2 || plan.Merges[0].RecordChanges != 3 || plan.Merges[1].RecordChanges != 3 {
-		t.Fatal("redirected family was not counted", plan.Merges, err)
+		t.Fatal("redirected event was not counted", plan.Merges, err)
 	}
 	if out, diagnostics, err := execute(t, "", append(base, "reconcile", "apply", file)...); err != nil || posts.Load() != 2 {
 		t.Fatal(out, diagnostics, err)
 	}
-	if fake.Record(resource.People, "p2") != nil || fake.Record(resource.People, "p3") != nil || fake.Record(resource.Families, "f1").Str("father_handle") != "p1" {
-		t.Fatal("people were not merged into one survivor")
+	if fake.Record(resource.Places, "pl1") != nil || fake.Record(resource.Places, "pl2") != nil || fake.Record(resource.Events, "e1").Str("place") != "pl3" {
+		t.Fatal("places were not merged into one survivor")
 	}
 }
 

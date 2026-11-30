@@ -59,16 +59,16 @@ func TestNativeFamilySummaryContract(t *testing.T) {
 			t.Fatal("native family section metadata lost", section, view)
 		}
 	}
-	bounded := s.command(t, "", "families", "show", family.Str("handle"), family.Str("handle"), "--sections", "parents,children", "--linked-limit", "1", "--keys", "children.records.reference.frel")
-	for _, projected := range resource.List(bounded["records"]) {
+	bounded := s.command(t, "", "families", "show", family.Str("handle"), family.Str("handle"), "--sections", "parents,children", "--linked-limit", "1")
+	for _, view := range resource.List(bounded["records"]) {
 		for _, section := range []string{"parents", "children"} {
-			status := projected.Obj("section_status").Obj(section)
-			if status.Str("count") != "1" || status.Str("total") != "2" || status["complete"] != false || projected["sections_complete"] != false {
-				t.Fatal("native family limits or projection hid truncation", bounded)
+			status := view.Obj("section_status").Obj(section)
+			if status.Str("count") != "1" || status.Str("total") != "2" || status["complete"] != false || view["sections_complete"] != false {
+				t.Fatal("native family limits hid truncation", bounded)
 			}
 		}
-		if resource.List(projected.Obj("children")["records"])[0].Obj("reference").Str("frel") != "Adopted" {
-			t.Fatal("projected native child relationship lost", bounded)
+		if resource.List(view.Obj("children")["records"])[0].Obj("reference").Str("frel") != "Adopted" {
+			t.Fatal("bounded native child relationship lost", bounded)
 		}
 	}
 	if !reflect.DeepEqual(stored, s.stored(t, resource.Families, family.Str("handle"))) {

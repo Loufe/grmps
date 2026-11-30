@@ -9,24 +9,33 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
+// MergeIncoming is a record besides the candidates that a merge commits, with
+// the paths that reference the removed record and will reference the survivor.
+// A family merge's chosen parent may have none.
 type MergeIncoming struct {
-	Type          resource.Type   `json:"type"`
-	Record        resource.Object `json:"record"`
-	SurvivorPaths []string        `json:"survivor_paths"`
-	OtherPaths    []string        `json:"other_paths"`
+	Type   resource.Type   `json:"type"`
+	Record resource.Object `json:"record"`
+	Paths  []string        `json:"paths"`
 }
+
+// MergePlan reviews merging Other into Survivor. Incoming holds every other
+// record the merge commits; VitalShifts the birth and death selections an
+// event merge changes; HomePerson is set when the removed person is the home
+// person, which the merge moves to the survivor.
 type MergePlan struct {
-	Type      resource.Type         `json:"type"`
-	Server    string                `json:"server"`
-	Tree      string                `json:"tree"`
-	Survivor  resource.Object       `json:"survivor"`
-	Other     resource.Object       `json:"other"`
-	Incoming  []MergeIncoming       `json:"incoming"`
-	Discarded []string              `json:"discarded_fields"`
-	Blockers  []string              `json:"blockers"`
-	Arguments resource.Object       `json:"arguments"`
-	Media     *fileinput.FileDigest `json:"media,omitempty"`
-	Vitals    []MergeVital          `json:"vital_selections,omitempty"`
+	Type        resource.Type         `json:"type"`
+	Server      string                `json:"server"`
+	Tree        string                `json:"tree"`
+	Survivor    resource.Object       `json:"survivor"`
+	Other       resource.Object       `json:"other"`
+	Incoming    []MergeIncoming       `json:"incoming"`
+	Discarded   []string              `json:"discarded_fields"`
+	Blockers    []string              `json:"blockers"`
+	Arguments   resource.Object       `json:"arguments"`
+	Media       *fileinput.FileDigest `json:"media,omitempty"`
+	Vitals      []MergeVital          `json:"vital_selections,omitempty"`
+	VitalShifts []MergeVitalShift     `json:"vital_shifts,omitempty"`
+	HomePerson  bool                  `json:"home_person,omitempty"`
 }
 
 func (plan MergePlan) ReviewHash() (string, error) { return Hash(plan) }
@@ -58,24 +67,27 @@ type MergeVital struct {
 	Conflict       bool   `json:"conflict"`
 }
 
-// MergeRecordChanges counts the survivor, the removed record and every
-// incoming record the native merge redirects.
-func MergeRecordChanges(review MergePlan) int {
-	count := 2
-	for _, entry := range review.Incoming {
-		if handle := entry.Record.Str("handle"); entry.Type != review.Type || handle != review.Survivor.Str("handle") && handle != review.Other.Str("handle") {
-			count++
-		}
-	}
-	return count
+// MergeVitalShift is a person referencing a removed event whose birth or death selection index the merge changes, because it removes an equivalent reference before the selected one or the selected one itself.
+type MergeVitalShift struct {
+	resource.RecordRef
+	Field string `json:"field"`
+	From  int    `json:"from"`
+	To    int    `json:"to"`
 }
+
+// MergeRecordChanges counts the records a merge changes: the survivor, the
+// removed record and the committed other records.
+func MergeRecordChanges(committed int) int { return 2 + committed }
+
+// RecordChanges counts the records the merge changes.
+func (plan MergePlan) RecordChanges() int { return MergeRecordChanges(len(plan.Incoming)) }
 
 // Reviewed checks a fresh review against the saved discards and change bound.
 func (saved SavedMerge) Reviewed(review MergePlan) error {
 	if len(review.Blockers) > 0 {
 		return fault.StaleReview(fmt.Errorf("merging %s into %s is now blocked: %v", saved.OtherID, saved.SurvivorID, review.Blockers))
 	}
-	if changes := MergeRecordChanges(review); changes > saved.RecordChanges {
+	if changes := review.RecordChanges(); changes > saved.RecordChanges {
 		return fault.StaleReview(fmt.Errorf("merging %s into %s now changes %d records, more than the reviewed %d; prepare a new plan", saved.OtherID, saved.SurvivorID, changes, saved.RecordChanges))
 	}
 	for _, field := range review.Discarded {

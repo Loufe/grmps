@@ -47,7 +47,13 @@ func correctionPreview(t *testing.T, base []string, branch, mapping string, flag
 }
 func correctionPlan(t *testing.T, base []string, branch, mapping string, keys ...string) string {
 	t.Helper()
-	preview := correctionPreview(t, base, branch, mapping)
+	args := correctionArgs(correctionPreview(t, base, branch, mapping), branch, mapping, keys...)
+	plan := filepath.Join(t.TempDir(), "corrected.json")
+	executeImport(t, base, append(args, "--output", plan)...)
+	return plan
+}
+
+func correctionArgs(preview resource.Object, branch, mapping string, keys ...string) []string {
 	args := []string{"import", "prepare", branch, "--mapping", mapping}
 	for _, change := range resource.List(preview.Obj("comparison")["changes"]) {
 		if change["review_required"] == true {
@@ -57,9 +63,7 @@ func correctionPlan(t *testing.T, base []string, branch, mapping string, keys ..
 	for _, key := range keys {
 		args = append(args, "--correct-link", key)
 	}
-	plan := filepath.Join(t.TempDir(), "corrected.json")
-	executeImport(t, base, append(args, "--output", plan)...)
-	return plan
+	return args
 }
 func findCorrection(t *testing.T, report resource.Object, key string) resource.Object {
 	t.Helper()
@@ -90,6 +94,8 @@ func TestReviewedSourceLinkRemovalsPreserveResearchAndReciprocalMemberships(t *t
 	if parent.Str("blocked") != "" || detach.Str("blocked") != "" || len(resource.List(preview["correction_effects"])) != 0 {
 		t.Fatal("unchanged source-owned links blocked or silently selected", preview)
 	}
+	args := correctionArgs(preview, second, mapping, "set_father:family:5", "remove_event:person:1:event:7")
+	commandText(t, base, append(args, "--dry-run"), "Link corrections (2)", "set_father:family:5", "Reciprocal memberships", "remove_event:person:1:event:7")
 	plan := correctionPlan(t, base, second, mapping, "set_father:family:5", "remove_event:person:1:event:7")
 	executeImport(t, base, "reconcile", "check", plan)
 	executeImport(t, base, "reconcile", "apply", plan)

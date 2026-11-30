@@ -36,7 +36,7 @@ func TestAVIFRenditionsPreserveAlphaAndHighDepth(t *testing.T) {
 				testcheck.Check(t).Result(w.Write(data))
 			}))
 			t.Cleanup(server.Close)
-			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: 30 * time.Second, Version: "test", Tokens: gramps.Tokens{Access: "synthetic-token"}})
+			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: 30 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic-token"}}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -99,7 +99,7 @@ func TestAVIFDimensionBoundsMalformedPayloadAndCancellation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { testcheck.Check(t).Result(w.Write(tc.data)) }))
 			t.Cleanup(server.Close)
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: 30 * time.Second, Version: "test", Tokens: gramps.Tokens{Access: "synthetic-token"}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: 30 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic-token"}}})
 			var output bytes.Buffer
 			_, err := DownloadMediaFile(t.Context(), client, MediaFileView{Variant: "preview", Size: 128}, "synthetic", "png", &output)
 			if err == nil || !strings.Contains(err.Error(), tc.want) || output.Len() != 0 {

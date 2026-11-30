@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -229,6 +231,34 @@ type NotePreview struct {
 	CanApply  bool         `json:"can_apply"`
 }
 
+func (v NotePreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Normalize notes")
+	p.Fields(output.Field("Can apply", v.CanApply), output.Field("Unchanged", len(v.Unchanged)))
+	p.Section("Changes", len(v.Changes), func(p *output.Layout) {
+		for _, change := range v.Changes {
+			p.Line(change.TextLabel(), strings.Join(change.Changed, ", "))
+			p.Indent(func(p *output.Layout) {
+				if change.Retype != nil {
+					p.Linef("Type: %v → %v", change.Retype.From, change.Retype.To)
+				}
+				for _, fragment := range change.Fragments {
+					p.Linef("%s → %q", fragment.Entity, fragment.Decoded)
+				}
+			})
+		}
+	})
+	if len(v.Skipped) > 0 {
+		p.Section("Skipped", len(v.Skipped), func(p *output.Layout) {
+			for _, skip := range v.Skipped {
+				p.Line(skip.TextLabel(), skip.Reason)
+			}
+		})
+	}
+	v.RenderText(p)
+	return p.Err()
+}
+
 // NoteChange is one note's reviewed normalization: the fields it changes, each decoded entity and any type change.
 type NoteChange struct {
 	resource.RecordRef
@@ -243,7 +273,7 @@ type TypeChange struct {
 	To   any `json:"to"`
 }
 
-func (plan NoteNormalizePlan) Preview(hash string) any {
+func (plan NoteNormalizePlan) Preview(hash string) output.Text {
 	changes := []NoteChange{}
 	for _, change := range plan.Changes {
 		entry := NoteChange{RecordRef: resource.RefOf(resource.Notes, change.Before), Changed: []string{}, Fragments: change.Fragments}

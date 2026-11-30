@@ -109,7 +109,7 @@ func TestNativeFamilyMembershipContract(t *testing.T) {
 }
 
 func nativeFamilyMembersBaseline(ctx context.Context, client *gramps.Client, people []string) ([]resource.Object, error) {
-	collection, err := resource.ReadCollection(ctx, client, "families/", url.Values{"pagesize": {"500"}, "keys": {"handle,father_handle,mother_handle,child_ref_list"}})
+	collection, err := resource.ReadCollection(ctx, client, "families/", url.Values{"keys": {"handle,father_handle,mother_handle,child_ref_list"}}, 500)
 	if err != nil {
 		return nil, err
 	}

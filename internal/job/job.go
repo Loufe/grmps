@@ -46,16 +46,31 @@ func (s Status) State() State { return State(text(s.Record, "state")) }
 // Info is the native job's progress or failure detail.
 func (s Status) Info() string { return text(s.Record, "info") }
 
+// Lost reports a job the server reports as FAILURE because it abandoned the
+// task after it stopped responding, which may have committed before that or
+// even after (util/task_state.py:132-161,289-309).
+func (s Status) Lost() bool { return lost(s.Record) }
+
+func lost(record map[string]any) bool { return text(record, "status") == "lost" }
+
+// readOnlyTasks are the server jobs grmps observes that never change the tree,
+// by the task name a status reports (api/tasks.py:342,370,659,688,718,801,835):
+// a lost one of these was only abandoned, while any other may have written.
+var readOnlyTasks = map[string]bool{"search_reindex_full": true, "search_reindex_incremental": true, "export_db": true, "generate_report": true, "export_media": true, "media_ocr": true, "verify_database": true}
+
 func text(record map[string]any, key string) string {
 	value, _ := record[key].(string)
 	return value
 }
 
-// shorten collapses whitespace and truncates text to limit runes.
-func shorten(text string, limit int) string {
+// maxInfo bounds the server's job information quoted in an error, in runes.
+const maxInfo = 300
+
+// shorten collapses whitespace and truncates text to maxInfo runes.
+func shorten(text string) string {
 	text = strings.Join(strings.Fields(text), " ")
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit-1]) + "…"
+	if runes := []rune(text); len(runes) > maxInfo {
+		return string(runes[:maxInfo-1]) + "…"
 	}
 	return text
 }
@@ -172,11 +187,15 @@ func (r Runtime) observe(ctx context.Context, id string, last *Status, status St
 	if previous.Record == nil || previous.State() != status.State() {
 		observe.Emit(ctx, observe.Event{Kind: "progress", Message: fmt.Sprintf("Job %s: %s", id, status.State())})
 	}
-	switch state := status.State(); state {
-	case Success:
+	switch state := status.State(); {
+	case state == Success:
 		return true, nil
-	case Failure, Revoked:
-		return true, fmt.Errorf("job %s ended in state %s: %s", id, state, shorten(status.Info(), 300))
+	case status.Lost() && readOnlyTasks[text(status.Record, "name")]:
+		return true, fmt.Errorf("job %s was abandoned after it stopped responding: %s", id, shorten(status.Info()))
+	case status.Lost():
+		return true, fmt.Errorf("job %s was abandoned after it stopped responding and may have changed the tree: %s", id, shorten(status.Info()))
+	case state == Failure, state == Revoked:
+		return true, fmt.Errorf("job %s ended in state %s: %s", id, state, shorten(status.Info()))
 	}
 	return false, nil
 }
@@ -242,7 +261,7 @@ func (r Runtime) DownloadResult(ctx context.Context, value any, writer io.Writer
 	if err != nil {
 		return Download{}, err
 	}
-	response, err := r.Client.Do(ctx, gramps.Request{Method: "GET", Path: endpoint, Into: writer})
+	response, err := r.Client.Do(ctx, gramps.Request{Method: "GET", Path: endpoint, Into: writer, FollowRedirect: strings.HasPrefix(endpoint, "media/archive/")})
 	if err != nil {
 		return Download{}, err
 	}

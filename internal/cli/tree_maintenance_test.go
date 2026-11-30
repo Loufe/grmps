@@ -38,11 +38,15 @@ func maintenanceServer(t *testing.T) ([]string, *string, *int, *int, *string) {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"id":"one","name":"Synthetic","enabled":true}`))
 		case "/api/trees/one/repair", "/api/trees/one/migrate":
 			dispatches++
-			if reject != 0 {
+			switch reject {
+			case 0:
+				testcheck.Check(t).Result(fmt.Fprint(w, response))
+			case http.StatusConflict:
+				w.WriteHeader(reject)
+				testcheck.Check(t).Result(fmt.Fprint(w, `{"error":{"code":409,"message":"Another task is already running on this tree","type":"task_locked","task":{"href":"/api/tasks/job-holder","id":"job-holder"}}}`))
+			default:
 				w.WriteHeader(reject)
 				testcheck.Check(t).Result(fmt.Fprint(w, `{"message":"rejected"}`))
-			} else {
-				testcheck.Check(t).Result(fmt.Fprint(w, response))
 			}
 		case "/api/tasks/job-one":
 			testcheck.Check(t).Result(fmt.Fprintf(w, `{"task_id":"job-one","state":%q,"result_object":{"native":true}}`, state))
@@ -139,19 +143,20 @@ func TestMaintenanceFenceSurvivesRealCLIExitAndRestart(t *testing.T) {
 
 func TestMaintenanceRejectionRemovesFenceButUncertainDispatchPreservesIt(t *testing.T) {
 	t.Parallel()
-	for _, code := range []int{403, 500} {
+	// 409 is a job holding the tree's lock, which the refusal names.
+	for _, code := range []int{403, 409, 500} {
 		t.Run(fmt.Sprint(code), func(t *testing.T) {
 			base, _, _, reject, _ := maintenanceServer(t)
 			*reject = code
 			out, _, err := execute(t, "", append(base, confirmedArgs(t, base, "tree", "repair", "--wait=false")...)...)
-			if err == nil {
-				t.Fatal("rejection succeeded")
+			if err == nil || code == 409 && !strings.Contains(err.Error(), "(job job-holder is running on this tree)") {
+				t.Fatal("rejection succeeded or lost the lock holder", err)
 			}
 			var receipt resource.Object
 			testcheck.Require(t).Error(jsoninput.Decode([]byte(out), &receipt))
 			path := testSharedWriteLockPath(t)
 			_, statErr := os.Stat(lock.FencePath(path))
-			if code == 403 {
+			if code != 500 {
 				if receipt.Str("outcome") != "unchanged" || !errors.Is(statErr, os.ErrNotExist) {
 					t.Fatal("rejection retained fence", receipt, statErr)
 				}

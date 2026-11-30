@@ -71,20 +71,21 @@ func planSavedMerges(ctx context.Context, client *gramps.Client, lookup *resourc
 	return nil
 }
 
-// plannedMergeEffects bounds each saved merge by the records it will change
-// when it runs, after every record, family and earlier merge in the plan:
-// planned records and family memberships may newly reference a candidate, and
-// records that referenced an earlier merge's removed record then reference its
-// survivor. A record removed by an earlier merge is counted as its survivor.
+// plannedMergeEffects counts the records each saved merge commits when it
+// runs, after every record, family and earlier merge in the plan: planned
+// records and family memberships may newly reference the removed record, and
+// records that referenced a record an earlier merge removed into it then
+// reference it. A record removed by an earlier merge is counted as its
+// survivor.
 type plannedMergeEffects struct {
 	records  map[string]resource.Reference
-	states   map[string]resource.Object // planned states, including family membership side effects
-	absorbed map[string][]string        // kind/survivor -> handles earlier merges removed into it
-	removed  map[string]string          // kind/other -> kind/survivor
+	states   map[string]resource.Object                // planned states, including family membership side effects
+	absorbed map[resource.Reference][]string           // survivor -> handles earlier merges removed into it
+	removed  map[resource.Reference]resource.Reference // removed record -> its survivor
 }
 
 func newPlannedMergeEffects(ctx context.Context, lookup *resource.Lookup, plan planmodel.Reconciliation) (*plannedMergeEffects, error) {
-	effects := &plannedMergeEffects{records: map[string]resource.Reference{}, states: map[string]resource.Object{}, absorbed: map[string][]string{}, removed: map[string]string{}}
+	effects := &plannedMergeEffects{records: map[string]resource.Reference{}, states: map[string]resource.Object{}, absorbed: map[resource.Reference][]string{}, removed: map[resource.Reference]resource.Reference{}}
 	people := resource.People
 	for _, step := range plan.Steps {
 		kind := step.Type
@@ -125,20 +126,19 @@ func (effects *plannedMergeEffects) plan(kind resource.Type, record resource.Obj
 	effects.states[key] = record
 }
 
-func (effects *plannedMergeEffects) resolve(key string) string {
-	for effects.removed[key] != "" {
-		key = effects.removed[key]
+func (effects *plannedMergeEffects) resolve(ref resource.Reference) resource.Reference {
+	for effects.removed[ref].Handle != "" {
+		ref = effects.removed[ref]
 	}
-	return key
+	return ref
 }
 
-// merge counts the survivor, the removed record and every distinct record
-// referencing either candidate or a record already merged into one, then
-// records the merge for later counts.
+// merge counts the records the merge commits (merge.Committed) from the
+// records then referencing the removed record or one an earlier merge removed
+// into it, then records the merge for later counts.
 func (effects *plannedMergeEffects) merge(ctx context.Context, lookup *resource.Lookup, kind resource.Type, review planmodel.MergePlan) (int, error) {
-	survivor, other := kind.Name+"/"+review.Survivor.Str("handle"), kind.Name+"/"+review.Other.Str("handle")
-	targets := append([]string{review.Survivor.Str("handle"), review.Other.Str("handle")}, effects.absorbed[survivor]...)
-	targets = append(targets, effects.absorbed[other]...)
+	survivor, other := resource.Reference{Type: kind, Handle: review.Survivor.Str("handle")}, resource.Reference{Type: kind, Handle: review.Other.Str("handle")}
+	removed := append([]string{other.Handle}, effects.absorbed[other]...)
 	candidates := maps.Clone(effects.records)
 	for _, entry := range review.Incoming {
 		key := entry.Type.Name + "/" + entry.Record.Str("handle")
@@ -147,7 +147,7 @@ func (effects *plannedMergeEffects) merge(ctx context.Context, lookup *resource.
 		}
 	}
 	read := []resource.Reference{}
-	for _, handle := range targets[2:] {
+	for _, handle := range removed[1:] {
 		refs, err := lookup.Incoming(ctx, kind, handle)
 		if err != nil {
 			return 0, err
@@ -162,7 +162,7 @@ func (effects *plannedMergeEffects) merge(ctx context.Context, lookup *resource.
 	if err := lookup.BatchReferences(ctx, read); err != nil {
 		return 0, err
 	}
-	changed := map[string]bool{}
+	backlinks := []resource.Reference{}
 	for _, key := range slices.Sorted(maps.Keys(candidates)) {
 		record := effects.states[key]
 		if record == nil {
@@ -171,16 +171,14 @@ func (effects *plannedMergeEffects) merge(ctx context.Context, lookup *resource.
 				return 0, err
 			}
 		}
-		if !slices.ContainsFunc(targets, func(handle string) bool { return len(resource.ReferenceLocations(record, kind, handle)) > 0 }) {
-			continue
-		}
-		if resolved := effects.resolve(key); resolved != survivor && resolved != other {
-			changed[resolved] = true
+		if slices.ContainsFunc(removed, func(handle string) bool { return len(resource.ReferenceLocations(record, kind, handle)) > 0 }) {
+			backlinks = append(backlinks, candidates[key])
 		}
 	}
-	effects.absorbed[survivor] = append(append(effects.absorbed[survivor], review.Other.Str("handle")), effects.absorbed[other]...)
+	committed := merge.Committed(review, backlinks, effects.resolve)
+	effects.absorbed[survivor] = append(effects.absorbed[survivor], removed...)
 	effects.removed[other] = survivor
-	return 2 + len(changed), nil
+	return planmodel.MergeRecordChanges(len(committed)), nil
 }
 
 func validateSavedMerges(plan planmodel.Reconciliation) error {
@@ -226,7 +224,7 @@ func applyMerges(ctx context.Context, w writer, path string, plan planmodel.Reco
 }
 
 // applySavedMerge either recovers an earlier intent or saves and sends a fresh
-// one. The native endpoint returns no operation receipt (api/resources/merge.py:137,
+// one. The native endpoint returns no operation receipt (api/resources/merge.py:135,
 // 172, 208), so an uncertain dispatch keeps the saved review for readback.
 func applySavedMerge(ctx context.Context, w writer, path string, plan planmodel.Reconciliation, files planFiles, i int) (write.Result, error) {
 	client, saved := w.client(), &plan.Merges[i]

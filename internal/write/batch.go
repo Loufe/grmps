@@ -81,9 +81,10 @@ func runBatch(ctx context.Context, change Change, labels []StepLabel, run func(i
 		return Result{}, err
 	}
 	progress := BatchProgress{Total: len(labels)}
-	result := Result{Value: progress, Outcome: Unchanged()}
+	result := Result{Value: progress}
+	parts := make([]planmodel.Outcome, 0, len(labels))
 	stop := func(i int, pending *StepLabel, err error) (Result, error) {
-		result.Outcome = result.Outcome.Failed()
+		result.Outcome = Unchanged().Add(parts...).Failed()
 		result.Outcome.Recovery = append(result.Outcome.Recovery, "Check the pending record and history list before preparing another batch")
 		progress.Completed = i
 		return result, &OutcomeError{Result: result.Outcome, Diff: result.Diff, Details: BatchFailure{BatchProgress: progress, Pending: pending, Remaining: labels[i:]}, Err: err}
@@ -100,7 +101,7 @@ func runBatch(ctx context.Context, change Change, labels []StepLabel, run func(i
 				next.Outcome = planmodel.Outcome{Outcome: planmodel.Unchanged, Affected: []planmodel.Record{}, Verified: false}
 			}
 		}
-		result.Outcome = CombineOutcomes(result.Outcome, next.Outcome)
+		parts = append(parts, next.Outcome)
 		result.Diff = append(result.Diff, next.Diff...)
 		if err != nil {
 			var failure *OutcomeError
@@ -112,5 +113,6 @@ func runBatch(ctx context.Context, change Change, labels []StepLabel, run func(i
 		progress.Completed = i + 1
 		result.Value = progress
 	}
+	result.Outcome = Unchanged().Add(parts...)
 	return result, nil
 }

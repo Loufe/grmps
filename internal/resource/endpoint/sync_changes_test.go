@@ -11,6 +11,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -41,15 +42,15 @@ func TestSyncChangesUsesExactBoundedCursorAndNeverAdvancesIncompleteBaseline(t *
 	}))
 	defer server.Close()
 	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ViewPrivate"]}`))
-	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}})
+	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	bounded, err := SyncChanges(t.Context(), client, "9007199254740993", 1, 1)
+	bounded, err := SyncChanges(t.Context(), client, "9007199254740993", resource.Paging{Page: 1, Size: 1, Limit: 1})
 	if err != nil || bounded.Complete || bounded.BaselineCandidate != "" || bounded.NextAfterID != "9007199254740994" {
 		t.Fatal("incomplete read advanced baseline", bounded, err)
 	}
-	complete, err := SyncChanges(t.Context(), client, "9007199254740993", 1, 0)
+	complete, err := SyncChanges(t.Context(), client, "9007199254740993", resource.Paging{Page: 1, Size: 1, All: true})
 	if err != nil || !complete.Complete || complete.BaselineCandidate != "9007199254740995" {
 		t.Fatal("exact cursor interval not completed", complete, err)
 	}
@@ -65,14 +66,20 @@ func TestSyncReadsReportServerRefusalWithoutViewPrivate(t *testing.T) {
 	}))
 	defer server.Close()
 	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["AddObject"]}`))
-	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}})
+	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, read := range map[string]func() error{
-		"status":         func() error { _, err := SyncStatus(t.Context(), client); return err },
-		"changes":        func() error { _, err := SyncChanges(t.Context(), client, "0", 1, 0); return err },
-		"changes cursor": func() error { _, err := SyncChanges(t.Context(), client, "7", 1, 0); return err },
+		"status": func() error { _, err := SyncStatus(t.Context(), client); return err },
+		"changes": func() error {
+			_, err := SyncChanges(t.Context(), client, "0", resource.Paging{Page: 1, Size: 1, All: true})
+			return err
+		},
+		"changes cursor": func() error {
+			_, err := SyncChanges(t.Context(), client, "7", resource.Paging{Page: 1, Size: 1, All: true})
+			return err
+		},
 	} {
 		var apiErr *gramps.APIError
 		if err := read(); !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusForbidden {
@@ -80,7 +87,7 @@ func TestSyncReadsReportServerRefusalWithoutViewPrivate(t *testing.T) {
 		}
 	}
 	var domain *fault.Error
-	if _, err := SyncChanges(t.Context(), client, "-1", 1, 0); !errors.As(err, &domain) || domain.Code != fault.InvalidInputCode {
+	if _, err := SyncChanges(t.Context(), client, "-1", resource.Paging{Page: 1, Size: 1, All: true}); !errors.As(err, &domain) || domain.Code != fault.InvalidInputCode {
 		t.Fatal("invalid sync cursor was not invalid input", err)
 	}
 }

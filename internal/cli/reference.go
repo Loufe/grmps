@@ -45,7 +45,7 @@ func CommandReference() string {
 		flag.Hidden = !slices.Contains(writeOnlyGlobalFlags, flag.Name)
 	})
 	var out strings.Builder
-	out.WriteString("# Command reference\n\nGenerated with `make docs` from Cobra. Edit command definitions, then regenerate.\nAccount setup and workflow guidance are in the [README](../README.md).\n\n")
+	out.WriteString("# Command reference\n\nGenerated with `make docs` from Cobra. Edit command definitions, then regenerate.\nAccount setup and workflow guidance are in the [usage guide](usage.md).\n\n")
 	out.WriteString("All commands accept these global flags; command-specific and inherited group flags appear below, write commands also list --max-record-changes, and plan-checking commands also list --max-image-uploads.\n\n## Global flags\n\n```text\n" + strings.TrimSpace(globalUsage) + "\n```\n\n")
 	out.WriteString(index.String())
 	for _, cmd := range commands {

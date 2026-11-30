@@ -31,7 +31,7 @@ func TestTreeGuardRejectsRefreshBeforePersistenceOrReplay(t *testing.T) {
 	client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
 	client.config.Tree = "selected"
 	client.tokens = Tokens{Access: treeJWT("selected"), Refresh: "refresh"}
-	client.config.OnRefresh = func(Tokens) error { saved = true; return nil }
+	client.config.OnRefresh = func(Session) error { saved = true; return nil }
 	_, err := client.Get(t.Context(), "people/", nil)
 	if err == nil || !strings.Contains(err.Error(), "selected tree") || requests != 2 || saved {
 		t.Fatal("tree drift persisted or replayed", requests, saved, err)

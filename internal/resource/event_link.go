@@ -3,6 +3,9 @@ package resource
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -39,6 +42,10 @@ func ValidateEventSelection(eventType, role, primary string) error {
 // AttachEvent appends or reuses one event reference on an owned record. Native
 // person PUTs derive vital indices from reference order, so explicit selection
 // promotes the selected reference while retaining every alternate and its data.
+// Selecting an event the person links as Unknown, as a cleared selection
+// leaves it, makes that reference Primary, keeping its evidence and adding
+// the link's, instead of adding another; references with other roles are
+// participations that stay.
 func AttachEvent(record, event, input Object, primary string) error {
 	role := input.Str("role")
 	if err := ValidateEventSelection(event.Str("type"), role, primary); err != nil {
@@ -56,8 +63,16 @@ func AttachEvent(record, event, input Object, primary string) error {
 	if link.Str("ref") == "" {
 		return fmt.Errorf("event needs a resolved handle")
 	}
-	if err := EditLink(record, LinkOperation{Path: "event_ref_list", Action: "add", Match: linkIdentity("event_ref_list", link), Value: link}); err != nil {
-		return err
+	promoted := false
+	if primary != "" {
+		if promoted, err = promoteEventReference(record, event, link); err != nil {
+			return err
+		}
+	}
+	if !promoted {
+		if err := EditLink(record, LinkOperation{Path: "event_ref_list", Action: "add", Match: linkIdentity("event_ref_list", link), Value: link}); err != nil {
+			return err
+		}
 	}
 	if err := ProtectPrimaryEvents(before, record); err != nil {
 		return err
@@ -70,6 +85,67 @@ func AttachEvent(record, event, input Object, primary string) error {
 		}
 	}
 	return nil
+}
+
+// promoteEventReference makes the record's one Unknown reference to event
+// Primary unless the record already links the event as Primary, since only a
+// Primary reference can be selected (person-primary-events server gap). The
+// link's lists, such as citations, notes and attributes, join the reference's;
+// any other field the link sets must agree with it.
+func promoteEventReference(record, event, link Object) (bool, error) {
+	refs, _, err := record.ObjectsField("event_ref_list")
+	if err != nil {
+		return false, err
+	}
+	unknown := []Object{}
+	for _, ref := range refs {
+		if ref.Str("ref") != link.Str("ref") {
+			continue
+		}
+		if ref.Str("role") == "Primary" {
+			return false, nil
+		}
+		if ref.Str("role") == "Unknown" {
+			unknown = append(unknown, ref)
+		}
+	}
+	if len(unknown) == 0 {
+		return false, nil
+	}
+	subject := record.Str("gramps_id")
+	if subject == "" {
+		subject = record.Str("handle")
+	}
+	route := "people items " + subject + " --list event_ref_list lists the references and people edit-item " + subject + " --list event_ref_list --select SELECTOR"
+	if len(unknown) > 1 {
+		return false, fault.Ambiguous(fmt.Errorf("%s links event %s %d times with the Unknown role; %s --delete removes the extras", subject, event.Str("gramps_id"), len(unknown), route))
+	}
+	merged, err := Clone(unknown[0])
+	if err != nil {
+		return false, err
+	}
+	for _, field := range slices.Sorted(maps.Keys(link)) {
+		value, current := link[field], merged[field]
+		items, list := value.([]any)
+		switch {
+		case field == "ref" || field == "role":
+		case list:
+			existing, _ := current.([]any)
+			for _, item := range items {
+				if !slices.ContainsFunc(existing, func(known any) bool { return reflect.DeepEqual(known, item) }) {
+					existing = append(existing, item)
+				}
+			}
+			merged[field] = existing
+		case current == nil:
+			merged[field] = value
+		case !reflect.DeepEqual(current, value):
+			return false, fault.InvalidInput(fmt.Errorf("%s links event %s as Unknown with a different %s; %s changes it before the event is selected", subject, event.Str("gramps_id"), field, route))
+		}
+	}
+	merged["role"] = "Primary"
+	maps.Copy(unknown[0], merged)
+	return true, nil
 }
 
 // SelectPrimaryEventReference moves a selected vital reference before earlier

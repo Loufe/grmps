@@ -12,6 +12,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -95,7 +96,15 @@ type syncTokenPreview struct {
 	User   string `json:"user"`
 }
 
-func (plan SyncTokenPlan) Preview(hash string) any {
+func (v syncTokenPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(v.syncTokenValue)
+	p.Fields(output.Field("Tree", v.Tree), output.Field("User", v.User))
+	v.RenderText(p)
+	return p.Err()
+}
+
+func (plan SyncTokenPlan) Preview(hash string) output.Text {
 	return syncTokenPreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, syncTokenValue: syncTokenValue{Scope: "sync", Action: plan.Action, ID: plan.ID, Label: plan.Label}, Server: plan.Server, Tree: plan.Tree, User: plan.User}
 }
 
@@ -106,6 +115,16 @@ type syncTokenValue struct {
 	ID     int64  `json:"id"`
 	Label  string `json:"label"`
 	*credential
+}
+
+func (r syncTokenValue) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Sync token", r.Action, r.Label)
+	if r.ID != 0 {
+		p.Fields(output.Field("Device ID", r.ID))
+	}
+	renderCredential(p, r.credential)
+	return p.Err()
 }
 
 func SyncToken(ctx context.Context, runtime write.Runtime, opts SyncTokenOptions) (write.Result, error) {
@@ -148,7 +167,7 @@ func applySyncToken(ctx context.Context, session *write.Session, plan SyncTokenP
 		request, status = gramps.Request{Method: "POST", Path: endpoint.SyncTokenPath, Body: body, RedactResponse: true}, planmodel.Created
 	}
 	// Revocation returns 204 once deleted and creation the stored row with its
-	// one-time secret (gramps-web-api 3.23.1 api/resources/access_tokens.py:221-247),
+	// one-time secret (gramps-web-api 3.26.1 api/resources/access_tokens.py:221-247),
 	// so neither is read back.
 	apply := &settingsApply{
 		Requests: []gramps.Request{request},

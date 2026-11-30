@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"errors"
+	"io"
 	"net/url"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -115,7 +117,15 @@ type nameGroupPreview struct {
 	CatalogAfter  []resource.Object `json:"catalog_after"`
 }
 
-func (plan NameGroupPlan) Preview(hash string) any {
+func (v nameGroupPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(v.nameGroupValue)
+	p.Fields(output.Field("Changes planned", v.Changed))
+	v.RenderText(p)
+	return p.Err()
+}
+
+func (plan NameGroupPlan) Preview(hash string) output.Text {
 	return nameGroupPreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, nameGroupValue: plan.value(), Changed: plan.Changed, CatalogBefore: plan.Before, CatalogAfter: plan.After}
 }
 
@@ -124,6 +134,17 @@ type nameGroupValue struct {
 	Surname string          `json:"surname"`
 	Group   string          `json:"group"`
 	Before  resource.Object `json:"before"`
+}
+
+func (r nameGroupValue) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Surname group for", r.Surname)
+	group := r.Group
+	if group == "" {
+		group = "(none)"
+	}
+	p.Fields(output.Field("Group", group), output.Field("Previous group", r.Before.Str("group")))
+	return p.Err()
 }
 
 func (plan NameGroupPlan) value() nameGroupValue {
@@ -192,12 +213,8 @@ func NameSettings(ctx context.Context, runtime write.Runtime, options NameSettin
 		},
 		Stale: "person, tree or installed name formats changed since review; no write sent",
 		Preview: func(plan NameSettingsPlan, hash string) (write.MutationResult, error) {
-			preview, err := write.Preview(plan.Mutation.Steps)
-			if err != nil {
-				return write.MutationResult{}, err
-			}
-			preview.ReviewHash, preview.Record = hash, plan.Mutation.Result.Record
-			return write.MutationResult{Preview: nameSettingsPreview{StepsPreview: preview, Formats: plan.Formats}}, nil
+			preview, err := write.PreviewPlanned(plan.Mutation.Steps, plan.Mutation.Result.Record, hash)
+			return write.MutationResult{Preview: nameSettingsPreview{StepsPreview: preview, Formats: plan.Formats}}, err
 		},
 		Send: func(ctx context.Context, session *write.Session, plan NameSettingsPlan) (write.MutationResult, error) {
 			execution, err := session.Execute(ctx, plan.Mutation.Steps)
@@ -213,4 +230,41 @@ func NameSettings(ctx context.Context, runtime write.Runtime, options NameSettin
 type nameSettingsPreview struct {
 	write.StepsPreview
 	Formats []resource.Object `json:"formats"`
+}
+
+func (v nameSettingsPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(v.namedFormats())
+	p.Section("Name formats", len(v.Formats), func(p *output.Layout) {
+		for _, format := range v.Formats {
+			p.Line(format.Str("name"), format.Str("format"))
+		}
+	})
+	return p.Err()
+}
+
+func (v nameSettingsPreview) namedFormats() write.StepsPreview {
+	names := map[string]string{}
+	for _, format := range v.Formats {
+		names[format.Str("number")] = format.Str("name")
+	}
+	preview := v.StepsPreview
+	preview.Steps = slices.Clone(preview.Steps)
+	for i := range preview.Steps {
+		preview.Steps[i].Changes = slices.Clone(preview.Steps[i].Changes)
+		for j, change := range preview.Steps[i].Changes {
+			path := change.Str("field")
+			if !strings.HasSuffix(path, ".display_as") && !strings.HasSuffix(path, ".sort_as") {
+				continue
+			}
+			label := func(side string) string {
+				if name := names[change.Str(side)]; name != "" {
+					return name
+				}
+				return "Format unavailable"
+			}
+			preview.Steps[i].Changes[j] = resource.Object{"field": path, "from": label("from"), "to": label("to")}
+		}
+	}
+	return preview
 }

@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/resource"
@@ -224,5 +225,41 @@ func TestPeopleEditStopsIfAnotherEditArrivesBeforePUT(t *testing.T) {
 	_, _, err := execute(t, "", append(base, "I123456789012", "--given", "Jordan")...)
 	if err == nil || !strings.Contains(err.Error(), "changed since it was read") || len(mutations(f.Requests())) != 0 {
 		t.Fatalf("overwrote another change: %v, %v", err, requestCalls(f.Requests()))
+	}
+}
+
+// A compressing proxy can alter the ETag of a compressed response, so the
+// read whose ETag becomes If-Match asks for none.
+func TestPeopleEditReadsTheValidatorUncompressed(t *testing.T) {
+	t.Parallel()
+	f, base := newPeopleEditFixture(t, editablePerson)
+	var plain atomic.Int32
+	f.Override("GET /api/people/p1", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		if len(r.URL.Query()) == 0 {
+			plain.Add(1)
+			if r.Header.Get("Accept-Encoding") != "identity" {
+				t.Error("validator read accepts compression", r.Header.Get("Accept-Encoding"))
+			}
+		}
+		next(w, r)
+	})
+	if _, _, err := execute(t, "", append(base, "I123456789012", "--given", "Jordan")...); err != nil || plain.Load() == 0 {
+		t.Fatal("edit failed or read no validator", err, plain.Load())
+	}
+}
+
+func TestPeopleEditIsRefusedIfAnotherEditArrivesAfterItsRead(t *testing.T) {
+	t.Parallel()
+	f, base := newPeopleEditFixture(t, editablePerson)
+	f.Override("PUT /api/people/p1", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		record := f.Record(resource.People, "p1")
+		record.Obj("future")["another_edit"] = true
+		f.Seed(t, "people", record)
+		next(w, r)
+	})
+	_, _, err := execute(t, "", append(base, "I123456789012", "--given", "Jordan")...)
+	stored := f.Record(resource.People, "p1")
+	if err == nil || !strings.Contains(err.Error(), "changed since it was read; the server refused the update") || ExitCode(err) != ExitConflict || stored.Obj("future")["another_edit"] != true || stored.Obj("primary_name").Str("first_name") != "Alex" {
+		t.Fatalf("overwrote another change: %v, %v", err, stored)
 	}
 }

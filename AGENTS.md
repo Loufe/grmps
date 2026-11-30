@@ -2,7 +2,7 @@
 
 Standalone Gramps Web CLI, written in Go. Keep shared assistant guidance in this file. It is the one home for the project's rules and applies to every contributor, human or AI-assisted; other documents link here instead of restating them:
 
-- [CONTRIBUTING.md](CONTRIBUTING.md): setup, what each check covers, submitting a change and reporting a bug.
+- [CONTRIBUTING.md](CONTRIBUTING.md): setup, submitting a change and reporting a bug.
 - [docs/architecture.md](docs/architecture.md): package ownership, layers, how reads and writes flow, output types, the testing strategy and the designs decided against.
 - [docs/maintaining.md](docs/maintaining.md): API upgrades, schema regeneration, contract suite mechanics and releases.
 - [docs/design.md](docs/design.md): what the CLI guarantees, the server gaps and recovery.
@@ -45,14 +45,14 @@ Never use `git stash`: the stash is shared by every worktree, so a pop after a s
 - Commands open the client through `runRead` for reads and `runWrite` or `runMutation` for writes. A command that fits neither asks `internal/connect` for a read client or a write runtime; besides these it hands out only the saved `Login` the auth commands replace, which never returns its tokens.
 - Add an import to `TestModulePackageLayers` in `internal/cli/package_dependencies_test.go` only when the dependency belongs there; otherwise move the code.
 - Keep server documents as `resource.Object`, preserving unknown JSON fields and exact numbers. Give a document grmps authors a named struct beside its builder, using the shared types in [output](docs/architecture.md#output).
-- Declare a flag or argument that names a local path with `fileFlag`, `directoryFlag`, `outputFlag`, `pathFlag` or `pathArgument`: the declaration is what keeps it from an assistant connected through `grmps mcp`. A new top-level command is unreachable there until it is added to `mcpCommands` in `internal/cli/mcp.go`.
+- Declare a flag or argument that names a local path with `fileFlag`, `directoryFlag`, `savedFileFlag`, `outputFlag`, `pathFlag`, `pathArgument` or `savedArgument`: the declaration is what confines the path to the folder of an assistant connected through `grmps mcp`, and says whether the command reads or saves it. A new top-level command is unreachable there until it is added to `mcpCommands` in `internal/cli/mcp.go`.
 - A behaviour-neutral commit must not increase production lines unless it names the duplicated rule that now has one home.
 - **Never add lint exemptions**, in any code, including tests and fixtures. Do not add suppression directives, configuration exclusions, ignored rules, or weaker limits to bypass a finding; fix the code instead. A test that enforces a rule by listing the functions excused from it is an exemption too; change the structure so nothing needs excusing.
 - Before reopening a design, read [Decided against](docs/architecture.md#decided-against).
 
 ## Server first
 
-Before adding client validation, verification or a guard, read the pinned server source (gramps-web-api 3.23.1, `schema.OpenAPIVersion`). If the server already enforces it (request bodies with 400, query arguments with 422, the `/query/` grammar, write responses carrying stored state, index recomputation, undo conflicts), rely on it and map its error. Add client logic only for a cited gap, a server file and line or a failing contract test: list it under [server gaps](docs/design.md#server-gaps), name it in a comment where it is handled and keep one contract test that fails when upstream fixes it.
+Before adding client validation, verification or a guard, read the pinned server source (the gramps-web-api version in `schema.OpenAPIVersion`). If the server already enforces it (request bodies with 400, query arguments with 422, the `/query/` grammar, write responses carrying stored state, index recomputation, undo conflicts), rely on it and map its error. Add client logic only for a cited gap, a server file and line or a failing contract test: list it under [server gaps](docs/design.md#server-gaps), name it in a comment where it is handled and keep one contract test that fails when upstream fixes it.
 
 ## Writes
 

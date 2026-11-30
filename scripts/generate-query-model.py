@@ -11,12 +11,12 @@ import sys
 from importlib import metadata
 
 from gramps.version import VERSION
-from gramps_object_query_language import query, query_lang
+from gramps_object_query_language import query
 
 PINS = {
     "gramps": "6.0.8",
-    "gramps-webapi": "3.23.1",
-    "gramps-object-query-language": "0.5.4",
+    "gramps-webapi": "3.26.1",
+    "gramps-object-query-language": "0.5.20",
 }
 
 
@@ -83,7 +83,6 @@ def model():
         "api_version": PINS["gramps-webapi"],
         "gramps_version": PINS["gramps"],
         "query_model_version": PINS["gramps-object-query-language"],
-        "operators": sorted(query_lang.VALID_LEAF_OPS),
         "records": records,
     }
 

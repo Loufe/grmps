@@ -22,6 +22,8 @@ func TestItemSelectorsSurviveReorderingAndPreserveEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	selector := resource.List(view["records"])[0].Str("selector")
+	assertViewText(t, base, []string{"people", "items", "I1", "--list", "alternate_names"},
+		[]string{"person I1", "alternate names (2)", "Mary de Sample", "Marie", selector, "Unique"})
 	record := server.Record(resource.People, "p1")
 	names := record["alternate_names"].([]any)
 	names[0], names[1] = names[1], names[0]

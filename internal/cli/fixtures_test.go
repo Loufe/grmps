@@ -4,6 +4,7 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -25,6 +26,12 @@ func requestCalls(requests []grampsfake.Request) []string {
 		calls = append(calls, request.Method+" "+request.Path)
 	}
 	return calls
+}
+
+// commandRequests leaves out the server-version read that a GRAMPS_TOKEN
+// session sends before its first request.
+func commandRequests(requests []grampsfake.Request) []grampsfake.Request {
+	return slices.DeleteFunc(requests, func(request grampsfake.Request) bool { return request.Path == "/api/metadata/server/" })
 }
 
 func mutations(requests []grampsfake.Request) []grampsfake.Request {

@@ -12,12 +12,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
-	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
@@ -28,6 +28,9 @@ func TestListAndSearchSummariesAndPageNotice(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	var keys, profile []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		keys, profile = append(keys, r.URL.Query().Get("keys")), append(profile, r.URL.Query().Get("profile"))
 		w.Header().Set("X-Total-Count", "45")
 		if r.URL.Query().Get("page") == "4" {
@@ -75,7 +78,7 @@ func TestListAndSearchSummariesAndPageNotice(t *testing.T) {
 
 func assertPaginatedPeopleSummary(t *testing.T, out string, err error) {
 	t.Helper()
-	var page output.Collection
+	var page resource.Page[resource.Object]
 	if decodeErr := jsoninput.Decode([]byte(out), &page); decodeErr != nil {
 		t.Fatal(decodeErr)
 	}
@@ -91,6 +94,9 @@ func TestWriteResponseSummary(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	response := `[{"_class":"Note","handle":"h1","new":null,"old":{"_class":"Note","gramps_id":"N0108","handle":"h1","text":{"string":"long text"}},"type":"delete"}]`
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		testcheck.Check(t).Result(fmt.Fprint(w, response))
 	}))
 	defer srv.Close()
@@ -150,6 +156,9 @@ func TestDryRunAndRecordReplacementChecks(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	requests := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		testcheck.Check(t).Result(fmt.Fprint(w, `{}`))
 	}))
@@ -188,6 +197,9 @@ func TestJobWaitAndBackup(t *testing.T) {
 	testcheck.Require(t).Error(zw.Close())
 	treeExport := compressedTree(t, strings.Replace(validTreeXML, "<people/>", `<objects><object handle="m1" id="O1"><file src="photo.jpg"/></object><object handle="m2" id="O2"><file src="photo.jpg"/></object><object handle="m3" id="O3"><file src="photo.jpg"/></object></objects>`, 1))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/exporters/gramps/file":
 			testcheck.Check(t).Result(w.Write(treeExport))
@@ -237,6 +249,9 @@ func TestAuthStatusCheckShowsRole(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"name":"bob","role":4}`))
 	}))
 	defer srv.Close()
@@ -258,6 +273,9 @@ func TestBinaryUploadAndDownload(t *testing.T) {
 	}
 	requests := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		if r.Method == "POST" {
 			body, _ := io.ReadAll(r.Body)
@@ -305,6 +323,9 @@ func TestFailedBinaryDownloadRemovesOutput(t *testing.T) {
 	cleanEnvironment(t)
 	requests := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		w.WriteHeader(500)
 	}))
@@ -336,3 +357,27 @@ func TestGetWithBodyFailsBeforeReadingInput(t *testing.T) {
 type countingReader struct{ reads int }
 
 func (r *countingReader) Read([]byte) (int, error) { r.reads++; return 0, io.EOF }
+
+// TestKeysAreFieldsTheReadReturns refuses, before any request, a --keys field
+// the read cannot return: an unknown one, _class and a section whose parameter
+// is unset. show takes no --keys.
+func TestKeysAreFieldsTheReadReturns(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1"}`)
+	for _, test := range []struct{ args, want string }{
+		{"get I1 --keys handle,primary_nam.first_name", `--keys field "primary_nam" is not a person field; valid fields: `},
+		{"list --keys _class", `--keys field "_class" is not a person field`},
+		{"get I1 I1 --keys handle,backlinks", `--keys field "backlinks" comes back only when the read sets backlinks`},
+		{"list --keys soundex", `--keys field "soundex" comes back only when the read sets soundex`},
+		{"show I1 --keys handle", "unknown flag: --keys"},
+	} {
+		_, _, err := execute(t, "", append(append(slices.Clone(base), "people"), strings.Fields(test.args)...)...)
+		if ExitCode(err) != ExitUsage || !strings.Contains(fmt.Sprint(err), test.want) || len(fake.Requests()) != 0 {
+			t.Fatalf("%s was not refused before any request: %v %v", test.args, err, fake.Requests())
+		}
+	}
+	if result := executeImport(t, base, "people", "get", "I1", "--keys", "backlinks", "--backlinks"); len(result) != 1 {
+		t.Fatal("a requested section could not be selected", result)
+	}
+}

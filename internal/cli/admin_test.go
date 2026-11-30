@@ -63,6 +63,8 @@ func TestUserRolesAcceptNamesInAnyCase(t *testing.T) {
 	if err != nil || !strings.Contains(out, `"role":3`) {
 		t.Fatal("role name was not sent as its ID", out, err)
 	}
+	commandText(t, base, []string{"users", "edit", "alex", "--role", "Editor", "--dry-run"},
+		"edit user alex", "Changes planned:", "member → editor", "Review hash:")
 	if _, _, err := execute(t, "", append(slices.Clone(base), "users", "list", "--role", "GUEST,4")...); err != nil {
 		t.Fatal(err)
 	}

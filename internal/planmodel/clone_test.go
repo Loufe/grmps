@@ -23,7 +23,7 @@ func populatedReconciliation() Reconciliation {
 	effect := func() RecordEffect {
 		return RecordEffect{Type: resource.People, Handle: "p1", Before: cloneRecord("p1"), After: cloneRecord("p1")}
 	}
-	review := MergePlan{Type: resource.People, Survivor: cloneRecord("p1"), Other: cloneRecord("p2"), Incoming: []MergeIncoming{{Type: resource.Families, Record: cloneRecord("f1"), SurvivorPaths: []string{"father_handle"}, OtherPaths: []string{"mother_handle"}}}, Discarded: []string{"gender"}, Blockers: []string{"blocked"}, Arguments: resource.Object{"family_merger": false, "nested": map[string]any{"list": []any{"x"}}}, Media: &fileinput.FileDigest{SHA256: "abc", Bytes: 3}, Vitals: []MergeVital{{Field: "birth_ref_index", ChosenHandle: "e1"}}}
+	review := MergePlan{Type: resource.People, Survivor: cloneRecord("p1"), Other: cloneRecord("p2"), Incoming: []MergeIncoming{{Type: resource.Families, Record: cloneRecord("f1"), Paths: []string{"mother_handle"}}}, Discarded: []string{"gender"}, Blockers: []string{"blocked"}, Arguments: resource.Object{"family_merger": false, "nested": map[string]any{"list": []any{"x"}}}, Media: &fileinput.FileDigest{SHA256: "abc", Bytes: 3}, Vitals: []MergeVital{{Field: "birth_ref_index", ChosenHandle: "e1"}}, VitalShifts: []MergeVitalShift{{Field: "death_ref_index", From: 2, To: 1}}, HomePerson: true}
 	return Reconciliation{
 		Limits:             PlanLimits{MaxRecordChanges: 25, MaxImageUploads: 5},
 		NativeEffects:      []RecordEffect{effect()},

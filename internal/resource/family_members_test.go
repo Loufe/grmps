@@ -48,13 +48,8 @@ func TestFamilyMembershipDiscoveryBatchesAllRolesAndReadsSharedFamiliesOnce(t *t
 			if err != nil || query.Count || len(query.Select) != 1 {
 				t.Fatal("membership discovery requested counts or snapshots", query, err)
 			}
-			for _, clause := range resource.List(query.Where[0]["or"]) {
-				if exists := clause.Obj("exists"); exists != nil {
-					clause = resource.List(exists["where"])[0]
-				}
-				if len(clause["value"].([]any)) > 64 {
-					t.Fatal("membership discovery exceeded its bound", clause)
-				}
+			if people, _ := query.Env["PEOPLE"].([]any); len(people) == 0 || len(people) > 64 {
+				t.Fatal("membership discovery exceeded its bound", query)
 			}
 		} else if !request.Query.Has("handles") || request.Query.Get("keys") != "" {
 			t.Fatal("membership discovery read unrelated or projected families", request)

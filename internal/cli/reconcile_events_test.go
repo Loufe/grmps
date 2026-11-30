@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -38,6 +39,29 @@ func TestReconciliationComposesCitedPrimaryBirthWithEvidence(t *testing.T) {
 	refs := resource.List(person["event_ref_list"])
 	if person.Str("birth_ref_index") != "0" || person.Str("death_ref_index") != "-1" || len(refs) != 2 || refs[1].Str("future") != "9007199254740993" || refs[0].Str("ref") != birth.Str("handle") || person.Obj("primary_name").Str("future") != "keep" || person.Str("future") != "keep" || dates.DateText(birth.Obj("date")) != "about 1880" || birth["citation_list"].([]any)[0] != plan.Results["entry"].Handle || birth["note_list"].([]any)[0] != plan.Results["transcript"].Handle {
 		t.Fatal("birth selection or evidence lost metadata", person, birth)
+	}
+}
+
+func TestReconciliationSelectionPromotesAnUnknownReferenceWithItsEvidence(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "citations", `{"handle":"c1","gramps_id":"C1"}`)
+	fake.SeedJSON(t, "citations", `{"handle":"c2","gramps_id":"C2"}`)
+	fake.SeedJSON(t, "events", `{"handle":"e1","gramps_id":"E1","type":"Birth"}`)
+	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","birth_ref_index":-1,"event_ref_list":[{"ref":"e1","role":"Unknown","private":false,"citation_list":["c1"]}]}`)
+	file := filepath.Join(t.TempDir(), "plan.json")
+	operation := func(input string) string {
+		return `{"operations":[{"type":"event","ref":"E1","event_links":[{"to":"person:I1","primary":"birth","input":` + input + `}]}]}`
+	}
+	if _, _, err := execute(t, operation(`{"role":"Primary","private":true}`), append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...); err == nil || !strings.Contains(err.Error(), "different private") || !strings.Contains(err.Error(), "people edit-item I1") {
+		t.Fatal("a conflicting field was not refused with the edit-item route", err)
+	}
+	if _, _, err := execute(t, operation(`{"role":"Primary","citation_list":["C2"]}`), append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...); err != nil {
+		t.Fatal(err)
+	}
+	executeImport(t, base, "reconcile", "apply", file)
+	if person := fake.Record(resource.People, "p1"); person.Str("birth_ref_index") != "0" || fmt.Sprint(person["event_ref_list"]) != "[map[citation_list:[c1 c2] private:false ref:e1 role:Primary]]" {
+		t.Fatal("the selected Unknown reference lost evidence or was duplicated", person)
 	}
 }
 

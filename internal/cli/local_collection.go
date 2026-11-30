@@ -2,11 +2,13 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"io"
 
 	"github.com/Loufe/grmps/internal/atomicfile"
 	"github.com/Loufe/grmps/internal/collection"
 	"github.com/Loufe/grmps/internal/collection/readers"
+	"github.com/Loufe/grmps/internal/resource"
 	"github.com/spf13/cobra"
 )
 
@@ -33,7 +35,7 @@ func (a *app) collectionCommand() *cobra.Command {
 		Long:  collectionHelp,
 	}
 	var read collection.ReadOptions
-	pathFlag(root, root.PersistentFlags(), &read.MediaRoot, "media-root", "Root of original media files; resolve stored paths, then unique basenames", completeDirectory)
+	pathFlag(root, root.PersistentFlags(), &read.MediaRoot, "media-root", "Root of original media files; resolve stored paths, then unique basenames", completeDirectory, pathRead)
 	inspect := pathArgument(&cobra.Command{
 		Use:     "inspect FILE",
 		Short:   "Summarize a file: checksum, record counts, identities and problems",
@@ -48,6 +50,7 @@ func (a *app) collectionCommand() *cobra.Command {
 		},
 	}, 0, completeFile)
 	var people collection.PeopleOptions
+	var paging pageFlags
 	list := pathArgument(&cobra.Command{
 		Use:     "people FILE",
 		Short:   "List or search the people in a file",
@@ -55,8 +58,7 @@ func (a *app) collectionCommand() *cobra.Command {
 		Example: collectionPeopleExample,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			people.Full = a.raw
-			value, err := runCollectionPeople(cmd.Context(), args[0], read, people)
+			value, err := runCollectionPeople(cmd.Context(), args[0], read, people, paging.Paging, a.raw)
 			if err != nil {
 				return err
 			}
@@ -66,9 +68,7 @@ func (a *app) collectionCommand() *cobra.Command {
 	list.Flags().StringVar(&people.Search, "search", "", "Filter primary/alternate names and nicknames (case-insensitive substring)")
 	list.Flags().IntVar(&people.BirthYear, "birth-year", 0, "Filter by the year of the primary or first dated birth; a dual year such as 1700/01 is 1701 (0 disables)")
 	list.Flags().IntVar(&people.DeathYear, "death-year", 0, "Filter by the year of the primary or first dated death; a dual year such as 1700/01 is 1701 (0 disables)")
-	positiveIntFlag(list, &people.Page, "page", 1, "Page number (starts at 1)")
-	positiveIntFlag(list, &people.PageSize, "page-size", defaultPageSize, "Records per page")
-	list.Flags().BoolVar(&people.All, "all", false, "Return every matching person (starts at page 1)")
+	paging.attach(list, "people", true)
 	var include []string
 	show := pathArgument(&cobra.Command{
 		Use:     "show FILE PERSON_REF",
@@ -114,7 +114,7 @@ func (a *app) collectionCommand() *cobra.Command {
 	extract.Flags().BoolVar(&selection.Siblings, "siblings", false, "Include full and half siblings of seeds")
 	extract.Flags().BoolVar(&selection.Spouses, "include-spouses", false, "Include spouses of selected people without further traversal")
 	extract.Flags().IntVar(&selection.MaxPeople, "max-people", 500, "Maximum selected people (1–10000; completeness reports truncation)")
-	fileFlag(extract, &outputPath, "output", "New private bundle file (refuse overwrites)")
+	savedFileFlag(extract, &outputPath, "output", "New private bundle file (refuse overwrites)")
 	requireFlags(extract, "person")
 	requireFlags(extract, "output")
 	root.AddCommand(inspect, list, show, extract)
@@ -140,15 +140,35 @@ func runCollectionInspect(ctx context.Context, path string, read collection.Read
 	}
 	return s.Summary(), nil
 }
-func runCollectionPeople(ctx context.Context, path string, read collection.ReadOptions, o collection.PeopleOptions) (collection.PeoplePage, error) {
-	if err := o.Validate(); err != nil {
-		return collection.PeoplePage{}, err
+
+// runCollectionPeople pages the matching people of a file: their summaries, or
+// their records when full.
+func runCollectionPeople(ctx context.Context, path string, read collection.ReadOptions, o collection.PeopleOptions, paging resource.Paging, full bool) (any, error) {
+	if err := errors.Join(o.Validate(), paging.Validate()); err != nil {
+		return nil, err
 	}
 	s, err := readers.Read(ctx, path, read)
 	if err != nil {
-		return collection.PeoplePage{}, err
+		return nil, err
 	}
-	return s.People(ctx, o)
+	people, err := s.People(ctx, o)
+	if err != nil {
+		return nil, err
+	}
+	selected, complete, next := resource.PageOf(people, paging)
+	total := len(people)
+	if full {
+		records := make([]collection.Record, len(selected))
+		for i, person := range selected {
+			records[i] = *person
+		}
+		return pageEnvelope(records, &total, complete, paging, next), nil
+	}
+	summaries := make([]collection.PersonSummary, len(selected))
+	for i, person := range selected {
+		summaries[i] = s.PersonSummary(person)
+	}
+	return localPeoplePage{pageEnvelope(summaries, &total, complete, paging, next)}, nil
 }
 func runCollectionShow(ctx context.Context, path, ref string, read collection.ReadOptions, o collection.ShowOptions) (any, error) {
 	s, err := readers.Read(ctx, path, read)

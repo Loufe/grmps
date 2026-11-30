@@ -21,6 +21,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Loufe/grmps/internal/config"
@@ -40,16 +41,21 @@ type Options struct {
 	ConfigDir string
 	// Account, ConfigPath and URL override GRAMPS_ACCOUNT, GRAMPS_CONFIG and GRAMPS_URL.
 	Account, ConfigPath, URL string
-	// Version names the CLI to the server.
-	Version string
+	// Version names the CLI to the server, and VerifiedVersion is the Gramps
+	// Web API version it is verified against.
+	Version, VerifiedVersion string
+	// TokenVersions shares the server versions GRAMPS_TOKEN sessions read
+	// among the clients given it; nil reads one per client.
+	TokenVersions *TokenVersions
 	// Timeout bounds each request; LockTimeout bounds each wait for the session or write lock.
 	Timeout, LockTimeout time.Duration
 	// Anonymous makes Client and Runtime open clients without credentials.
 	Anonymous bool
 	// OnRequest observes every request a client sends.
 	OnRequest func(gramps.RequestMetric)
-	// Diagnostics receives notices: waits for the write lock and the warning
-	// before a sign-in sends a password over plain HTTP.
+	// Diagnostics receives notices: waits for the write lock, the warning
+	// before a sign-in sends a password over plain HTTP and the warning about
+	// a server version grmps is not verified against.
 	Diagnostics io.Writer
 	// Operation names the write lock owner's command and Limits bound the
 	// writes of a runtime.
@@ -83,6 +89,20 @@ func Runtime(ctx context.Context, options Options) (write.Runtime, error) {
 // LockPath is the write lock and native mutation fence that every session
 // shares, including sessions selected by --config or GRAMPS_CONFIG.
 func LockPath(options Options) (string, error) { return options.shared("write.lock") }
+
+// SessionDirectories are the directories that hold this run's logins: the
+// configuration root every session shares and that of the selected session.
+func SessionDirectories(options Options) ([]string, error) {
+	selected, err := options.path()
+	if err != nil {
+		return nil, err
+	}
+	root, err := options.shared("")
+	if err != nil {
+		return nil, err
+	}
+	return []string{root, filepath.Dir(selected)}, nil
+}
 
 // shared is the file name in the configuration root that every session
 // shares, after checking the session selection.
@@ -230,7 +250,7 @@ func (o Options) externalToken() string {
 // newClient builds the client that config describes, with the options'
 // timeout, version and request observer, and its Writer.
 func (o Options) newClient(config gramps.Config) (*gramps.Client, gramps.Writer, error) {
-	config.Timeout, config.Version, config.OnRequest = o.Timeout, o.Version, o.OnRequest
+	config.Timeout, config.Version, config.VerifiedVersion, config.OnRequest = o.Timeout, o.Version, o.VerifiedVersion, o.OnRequest
 	return gramps.New(config)
 }
 
@@ -262,7 +282,7 @@ func (o Options) open(ctx context.Context) (*gramps.Client, gramps.Writer, error
 	switch token := o.externalToken(); {
 	case o.Anonymous:
 	case token != "":
-		config.Tokens = gramps.Tokens{Access: token}
+		config.Session.Tokens.Access, config.ReadVersion = token, o.tokenVersion(server)
 	case pair != nil:
 		config, err = login.signedIn(ctx, server, *pair)
 	default:
@@ -274,17 +294,62 @@ func (o Options) open(ctx context.Context) (*gramps.Client, gramps.Writer, error
 	return o.newClient(config)
 }
 
+// TokenVersions holds the server versions that GRAMPS_TOKEN sessions read,
+// so the runs that share it, such as grmps mcp's tool calls, read each
+// server's version once. The zero value is ready to use.
+type TokenVersions struct {
+	// mu is held across a read, so concurrent first uses read once; the
+	// request timeout bounds the wait.
+	mu       sync.Mutex
+	versions map[string]string
+}
+
+// tokenVersion gives a GRAMPS_TOKEN client, which never signs in or
+// refreshes, the version of server before its first request, read once per
+// TokenVersions: an older server is refused as at a sign-in, and another
+// release warns when first read (docs/design.md#rules).
+func (o Options) tokenVersion(server string) func(context.Context, func(context.Context) (string, error)) (string, error) {
+	versions := cmp.Or(o.TokenVersions, &TokenVersions{})
+	return func(ctx context.Context, read func(context.Context) (string, error)) (string, error) {
+		versions.mu.Lock()
+		defer versions.mu.Unlock()
+		if version, ok := versions.versions[server]; ok {
+			return version, nil
+		}
+		version, err := read(ctx)
+		if err != nil {
+			return "", err
+		}
+		o.warnVersion("", version)
+		if versions.versions == nil {
+			versions.versions = map[string]string{}
+		}
+		versions.versions[server] = version
+		return version, nil
+	}
+}
+
+// warnVersion prints gramps.VersionNote as a warning when the server's
+// version is first recorded or changes from previous.
+func (o Options) warnVersion(previous, version string) {
+	if note := gramps.VersionNote(version, o.VerifiedVersion); version != previous && note != "" && o.Diagnostics != nil {
+		// The warning is advisory; a closed diagnostics stream must not stop the command.
+		_, _ = fmt.Fprintf(o.Diagnostics, "Warning: %s.\n", note)
+	}
+}
+
 // Login is the selected session file and the login saved in it.
 type Login struct {
 	// Path is the session file.
 	Path string
 	// Account is the selected account; "" selects the default session.
 	Account string
-	// The saved login, read by Load and stored by Save. Its tokens can be
-	// replaced but not read outside this package.
-	URL, Username, Tree string
-	tokens              gramps.Tokens
-	options             Options
+	// The saved login, read by Load and stored by Save, with the server's
+	// version when its tokens were obtained. Its tokens can be replaced but
+	// not read outside this package.
+	URL, Username, Tree, ServerVersion string
+	tokens                             gramps.Tokens
+	options                            Options
 }
 
 // Open selects the session file without reading it.
@@ -302,7 +367,7 @@ func (l *Login) Load(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	l.URL, l.Username, l.Tree, l.tokens = cfg.URL, cfg.Username, cfg.Tree, cfg.Tokens
+	l.URL, l.Username, l.Tree, l.ServerVersion, l.tokens = cfg.URL, cfg.Username, cfg.Tree, cfg.ServerVersion, cfg.Tokens
 	return nil
 }
 
@@ -314,7 +379,7 @@ func (l *Login) HasTokens() bool { return l.tokens != (gramps.Tokens{}) }
 
 // Save replaces the session file with the login.
 func (l *Login) Save() error {
-	return config.Save(l.Path, config.Config{URL: l.URL, Username: l.Username, Tree: l.Tree, Tokens: l.tokens})
+	return config.Save(l.Path, config.Config{URL: l.URL, Username: l.Username, Tree: l.Tree, Tokens: l.tokens, ServerVersion: l.ServerVersion})
 }
 
 // Remove deletes the session file.
@@ -343,8 +408,40 @@ func (l *Login) Server(required bool) (string, error) {
 // Client opens a read client for server that sends the login's tokens. A
 // refresh replaces them without saving them, so Save stores the latest.
 func (l *Login) Client(server string) (*gramps.Client, error) {
-	client, _, err := l.options.newClient(gramps.Config{URL: server, Tokens: l.tokens, OnRefresh: func(tokens gramps.Tokens) error { l.tokens = tokens; return nil }})
+	client, _, err := l.options.newClient(gramps.Config{URL: server, Session: l.session(), OnRefresh: func(session gramps.Session) error {
+		l.refreshed(session)
+		return nil
+	}})
 	return client, err
+}
+
+// session is the login's tokens and server version.
+func (l *Login) session() gramps.Session {
+	return gramps.Session{Tokens: l.tokens, ServerVersion: l.ServerVersion}
+}
+
+// refreshed adopts a refreshed session.
+func (l *Login) refreshed(session gramps.Session) {
+	l.tokens = session.Tokens
+	l.record(session.ServerVersion)
+}
+
+// CheckServer reads the server's version through client, which sends the
+// login's tokens, refuses a server older than grmps is verified against and
+// records the version for Save.
+func (l *Login) CheckServer(ctx context.Context, client *gramps.Client) error {
+	version, err := client.ServerVersion(ctx)
+	if err == nil {
+		l.record(version)
+	}
+	return err
+}
+
+// record keeps the server version read with the login's tokens, with the
+// warning when it is first recorded or changes (docs/design.md#rules).
+func (l *Login) record(version string) {
+	l.options.warnVersion(l.ServerVersion, version)
+	l.ServerVersion = version
 }
 
 // authenticated configures a client with the saved login for server. A
@@ -371,7 +468,7 @@ func (l *Login) authenticated(server string) (gramps.Config, error) {
 		return gramps.Config{}, &gramps.SessionError{Message: message}
 	}
 	config := l.refreshing(server)
-	config.ReloadTokens = func(ctx context.Context) (gramps.Tokens, error) { return l.reload(ctx, server) }
+	config.ReloadSession = func(ctx context.Context) (gramps.Session, error) { return l.reload(ctx, server) }
 	return config, nil
 }
 
@@ -379,9 +476,9 @@ func (l *Login) authenticated(server string) (gramps.Config, error) {
 // the session lock and saves the refreshed tokens.
 func (l *Login) refreshing(server string) gramps.Config {
 	return gramps.Config{
-		URL: server, Tokens: l.tokens, Tree: l.Tree, LockRefresh: l.Lock,
-		OnRefresh: func(tokens gramps.Tokens) error {
-			l.tokens = tokens
+		URL: server, Session: l.session(), Tree: l.Tree, LockRefresh: l.Lock,
+		OnRefresh: func(session gramps.Session) error {
+			l.refreshed(session)
 			return l.Save()
 		},
 	}
@@ -408,14 +505,14 @@ func (l *Login) signedIn(ctx context.Context, server string, pair credentials) (
 		}
 	}
 	config := l.refreshing(server)
-	config.ReloadTokens = func(ctx context.Context) (gramps.Tokens, error) {
+	config.ReloadSession = func(ctx context.Context) (gramps.Session, error) {
 		return l.reloadSignIn(ctx, server, pair.username)
 	}
-	config.SignIn = func(ctx context.Context) (gramps.Tokens, error) {
+	config.SignIn = func(ctx context.Context) (gramps.Session, error) {
 		if err := l.signInAndSave(ctx, server, pair); err != nil {
-			return gramps.Tokens{}, err
+			return gramps.Session{}, err
 		}
-		return l.tokens, nil
+		return l.session(), nil
 	}
 	return config, nil
 }
@@ -427,36 +524,60 @@ func (l *Login) signedInAs(server, username string) bool {
 }
 
 // signInAndSave signs in with the environment's credentials and saves the
-// login; the caller holds the session lock. A refusal names the variables to
-// check and never the server's text, which could echo the password.
+// login; the caller holds the session lock. A refused sign-in names the
+// variables to check and never the server's text, which could echo the
+// password.
 func (l *Login) signInAndSave(ctx context.Context, server string, pair credentials) error {
 	if l.options.Diagnostics != nil {
 		// The warning is advisory; a closed diagnostics stream must not stop the sign-in.
 		_ = WarnInsecureLogin(l.options.Diagnostics, server)
 	}
-	err := l.SignIn(ctx, server, pair.username, pair.password)
+	tokens, err := l.exchange(ctx, server, pair.username, pair.password)
 	var apiErr *gramps.APIError
 	switch {
 	case errors.As(err, &apiErr) && (apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden):
 		return &gramps.SessionError{Message: fmt.Sprintf("sign-in as %s was refused; check GRAMPS_USERNAME and GRAMPS_PASSWORD", pair.username)}
-	case err != nil:
+	case err == nil:
+		err = l.adopt(ctx, server, pair.username, tokens)
+	}
+	if err != nil {
 		return fmt.Errorf("sign in as %s: %w", pair.username, err)
 	}
 	return l.Save()
 }
 
 // SignIn trades username and password for a login at server, which replaces
-// the login's server, username, tree and tokens for Save to store. A failure
-// carries no server text, which could echo the password.
+// the login's server, username, tree, server version and tokens for Save to
+// store.
 func (l *Login) SignIn(ctx context.Context, server, username, password string) error {
-	client, _, err := l.options.newClient(gramps.Config{URL: server})
+	tokens, err := l.exchange(ctx, server, username, password)
 	if err != nil {
 		return err
+	}
+	return l.adopt(ctx, server, username, tokens)
+}
+
+// exchange trades username and password for tokens at server. A failure
+// carries no server text, which could echo the password.
+func (l *Login) exchange(ctx context.Context, server, username, password string) (gramps.Tokens, error) {
+	client, _, err := l.options.newClient(gramps.Config{URL: server})
+	if err != nil {
+		return gramps.Tokens{}, err
 	}
 	tokens, err := client.Login(ctx, username, password)
 	var apiErr *gramps.APIError
 	if errors.As(err, &apiErr) {
-		return apiErr.Redacted()
+		return gramps.Tokens{}, apiErr.Redacted()
+	}
+	return tokens, err
+}
+
+// adopt checks the server's version with tokens, then makes them the login
+// of username at server.
+func (l *Login) adopt(ctx context.Context, server, username string, tokens gramps.Tokens) error {
+	client, _, err := l.options.newClient(gramps.Config{URL: server, Session: gramps.Session{Tokens: tokens}})
+	if err == nil {
+		err = l.CheckServer(ctx, client)
 	}
 	if err != nil {
 		return err
@@ -485,33 +606,33 @@ func WarnInsecureLogin(out io.Writer, server string) error {
 }
 
 // reload adopts the login saved for the same server, user and tree.
-func (l *Login) reload(ctx context.Context, server string) (gramps.Tokens, error) {
+func (l *Login) reload(ctx context.Context, server string) (gramps.Session, error) {
 	latest := &Login{Path: l.Path}
 	if err := latest.Load(ctx); err != nil {
-		return gramps.Tokens{}, err
+		return gramps.Session{}, err
 	}
 	if latest.URL == "" {
-		return gramps.Tokens{}, &gramps.SessionError{Message: "saved login session was removed; run auth login"}
+		return gramps.Session{}, &gramps.SessionError{Message: "saved login session was removed; run auth login"}
 	}
 	latestURL, err := gramps.NormalizeURL(latest.URL)
 	if err != nil || latestURL != server || latest.Username != l.Username || latest.Tree != l.Tree {
-		return gramps.Tokens{}, &gramps.SessionError{Message: "saved login server or user changed; run the command again"}
+		return gramps.Session{}, &gramps.SessionError{Message: "saved login server or user changed; run the command again"}
 	}
-	l.URL, l.Username, l.Tree, l.tokens = latest.URL, latest.Username, latest.Tree, latest.tokens
-	return latest.tokens, nil
+	l.URL, l.Username, l.Tree, l.ServerVersion, l.tokens = latest.URL, latest.Username, latest.Tree, latest.ServerVersion, latest.tokens
+	return l.session(), nil
 }
 
 // reloadSignIn adopts the sign-in saved for the same server, user and tree.
 // When it was removed or replaced, the client keeps its own login, which its
 // next refresh or sign-in saves again: the environment's credentials, not
 // the file, authorize this session.
-func (l *Login) reloadSignIn(ctx context.Context, server, username string) (gramps.Tokens, error) {
+func (l *Login) reloadSignIn(ctx context.Context, server, username string) (gramps.Session, error) {
 	latest := &Login{Path: l.Path}
 	if err := latest.Load(ctx); err != nil {
-		return gramps.Tokens{}, err
+		return gramps.Session{}, err
 	}
 	if latest.signedInAs(server, username) && latest.Tree == l.Tree {
-		l.tokens = latest.tokens
+		l.tokens, l.ServerVersion = latest.tokens, latest.ServerVersion
 	}
-	return l.tokens, nil
+	return l.session(), nil
 }

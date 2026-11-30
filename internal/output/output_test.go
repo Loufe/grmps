@@ -3,6 +3,7 @@ package output
 import (
 	"bytes"
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"strings"
 	"testing"
@@ -28,7 +29,7 @@ func TestFormatterKeepsExactJSONAndStreamsFilteredValues(t *testing.T) {
 				t.Fatal(err)
 			}
 			var out bytes.Buffer
-			if err := f.Write(context.Background(), &out, []byte(test.input)); err != nil || out.String() != test.want {
+			if err := f.Write(context.Background(), &out, jsontext.Value(test.input)); err != nil || out.String() != test.want {
 				t.Fatalf("format/filter changed data: %q, %v (want %q)", out.String(), err, test.want)
 			}
 		})
@@ -43,16 +44,16 @@ func TestFormatterReportsInvalidFiltersAndEvaluationErrors(t *testing.T) {
 	}
 	f, _ := New(Options{Query: ".value | .[]"})
 	var out bytes.Buffer
-	if err := f.Write(context.Background(), &out, []byte(`{"value":1}`)); err == nil || !strings.Contains(err.Error(), "--jq evaluation failed") {
+	if err := f.Write(context.Background(), &out, jsontext.Value(`{"value":1}`)); err == nil || !strings.Contains(err.Error(), "--jq evaluation failed") {
 		t.Fatalf("evaluation error ignored: %v", err)
 	}
-	if err := f.Write(context.Background(), &out, []byte("not JSON")); err == nil || !strings.Contains(err.Error(), "requires JSON") {
+	if err := f.Write(context.Background(), &out, jsontext.Value("not JSON")); err == nil || !strings.Contains(err.Error(), "requires JSON") {
 		t.Fatalf("non-JSON query input accepted: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	f, _ = New(Options{Query: "def loop: loop; loop"})
-	if err := f.Write(ctx, &out, []byte(`{}`)); !errors.Is(err, context.DeadlineExceeded) {
+	if err := f.Write(ctx, &out, jsontext.Value(`{}`)); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("infinite filter ignored cancellation: %v", err)
 	}
 }
@@ -65,7 +66,7 @@ func TestFormatterRejectsMalformedJSONBeforeWriting(t *testing.T) {
 		}
 		for _, body := range []string{`{"x":0,"x":1}`, "{\"x\":\"\xff\"}"} {
 			var out bytes.Buffer
-			if err := formatter.Write(t.Context(), &out, []byte(body)); err == nil || out.Len() != 0 {
+			if err := formatter.Write(t.Context(), &out, jsontext.Value(body)); err == nil || out.Len() != 0 {
 				t.Fatal("malformed JSON was written", out.String(), err)
 			}
 		}
@@ -84,7 +85,7 @@ func TestJQRawStringsAndPredicateExitStatus(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		err = f.Write(context.Background(), &out, []byte(`{"text":"A\nB","items":[true,false]}`))
+		err = f.Write(context.Background(), &out, jsontext.Value(`{"text":"A\nB","items":[true,false]}`))
 		var status *ExitStatusError
 		code := 0
 		if errors.As(err, &status) {
@@ -116,7 +117,7 @@ func TestAutoFormatSelectsTextOnlyForTerminalReading(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		if err := formatter.Write(t.Context(), &out, []byte(`{"gramps_id":"I1"}`)); err != nil {
+		if err := formatter.Write(t.Context(), &out, jsontext.Value(`{"gramps_id":"I1"}`)); err != nil {
 			t.Fatal(err)
 		}
 		if text := !strings.HasPrefix(out.String(), "{"); text != tc.text {

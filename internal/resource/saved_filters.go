@@ -76,7 +76,7 @@ func filterRuleDefinition(catalog Object, namespace, name string) Object {
 }
 
 // filterValueString converts a scalar rule value to the exact text sent. Other
-// values are left unchanged for the server's 422 (filters.py:347-355).
+// values are left unchanged for the server's 422 (filters.py:497-505).
 func filterValueString(value any) (string, bool) {
 	switch value := value.(type) {
 	case string:
@@ -305,7 +305,7 @@ func namedFilterRevision(ctx context.Context, client *gramps.Client, namespace, 
 }
 
 // bindNamedFilterRead prevents stale collection responses after a filter edit.
-// API 3.23.1 keys its cache by query arguments and database changes; editing
+// API 3.26.1 keys its cache by query arguments and database changes; editing
 // custom_filters.xml does not change that database timestamp. Its native filter
 // argument takes precedence over rules. Include a valid, always-true inline
 // rule whose expression carries the filter catalog revision in the cache key.

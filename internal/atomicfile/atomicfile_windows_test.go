@@ -16,7 +16,7 @@ func TestPublishRetriesUntilBlockingReaderCloses(t *testing.T) {
 	if err := Replace(path, Bytes([]byte("old state"))); err != nil {
 		t.Fatal(err)
 	}
-	// os.Open omits FILE_SHARE_DELETE, as older grmps readers did.
+	// os.Open omits FILE_SHARE_DELETE, as other processes' readers may.
 	reader, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -35,19 +35,19 @@ func TestPublishRetriesUntilBlockingReaderCloses(t *testing.T) {
 	}
 }
 
-func TestSharingViolationRetriesAreBoundedAndSpecific(t *testing.T) {
+func TestTransientRetriesAreBoundedAndSpecific(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		failure  error
 		attempts int
 	}{
 		{"sharing violation", windows.ERROR_SHARING_VIOLATION, 6},
-		{"access denied", windows.ERROR_ACCESS_DENIED, 1},
+		{"access denied", windows.ERROR_ACCESS_DENIED, 6},
 		{"destination exists", windows.ERROR_ALREADY_EXISTS, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			attempts := 0
-			err := retrySharingViolation(t.Context(), func() error {
+			err := retryTransient(t.Context(), func() error {
 				attempts++
 				return tc.failure
 			})
@@ -58,16 +58,16 @@ func TestSharingViolationRetriesAreBoundedAndSpecific(t *testing.T) {
 	}
 }
 
-func TestSharingViolationRetryHonorsCancellation(t *testing.T) {
+func TestTransientRetryHonorsCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	attempts := 0
-	err := retrySharingViolation(ctx, func() error {
+	err := retryTransient(ctx, func() error {
 		attempts++
 		cancel()
 		return windows.ERROR_SHARING_VIOLATION
 	})
 	if !errors.Is(err, context.Canceled) || attempts != 1 {
-		t.Fatal("sharing retry ignored cancellation", err, attempts)
+		t.Fatal("transient retry ignored cancellation", err, attempts)
 	}
 }

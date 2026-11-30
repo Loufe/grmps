@@ -72,7 +72,7 @@ func (a *app) mergeDuplicatesCommand(kind resource.Type, rule audit.RuleID) *cob
 	cmd.Flags().StringArrayVar(&selection.groups, "group", nil, "Select one duplicate group as comma-separated "+kind.Singular+" IDs or handles (repeatable)")
 	cmd.Flags().StringVar(&selection.findings, "findings", "", "Read "+string(rule)+" groups from audit run JSON in @FILE or @-")
 	cmd.Flags().StringArrayVar(&selection.findingIDs, "finding", nil, "Select a finding ID from --findings (repeatable)")
-	countLimitFlag(cmd, &selection.limit, 0, "Maximum selected groups, in input order; 0 selects all")
+	countLimitFlag(cmd, &selection.limit, "Maximum selected groups, in input order; 0 selects all")
 	cmd.Flags().StringArrayVar(&options.Survivors, "survivor", nil, "Choose a selected group's surviving "+kind.Singular+" by ID or handle (repeatable)")
 	cmd.Flags().BoolVar(&options.SkipBlocked, "skip-blocked", false, "Skip blocked groups instead of refusing the selection")
 	attachReviewFlags(cmd, expectRequired, &options.DryRun, &options.Expect, "Preview groups, references, note merges, discards and blockers without writing")

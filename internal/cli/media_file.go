@@ -75,7 +75,7 @@ func (a *app) mediaDownloadCommand(variant string) *cobra.Command {
 	if variant == "tile" {
 		cmd.Long = mediaTileHelp
 		// The native tile route matches no negative coordinate and answers it
-		// with a 404 that reads as a missing media record (api/__init__.py:932;
+		// with a 404 that reads as a missing media record (api/__init__.py:1015;
 		// see the misleading-refusals server gap).
 		for _, flag := range []struct {
 			p           *int

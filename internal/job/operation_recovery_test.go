@@ -62,7 +62,7 @@ func TestNativeOperationFailuresRetainRecovery(t *testing.T) {
 			defer server.Close()
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			client, writer, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "synthetic"}, OnRequest: func(metric gramps.RequestMetric) {
+			client, writer, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}, OnRequest: func(metric gramps.RequestMetric) {
 				if tc.cancel && metric.Method == "GET" {
 					cancel()
 				}

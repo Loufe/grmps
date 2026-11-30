@@ -8,13 +8,24 @@ grmps people get I0001 --result record --jq '.primary_name'
 grmps help import prepare
 ```
 
+## Install and update
+
+`go install` puts `grmps` in `$(go env GOPATH)/bin`, which must be on your `PATH`; run it again to update. Release archives hold one executable for Linux, macOS or Windows on amd64 or arm64. Before extracting one, check it against the release's `checksums.txt`:
+
+```sh
+sha256sum --ignore-missing --check checksums.txt       # Linux
+shasum -a 256 --ignore-missing --check checksums.txt   # macOS
+```
+
+On Windows, compare `Get-FileHash .\ARCHIVE.zip -Algorithm SHA256` with the archive's line in `checksums.txt`. To update, replace the executable and restart anything still running the old one, such as an app's `grmps mcp`. Logins and configuration are stored apart from the executable and survive updates. `grmps --version` prints the installed version.
+
 ## Output and input
 
 `grmps help output` describes output formats, `--result`, `--jq` and `--save`; `grmps help input` describes record references, `@FILE` and `@-` input and its size limit. `--error-format json` gives structured failures on standard error.
 
 ## Accounts and environment
 
-Sessions are stored as plain text with owner-only permissions (mode 0600 on Unix, a protected owner-only ACL on Windows), including custom `GRAMPS_CONFIG_DIR`, `GRAMPS_CONFIG` and `--config` locations. Protect them and their backups as passwords, and use HTTPS for remote password logins. Flags override environment values, and saved sessions supply defaults when neither is set. With `GRAMPS_URL`, `GRAMPS_USERNAME` and `GRAMPS_PASSWORD` set, an unnamed session needs no `auth login`: the first command signs in, saves the login beside the default session, one per server and username, and signs in again when the server no longer refreshes it. `GRAMPS_TOKEN` takes precedence over them. Named accounts ignore the shared `GRAMPS_TOKEN`, `GRAMPS_USERNAME`, `GRAMPS_PASSWORD` and `GRAMPS_CONFIG` so they cannot borrow another account's credentials.
+Sessions are stored as plain text with owner-only permissions (mode 0600 on Unix, a protected owner-only ACL on Windows), including custom `GRAMPS_CONFIG_DIR`, `GRAMPS_CONFIG` and `--config` locations. Protect them and their backups as passwords, and use HTTPS for remote password logins. Flags override environment values, and saved sessions supply defaults when neither is set. With `GRAMPS_URL`, `GRAMPS_USERNAME` and `GRAMPS_PASSWORD` set, an unnamed session needs no `auth login`: the first command signs in, saves the login beside the default session, one per server and username, and signs in again when the server no longer refreshes it. `GRAMPS_TOKEN` takes precedence over them. Sign-ins, refreshes and `GRAMPS_TOKEN` check [the server's version](design.md#rules). Named accounts ignore the shared `GRAMPS_TOKEN`, `GRAMPS_USERNAME`, `GRAMPS_PASSWORD` and `GRAMPS_CONFIG` so they cannot borrow another account's credentials.
 
 | Variable | Purpose |
 | --- | --- |
@@ -37,7 +48,13 @@ Sessions are stored as plain text with owner-only permissions (mode 0600 on Unix
 
 - **Claude Desktop:** install the `grmps_vVERSION.mcpb` extension from the release. It contains grmps and asks for the server URL, username and password.
 - **Claude Code:** `claude mcp add --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD --transport stdio --scope user gramps -- /path/to/grmps mcp`
-- **Codex:** `codex mcp add gramps --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD -- /path/to/grmps mcp`
+- **ChatGPT desktop and Codex CLI** share MCP settings on the same computer. In the desktop app, go to **Settings → MCP servers → Add server** and choose **STDIO**. Use the absolute path to `grmps` as the command and `mcp` as its argument. Set the three environment variables shown below, save, and select **Restart**. [ChatGPT desktop setup](https://learn.chatgpt.com/docs/extend/mcp#configure-in-the-chatgpt-desktop-app)
+
+  The Codex CLI can add the same entry for both clients.
+
+  ```sh
+  codex mcp add gramps --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD -- /path/to/grmps mcp
+  ```
 - **Any other app:** an entry with the downloaded binary as its command:
 
 ```json
@@ -48,7 +65,7 @@ Give the assistant its own Gramps Web account with the role that fits what it sh
 
 The assistant searches, reads and edits records, evidence, media, tasks and history with the same previews, limits and verification as a terminal. It has three kinds of tool, which the app can approve separately: tools that only read, which are safe to always allow; a tool for writes that need no review hash; and a tool for deletions, merges and other writes confirmed with `--expect`, which is worth approving each time.
 
-It has the research commands only, which `grmps help` lists for it: not `api`, authentication, users, server settings, backups, exports, reports, imports, `reconcile` or `sync`, among others. It cannot name a file on the computer running grmps: `@FILE`, `--save`, path flags and commands that take a file do not exist for it. It sees images through `media preview`.
+`grmps help` lists the commands it has: not `api`, authentication, users, server settings, imports, `reconcile` or `sync`, among others. It reaches no file on the computer running grmps unless it is given a folder, through the extension's "Folder for files" setting or `GRAMPS_FOLDER` in other entries. There it can read genealogy files with `collection`, upload pictures and save backups, exports and long output; importing a file into the tree still runs from a terminal. It sees images through `media preview`.
 
 ## Writing
 
@@ -58,7 +75,7 @@ It has the research commands only, which `grmps help` lists for it: not `api`, a
 
 ## Reading and research
 
-`TYPE get` returns full records and `TYPE show` research views; several references keep input order and return `records/count/total/complete`. References are Gramps IDs, native handles, `id:ID` or `handle:HANDLE`. Reads share one projection vocabulary: `--keys` selects fields (nested through arrays, such as `events.date`), `--omit-keys` drops top-level fields, `--profile` adds the API's readable profile sections and `--extend` adds linked records. Research views choose `--sections` and evidence depth (`none`, `citations`, `sources` or `repositories`); unselected data is not fetched. `list --all` reads every page and `--limit` caps returned records while keeping totals.
+`TYPE get` returns full records and `TYPE show` research views; several references keep input order and return `records/count/total/complete`. References are Gramps IDs, native handles, `id:ID` or `handle:HANDLE`. `get` and `list` share one projection vocabulary: `--keys` selects fields (nested through arrays, such as `events.date`) and refuses one the record type lacks, `--omit-keys` drops top-level fields, `--profile` adds the API's readable profile sections and `--extend` adds linked records. Research views choose `--sections` and evidence depth (`none`, `citations`, `sources` or `repositories`); unselected data is not fetched; `--jq` selects their fields. Every paged command reads one page by default and reports whether it is complete; `--limit N` reads pages until N records or the end and `--all` reads every page.
 
 `schema TYPE` lists the fields a record type accepts, with examples and readable values, and `query-schema TYPE` the columns, hops and collections `query` accepts. Both work offline from the pinned API, so they need no login.
 
@@ -79,14 +96,16 @@ grmps people items I1 --list alternate_names
 grmps people edit-item I1 --list alternate_names --select sha256:... --add citation_list=C1
 ```
 
-Events attach to people and families with a role. Detaching removes one role, and removing a selected birth or death needs `--clear-primary`; `people clear-primary` unsets a selection without removing references. Because the server recalculates a person's primary birth and death from event roles, the CLI refuses person writes that would change a reviewed selection (see [person primary events](design.md#server-gaps)).
+Events attach to people and families with a role. Detaching removes one role. To replace a person's selected birth or death, select the event to keep with `people attach-event --primary`, then detach the other; `--clear-primary` instead leaves none selected, and `people clear-primary` unsets a selection without removing references. Because the server recalculates a person's primary birth and death from event roles, the CLI refuses person writes that would change a reviewed selection (see [person primary events](design.md#server-gaps)).
 
 ```sh
 grmps events detach E0001 --from person:I0001 --role Witness --dry-run
+grmps people attach-event I0001 --event E0002 --primary death
+grmps people detach-event I0001 --event E0001 --dry-run
 grmps people clear-primary I0001 --primary birth --dry-run
 ```
 
-Merges keep the first record. The preview lists every nonempty field the other record would lose, and each needs its own `--accept-discard FIELD`; conflicting external identifiers and different media originals block the merge. Refresh saved mappings or plans that reference a removed handle.
+Merges keep the first record. The preview lists every nonempty field the other record would lose, and each needs its own `--accept-discard FIELD`; conflicting external identifiers and different media originals block the merge. Under `changed` it lists each survivor value the merge replaces: the survivor becomes private if the other is, a family of Unknown type takes the other's type and a citation takes the confidence further from Normal, the lower when both are equally far. Refresh saved mappings or plans that reference a removed handle.
 
 ## Evidence audits
 

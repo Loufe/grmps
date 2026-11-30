@@ -37,9 +37,7 @@ func FamilyMembershipsForPeople(ctx context.Context, client *gramps.Client, hand
 		records, err = FamiliesForPeople(ctx, client, requested)
 	} else {
 		var catalog Collection
-		catalog, err = ReadCollection(ctx, client, "families/", url.Values{
-			"pagesize": {"1000"}, "keys": {"handle,father_handle,mother_handle,child_ref_list"},
-		})
+		catalog, err = ReadCollection(ctx, client, "families/", url.Values{"keys": {"handle,father_handle,mother_handle,child_ref_list"}}, 1000)
 		records = catalog.Records
 	}
 	if err != nil {

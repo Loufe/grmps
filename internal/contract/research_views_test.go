@@ -46,13 +46,13 @@ func TestNativeExpandedResearchViewsContract(t *testing.T) {
 	if view["sections_complete"] != true || len(links) != 1 || dates.DateText(links[0].Obj("reference").Obj("date")) != "before 1900" {
 		t.Fatal("native historical hierarchy lost", view)
 	}
-	view = s.command(t, "", "events", "show", event.Str("handle"), event.Str("handle"), "--sections", "participants", "--keys", "participants.records.owner.name")
+	view = s.command(t, "", "events", "show", event.Str("handle"), event.Str("handle"), "--sections", "participants")
 	if view.Str("count") != "2" || view["complete"] != true || len(resource.List(view["records"])) != 2 {
 		t.Fatal("expanded multi-record order lost", view)
 	}
 	secondPerson := s.written(t, "", "people", "create", "--given", "Second witness")
 	secondEvent := s.written(t, "", "events", "create", "--type", "Census", "--date", "1900", "--place", county.Str("handle"), "--to", "person:"+secondPerson.Str("handle"), "--role", "Witness")
-	view = s.command(t, "", "events", "show", secondEvent.Str("handle"), event.Str("handle"), secondEvent.Str("handle"), "--sections", "participants,evidence", "--keys", "handle,participants.records.owner.name")
+	view = s.command(t, "", "events", "show", secondEvent.Str("handle"), event.Str("handle"), secondEvent.Str("handle"), "--sections", "participants,evidence")
 	views := resource.List(view["records"])
 	for i, name := range []string{"Second witness", "Witness", "Second witness"} {
 		participants := resource.List(views[i].Obj("participants")["records"])

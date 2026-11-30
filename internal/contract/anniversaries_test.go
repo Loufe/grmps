@@ -1,11 +1,13 @@
 package contract_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Loufe/grmps/internal/resource"
@@ -15,7 +17,7 @@ func TestNativeAnniversaryQueriesCalendarAndPrivateTokenLifecycle(t *testing.T) 
 	requireContract(t)
 	s := startServer(t)
 	person := s.written(t, "", "people", "create", "--given", strings.Repeat("Ä", 100)+", Synthetic", "--surname", "Calendar")
-	s.command(t, "", "events", "create", "--type", "Birth", "--date", "1900-10-10", "--to", "person:"+person.Str("gramps_id"), "--primary", "birth")
+	s.command(t, "", "events", "create", "--type", "Birth", "--date", "1990-10-10", "--to", "person:"+person.Str("gramps_id"), "--primary", "birth")
 	s.command(t, "", "events", "create", "--type", "Birth", "--date", "--10-10")
 	s.command(t, "", "events", "create", "--type", "Birth", "--date", "1856-10-10 (Julian)")
 	s.command(t, "", "events", "create", "--type", "Death", "--date", "1980-10-10")
@@ -27,7 +29,7 @@ func TestNativeAnniversaryQueriesCalendarAndPrivateTokenLifecycle(t *testing.T) 
 	known, unknown := 0, 0
 	for _, item := range items {
 		if item["years_since_known"] == true {
-			if item.Str("years_since") != "126" {
+			if item.Str("years_since") != "36" {
 				t.Fatal("year count incorrect", item)
 			}
 			known++
@@ -62,8 +64,9 @@ func TestNativeAnniversaryQueriesCalendarAndPrivateTokenLifecycle(t *testing.T) 
 	if err != nil || exported.Str("bytes") != strconv.Itoa(len(calendar)) || exported.Str("tree") == "" {
 		t.Fatal("native calendar export result incorrect", exported, err)
 	}
-	text := string(calendar)
-	if !utf8.Valid(calendar) || !strings.HasPrefix(text, "BEGIN:VCALENDAR\r\n") || !strings.HasSuffix(text, "END:VCALENDAR\r\n") || strings.Count(text, "BEGIN:VEVENT") != 3 || strings.Count(text, "RRULE:FREQ=YEARLY") != 3 || strings.Count(text, "@"+exported.Str("tree")+".anniversaries.gramps-web") != 3 || !strings.Contains(text, "19701010") || !strings.Contains(text, strings.Repeat("Ä", 100)) {
+	// The feed lists only living people's events, so only the 1990 birth, and starts each recurrence last year. Lines fold at 75 octets.
+	text := strings.ReplaceAll(string(calendar), "\r\n ", "")
+	if !utf8.Valid(calendar) || !strings.HasPrefix(text, "BEGIN:VCALENDAR\r\n") || !strings.HasSuffix(text, "END:VCALENDAR\r\n") || strings.Count(text, "BEGIN:VEVENT") != 1 || !strings.Contains(text, "RRULE:FREQ=YEARLY") || !strings.Contains(text, "@"+exported.Str("tree")+".anniversaries.gramps-web") || !strings.Contains(text, fmt.Sprintf("DTSTART;VALUE=DATE:%d1010", time.Now().Year()-1)) || !strings.Contains(text, strings.Repeat("Ä", 100)) {
 		t.Fatal("native calendar was filtered or altered", text)
 	}
 	s.confirmed(t, "", "anniversaries", "token", "revoke")

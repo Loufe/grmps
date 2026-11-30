@@ -27,7 +27,6 @@ const relativeTimelineExample = "  grmps people relative-timeline I0001\n  grmps
 
 func (a *app) nativeTimelineCommand(kind resource.Type) *cobra.Command {
 	var options endpoint.NativeTimelineOptions
-	var fields []string
 	use := "timeline GRAMPS_ID|HANDLE"
 	if kind == resource.People {
 		use = "relative-timeline GRAMPS_ID|HANDLE"
@@ -48,9 +47,8 @@ func (a *app) nativeTimelineCommand(kind resource.Type) *cobra.Command {
 	cmd.Flags().Lookup("events").Usage = "Exact event types to include, in a union with --event-classes"
 	cmd.Flags().Lookup("event-classes").Usage = "Exact category union: vital,family,religious,vocational,academic,travel,legal,residence,other,custom"
 	cmd.Flags().Lookup("dates").Usage = "Gregorian Y/M/D-Y/M/D range or open Y/M/D- / -Y/M/D; no wildcards"
-	countLimitFlag(cmd, &options.Limit, 0, "Maximum filtered events returned; 0 is unbounded")
+	countLimitFlag(cmd, &options.Limit, "Maximum filtered events returned; 0 is unbounded")
 	cmd.Flags().BoolVar(&options.NativeDates, "native-dates", false, nativeDatesHelp)
-	keysFlag(cmd, &fields)
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		var err error
 		options.Options, err = native.values(cmd)
@@ -61,11 +59,7 @@ func (a *app) nativeTimelineCommand(kind resource.Type) *cobra.Command {
 			return err
 		}
 		return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
-			result, err := endpoint.NativeTimeline(ctx, client, kind, args[0], options)
-			if err != nil {
-				return nil, err
-			}
-			return projectDocument(result, fields)
+			return endpoint.NativeTimeline(ctx, client, kind, args[0], options)
 		})
 	}
 	attachReadEnumCompletion(cmd, "/api/"+kind.Name+"/{handle}/timeline")
@@ -79,7 +73,6 @@ const placeTimelineExample = "  grmps places timeline P0001\n  grmps places time
 func (a *app) placeTimelineCommand() *cobra.Command {
 	var options research.PlaceTimelineOptions
 	var view research.Options
-	var fields []string
 	cmd := &cobra.Command{
 		Use:     "timeline GRAMPS_ID|HANDLE",
 		Short:   "Show events at a place, and optionally at places within it, in date order",
@@ -94,20 +87,15 @@ func (a *app) placeTimelineCommand() *cobra.Command {
 				return err
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
-				result, err := research.PlaceTimeline(ctx, resource.NewLookup(client), view, args[0], options)
-				if err != nil {
-					return nil, err
-				}
-				return projectDocument(result, fields)
+				return research.PlaceTimeline(ctx, resource.NewLookup(client), view, args[0], options)
 			})
 		},
 	}
 	attachTimelineFilter(cmd, &options.Filter)
 	cmd.Flags().BoolVar(&options.Descendants, "descendants", false, "Include events at child locations recursively")
 	intRangeFlag(cmd.Flags(), &options.MaxPlaces, "max-places", 1000, 1, 10000, "must be 1–10000", "Maximum places inspected (1–10000)")
-	countLimitFlag(cmd, &options.Limit, 0, "Maximum events expanded after filtering and sorting; 0 is unbounded")
+	countLimitFlag(cmd, &options.Limit, "Maximum events expanded after filtering and sorting; 0 is unbounded")
 	cmd.Flags().BoolVar(&view.NativeDates, "native-dates", false, nativeDatesHelp)
 	enumFlag(cmd, &view.Evidence, "evidence", "repositories", "Evidence expansion", research.EvidenceLevels())
-	keysFlag(cmd, &fields)
 	return cmd
 }

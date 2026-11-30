@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -17,7 +16,7 @@ func TestPlaceAndOwnTimelineFiltersHierarchyAndLimits(t *testing.T) {
 	fake, base := recordServer(t)
 	fake.SeedJSON(t, "places", `{"handle":"town","gramps_id":"P1","title":"Town","placeref_list":[{"ref":"child"}]}`)
 	fake.SeedJSON(t, "places", `{"handle":"child","gramps_id":"P2","title":"District","placeref_list":[{"ref":"town"}]}`)
-	fake.SeedJSON(t, "people", `{"handle":"person","gramps_id":"I1","primary_name":{"first_name":"Research"},"event_ref_list":[{"ref":"birth","role":"Witness","unknown":9007199254740993},{"ref":"census","role":"Primary"},{"ref":"travel","role":"Primary"}]}`)
+	fake.SeedJSON(t, "people", `{"handle":"person","gramps_id":"I1","primary_name":{"first_name":"Research"},"event_ref_list":[{"ref":"birth","role":7,"unknown":9007199254740993},{"ref":"census","role":"Primary"},{"ref":"travel","role":"Primary"}]}`)
 	for _, record := range []string{
 		`{"handle":"birth","gramps_id":"E1","type":"Birth","place":"town","date":{"dateval":[0,0,1880,false]},"description":"Birth"}`,
 		`{"handle":"census","gramps_id":"E2","type":"Census","place":"child","date":{"dateval":[0,0,1880,false]},"description":"Census"}`,
@@ -34,23 +33,28 @@ func TestPlaceAndOwnTimelineFiltersHierarchyAndLimits(t *testing.T) {
 	if result["complete"] != false || result["scope_complete"] != false || result.Str("count") != "1" {
 		t.Fatal("place bound presented as complete", result)
 	}
-	result = executeImport(t, base, "places", "timeline", "P1", "--descendants", "--limit", "1", "--keys", "records.description")
+	result = executeImport(t, base, "places", "timeline", "P1", "--descendants", "--limit", "1")
 	if result["complete"] != false || result.Str("total") != "3" {
-		t.Fatal("projection/limit lost scope", result)
+		t.Fatal("limit lost scope", result)
 	}
 	result = executeImport(t, base, "people", "timeline", "I1", "--event-classes", "residence", "--dates", "1880/6/1-1880/6/30", "--evidence", "none")
 	if result.Str("count") != "1" || resource.List(result["records"])[0].Str("gramps_id") != "E2" {
 		t.Fatal("partial-date/own category filter changed", result)
 	}
-	for args, want := range map[string]string{
-		"people timeline I1":               "E1 Birth, 1880, Birth, P1 Town (category vital)\n  contexts: I1 person (role Witness, unknown 9007199254740993)\n1 of 3 records, incomplete\ninclude families: true\nperson:           I1 Research\n",
-		"places timeline P1 --descendants": "E1 Birth, 1880, Birth, P1 Town (category vital)\n  contexts: P1 Town, place\n1 of 3 records, incomplete\nboundary:            none\n",
+	for _, test := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"people", "timeline", "I1"}, []string{"I1 Research", "Events (1)", "E1", "1880", "P1 Town", "vital", "person I1", "Witness"}},
+		{[]string{"places", "timeline", "P1", "--descendants"}, []string{"P1 Town", "Events (1)", "E1", "1880", "place P1"}},
 	} {
-		text, _, err := execute(t, "", append(append(slices.Clone(base), strings.Fields(args)...), "--evidence", "none", "--limit", "1", "--format", "text")...)
-		if err != nil || !strings.HasPrefix(text, want) {
-			t.Fatalf("%s text does not list the events, then their count, then the subject: %v\n%s", args, err, text)
-		}
+		args := append(slices.Clone(test.args), "--evidence", "none", "--limit", "1")
+		assertViewText(t, base, args, append(test.want, "1 of 3 records, incomplete", "--limit"))
 	}
+	assertViewText(t, base, []string{"places", "timeline", "P1", "--descendants", "--max-places", "1"},
+		[]string{"Places read:", "1 record, total unknown, incomplete", "--max-places"})
+	assertViewText(t, base, []string{"people", "timeline", "I1", "--events", "Census"},
+		[]string{"Includes family events:", "Matching events:", "1 of 3", "Events (1)", "E2"})
 	if len(mutations(fake.Requests()[start:])) != 0 {
 		t.Fatal("timeline wrote records")
 	}
@@ -58,10 +62,13 @@ func TestPlaceAndOwnTimelineFiltersHierarchyAndLimits(t *testing.T) {
 
 func TestNativeTimelineExactCategoryUnionPaginationAndProfiles(t *testing.T) {
 	t.Parallel()
-	cleanEnvironment(t)
-	setEnv(t, "GRAMPS_TOKEN", "token")
+	fake, base := recordServer(t)
 	var pages []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	fake.Override("/", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		if r.URL.Path == "/api/metadata/server/" {
+			next(w, r)
+			return
+		}
 		if r.Method != "GET" {
 			t.Errorf("timeline wrote %s", r.Method)
 		}
@@ -79,7 +86,7 @@ func TestNativeTimelineExactCategoryUnionPaginationAndProfiles(t *testing.T) {
 			case "1":
 				testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"birth","type":"Birth","age":"1","date":"1880"},{"handle":"marriage","type":"Marriage License","date":"1890","future":9007199254740993}]`))
 			case "2":
-				testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"travel","type":"Naturalization","date":"1900","person":{"relationship":"father"}}]`))
+				testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"travel","type":"Naturalization","date":"1900","description":"Petition granted","person":{"gramps_id":"I1","name_display":"Alex Example","relationship":"father","age":"36"},"place":{"gramps_id":"P1","name":"Example town"}}]`))
 			case "3":
 				testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"divorce","type":"Divorce","date":"1910"}]`))
 			default:
@@ -96,9 +103,8 @@ func TestNativeTimelineExactCategoryUnionPaginationAndProfiles(t *testing.T) {
 			t.Error("unexpected timeline request", r.URL.Path)
 			w.WriteHeader(500)
 		}
-	}))
-	defer server.Close()
-	result := executeImport(t, []string{"--url", server.URL}, "families", "timeline", "F1", "--event-classes", "family,travel", "--native-dates")
+	})
+	result := executeImport(t, base, "families", "timeline", "F1", "--event-classes", "family,travel", "--native-dates")
 	events := resource.List(result["records"])
 	handles := []string{}
 	for _, event := range events {
@@ -110,15 +116,20 @@ func TestNativeTimelineExactCategoryUnionPaginationAndProfiles(t *testing.T) {
 	if result["complete"] != true || result.Str("count") != "3" || result.Str("native_total") != "4" || events[0].Str("future") != "9007199254740993" || events[1].Obj("person").Str("relationship") != "father" || events[0].Obj("date_native") == nil {
 		t.Fatal("native profile, dates or exact selection lost", result)
 	}
-	if plain := executeImport(t, []string{"--url", server.URL}, "families", "timeline", "F1", "--event-classes", "family,travel"); resource.List(plain["records"])[0]["date_native"] != nil {
+	if plain := executeImport(t, base, "families", "timeline", "F1", "--event-classes", "family,travel"); resource.List(plain["records"])[0]["date_native"] != nil {
 		t.Fatal("native dates shown without --native-dates", plain)
 	}
-	text, _, err := execute(t, "", "--url", server.URL, "families", "timeline", "F1", "--event-classes", "family,travel", "--format", "text")
-	if want := "Marriage License, 1890 (category family, future 9007199254740993)\nNaturalization, 1900, father (category travel)\nDivorce, 1910 (category family)\n3 records\nanchor:       F1\n"; err != nil || !strings.HasPrefix(text, want) {
-		t.Fatalf("native timeline text does not list the events, then their count, then the anchor: %v\n%s", err, text)
+	text, _, err := execute(t, "", append(base, "families", "timeline", "F1", "--event-classes", "family,travel", "--format", "text")...)
+	if err != nil || !strings.HasPrefix(text, "F1 family\nEvents (3):") {
+		t.Fatalf("native timeline text does not lead with the anchor and event count: %v\n%s", err, text)
+	}
+	for _, want := range []string{"Marriage License", "1890", "Naturalization", "1900", "I1 Alex Example (father)", "P1 Example town", "36", "Petition granted", "Divorce"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("native timeline omitted %q:\n%s", want, text)
+		}
 	}
 	for _, flags := range [][]string{{"--event-classes", "invented"}, {"--dates", "1880/2/31-"}} {
-		_, _, err := execute(t, "", append([]string{"--url", server.URL, "people", "relative-timeline", "I1"}, flags...)...)
+		_, _, err := execute(t, "", append(append(slices.Clone(base), "people", "relative-timeline", "I1"), flags...)...)
 		if err == nil {
 			t.Fatal("invalid native option accepted", flags)
 		}

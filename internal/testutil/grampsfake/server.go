@@ -98,7 +98,7 @@ func (s *Server) Writer() gramps.Writer { return s.WriterWith(gramps.Tokens{Acce
 // WriterWith returns the Writer of a new client for the fake that sends
 // tokens; AcceptTokens makes the fake accept an access token other than Token.
 func (s *Server) WriterWith(tokens gramps.Tokens) gramps.Writer {
-	_, writer, err := gramps.New(gramps.Config{URL: s.URL, Timeout: 5 * time.Second, Version: "test", Tokens: tokens})
+	_, writer, err := gramps.New(gramps.Config{URL: s.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: tokens}})
 	if err != nil {
 		panic(err)
 	}
@@ -137,8 +137,9 @@ func (s *Server) AcceptTokens(tokens ...string) {
 	s.tokens = append(s.tokens, tokens...)
 }
 
-// SetMetadata replaces the metadata/ response. The default identifies the
-// fake tree and the pinned API version.
+// SetMetadata replaces the metadata/ response, whose gramps_webapi section
+// metadata/server/ returns. The default identifies the fake tree and the
+// pinned API version.
 func (s *Server) SetMetadata(metadata resource.Object) {
 	copy := clone(metadata)
 	s.mu.Lock()
@@ -275,8 +276,8 @@ func (s *Server) index(collection, handle string) int {
 	return slices.IndexFunc(s.records[collection], func(r resource.Object) bool { return r.Str("handle") == handle })
 }
 
-// failure answers in the server's error shape (gramps-web-api v3.23.1
-// api/util.py abort_with_message).
+// failure answers in the server's error shape (gramps-web-api v3.26.1
+// api/util.py:721-740 abort_with_message).
 func (s *Server) failure(w http.ResponseWriter, status int, message string) {
 	s.respond(w, status, resource.Object{"error": map[string]any{"code": status, "message": message}})
 }
@@ -407,6 +408,9 @@ func (s *Server) register() {
 		s.encode(w, resource.Object{"name": "Test", "tree": "fake-tree"})
 	})
 	s.route("GET /api/metadata/{$}", func(w http.ResponseWriter, _ *http.Request, _ []byte) { s.encode(w, s.metadata) })
+	s.route("GET /api/metadata/server/{$}", func(w http.ResponseWriter, _ *http.Request, _ []byte) {
+		s.encode(w, resource.Object{"gramps_webapi": s.metadata["gramps_webapi"]})
+	})
 	s.route("POST /api/token/{$}", s.login)
 	s.route("POST /api/token/refresh/{$}", s.refreshAccess)
 	s.route("GET /api/transactions/history/{$}", s.historyList)

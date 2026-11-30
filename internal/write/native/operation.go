@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -185,17 +186,24 @@ func (archiveOperation) request(_ ImportInput, snapshot *stagedfile.Snapshot, dr
 func (archiveOperation) unchanged(plan ImportPlan) bool { return len(plan.Media) == 0 }
 
 func (archiveOperation) verify(ctx context.Context, client *gramps.Client, receipt ImportReceipt, _ *stagedfile.Snapshot, _, _ time.Duration) (resource.Object, error) {
-	verification, err := verifyNativeArchive(ctx, client, receipt.Plan)
+	verification, err := verifyNativeArchive(ctx, client, receipt.Plan, receipt.NativeResult)
 	if err != nil {
 		return nil, err
 	}
 	return resource.ObjectOf(verification)
 }
 
+// report lists every planned target, those the verification found skipped
+// as unchanged.
 func (archiveOperation) report(receipt ImportReceipt, result *write.Result, status planmodel.Status, verified bool) {
 	result.Outcome.Affected = []planmodel.Record{}
+	skipped, _ := receipt.Verification["skipped_records"].([]any)
 	for _, target := range receipt.Plan.Media {
-		result.Outcome.Affected = append(result.Outcome.Affected, planmodel.Record{Type: "media", Handle: target.Before.Str("handle"), GrampsID: target.Before.Str("gramps_id"), Outcome: status, Verified: verified})
+		handle, recordStatus := target.Before.Str("handle"), status
+		if verified && slices.Contains(skipped, any(handle)) {
+			recordStatus = planmodel.Unchanged
+		}
+		result.Outcome.Affected = append(result.Outcome.Affected, planmodel.Record{Type: "media", Handle: handle, GrampsID: target.Before.Str("gramps_id"), Outcome: recordStatus, Verified: verified})
 	}
 }
 

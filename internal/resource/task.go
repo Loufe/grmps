@@ -5,11 +5,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 )
 
 // TaskTag identifies a task source in Gramps Web, with Status and Priority
@@ -79,11 +81,11 @@ func readTaskHeaders(ctx context.Context, client *gramps.Client, keys string) ([
 	if err != nil {
 		return nil, err
 	}
-	query := url.Values{"rules": {string(rules)}, "pagesize": {"1000"}}
+	query := url.Values{"rules": {string(rules)}}
 	if keys != "" {
 		query.Set("keys", keys)
 	}
-	result, err := ReadCollection(ctx, client, "sources/", query)
+	result, err := ReadCollection(ctx, client, "sources/", query, 1000)
 	if err != nil {
 		return nil, err
 	}
@@ -128,18 +130,18 @@ func taskPriorityRank(name string) int {
 	return i
 }
 
-// TaskListOptions selects and paginates native task sources.
+// TaskListOptions selects and pages native task sources.
 type TaskListOptions struct {
+	Paging             Paging
 	Statuses, Subjects []string
 	Priority           string
-	Page, PageSize     int
-	All, IncludeDone   bool
+	IncludeDone        bool
 	// Records returns complete task sources instead of summaries.
 	Records bool
 }
 
 // ListTasks reads every task header, keeps those matching the options and
-// returns one page, highest priority first. Totals and ordering describe the
+// returns the selected pages, highest priority first. Totals and ordering describe the
 // complete matching set. Without status filters, Done tasks need IncludeDone.
 // Subject filters match tasks sharing a To Do description note with any subject.
 func ListTasks(ctx context.Context, client *gramps.Client, options TaskListOptions) (Collection, error) {
@@ -201,18 +203,8 @@ func ListTasks(ctx context.Context, client *gramps.Client, options TaskListOptio
 		tasks[i] = match.value
 	}
 	total := len(tasks)
-	result := Collection{Total: &total, Page: options.Page, PageSize: options.PageSize, Complete: options.All}
-	if !options.All {
-		page := options.Page
-		start := total
-		if page-1 <= total/options.PageSize {
-			start = min((page-1)*options.PageSize, total)
-		}
-		end := start + min(options.PageSize, total-start)
-		tasks = tasks[start:end]
-		result.Complete, result.NextPage = onePage(&total, page, options.PageSize, len(tasks))
-	}
-	result.Records = tasks
+	result := Collection{Total: &total, Page: options.Paging.Page, PageSize: options.Paging.PageSize()}
+	result.Records, result.Complete, result.NextPage = PageOf(tasks, options.Paging)
 	return result, nil
 }
 
@@ -309,4 +301,27 @@ func taskSubjectNotes(ctx context.Context, lookup *Lookup, subjects []string) (m
 		}
 	}
 	return wanted, nil
+}
+
+// TaskSummaryText displays the task fields returned by TaskSummary.
+type TaskSummaryText struct {
+	Summary Object `json:",embed"`
+}
+
+func (s TaskSummaryText) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	s.RenderText(p)
+	return p.Err()
+}
+
+func (s TaskSummaryText) RenderText(p *output.Layout) {
+	task := s.Summary
+	p.Line(task.Str("gramps_id"), task.Str("title"))
+	p.Fields(output.Field("Status", task.Str("status")), output.Field("Priority", task.Str("priority")))
+}
+
+func TaskRows(p *output.Layout, tasks Listing[Object], label, more string) {
+	tasks.RenderText(p, label, more, []string{"ID", "Title", "Status", "Priority"}, func(task Object) []string {
+		return []string{task.Str("gramps_id"), task.Str("title"), task.Str("status"), task.Str("priority")}
+	})
 }

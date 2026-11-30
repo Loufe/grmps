@@ -23,7 +23,7 @@ func TestNativeFilterConveniencesAndTextCompleteness(t *testing.T) {
 	for _, args := range [][]string{{"--tag", "Research"}, {"--filter-rules", `{"function":"and","rules":[{"name":"HasTag","values":["Research"]}]}`}} {
 		command := append(slices.Clone(base), "sources", "list", "--all", "--format", "text")
 		out, _, err := execute(t, "", append(command, args...)...)
-		if err != nil || !strings.Contains(out, "Register") || strings.Contains(out, "Other") || !strings.HasSuffix(out, "\n1 record\n") {
+		if err != nil || !strings.Contains(out, "Register") || strings.Contains(out, "Other") || strings.Contains(out, "incomplete") {
 			t.Fatal(out, err)
 		}
 	}
@@ -60,6 +60,9 @@ func TestSavedFilterAndTypeDiscovery(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "fake")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.Method != "GET" {
 			t.Error("discovery attempted mutation")
 		}

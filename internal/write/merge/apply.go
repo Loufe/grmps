@@ -5,13 +5,17 @@
 package merge
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
+	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -25,16 +29,16 @@ func mergeWrite(kind resource.Type, survivor, other string, accepted []string) w
 			if err != nil {
 				return mergeReview{MergePlan: plan}, err
 			}
-			ids, err := referenceIDs(ctx, client, resource.Changes(plan.Survivor, plan.Other))
+			labels, err := mergeLabels(ctx, client, plan)
 			hash, hashErr := plan.ReviewHash()
-			return mergeReview{plan, accepted, ids, hash}, errors.Join(err, hashErr)
+			return mergeReview{plan, accepted, labels, hash}, errors.Join(err, hashErr)
 		},
 		Stale: "merge candidates, backlinks or related records changed since review; no merge sent",
 		Dispatch: func(ctx context.Context, session *write.Session, review mergeReview) (write.Result, error) {
 			if err := review.ValidateDiscard(review.accepted); err != nil {
 				return write.Result{}, err
 			}
-			change, err := session.Declare(planmodel.MergeRecordChanges(review.MergePlan))
+			change, err := session.Declare(review.RecordChanges())
 			if err != nil {
 				return write.Result{}, err
 			}
@@ -64,7 +68,7 @@ func SendSaved(ctx context.Context, session *write.Session, change write.Change,
 	if err != nil {
 		return write.Result{}, err
 	}
-	// The native endpoint has no conditional form (api/resources/merge.py:114-137,
+	// The native endpoint has no conditional form (api/resources/merge.py:111-135,
 	// 143-172, 187-208). Repeat the full review after the local checkpoint.
 	current, err := PrepareSaved(ctx, session.Client(), saved)
 	if err != nil {
@@ -112,38 +116,117 @@ type Options struct {
 }
 
 // mergeReview previews a merge with the discards the user has accepted and
-// the Gramps IDs of records its differences refer to; its hash, computed once
+// the labels of records the preview names by handle; its hash, computed once
 // when prepared, covers only the plan.
 type mergeReview struct {
 	planmodel.MergePlan
 	accepted []string
-	ids      map[string]string
+	labels   map[resource.Reference]string
 	hash     string
 }
 
 func (review mergeReview) ReviewHash() (string, error) { return review.hash, nil }
 
-// MergePreview reviews merging other into survivor: both records, how they differ, the records whose references move, what the merge discards or blocks it, and the native merge arguments. Media is the survivor's reviewed original, null for other record types.
+// MergePreview reviews merging other into survivor: the other records the merge commits and their references it moves, what the removed record brings to the survivor, the survivor's values it replaces with the other's, as change entries, the values it loses, the birth and death selections, the selection indexes it shifts, whether the home person moves to the survivor, which history undo does not reverse, what blocks it and the native merge arguments. Media is the survivor's reviewed original, null for other record types.
 type MergePreview struct {
 	write.PreviewHead
-	Action          string                    `json:"action"`
-	Type            string                    `json:"type"`
-	Survivor        resource.Object           `json:"survivor"`
-	Other           resource.Object           `json:"other"`
-	Differences     []resource.Object         `json:"differences"`
-	Incoming        []planmodel.MergeIncoming `json:"incoming"`
-	DiscardedFields []string                  `json:"discarded_fields"`
-	Blockers        []string                  `json:"blockers"`
-	Arguments       resource.Object           `json:"arguments"`
-	Media           any                       `json:"media"`
-	VitalSelections []planmodel.MergeVital    `json:"vital_selections"`
-	RecordChanges   int                       `json:"record_changes"`
-	CanApply        bool                      `json:"can_apply"`
+	Action          string             `json:"action"`
+	Type            string             `json:"type"`
+	Survivor        resource.RecordRef `json:"survivor"`
+	Other           resource.RecordRef `json:"other"`
+	survivorName    string
+	otherName       string
+	Incoming        []MergeRecord               `json:"incoming"`
+	Carried         MergeCarried                `json:"carried"`
+	Changed         []resource.Object           `json:"changed"`
+	Discarded       []MergeDiscard              `json:"discarded"`
+	VitalSelections []planmodel.MergeVital      `json:"vital_selections"`
+	VitalShifts     []planmodel.MergeVitalShift `json:"vital_shifts"`
+	HomePerson      bool                        `json:"home_person"`
+	Blockers        []string                    `json:"blockers"`
+	Arguments       resource.Object             `json:"arguments"`
+	Media           any                         `json:"media"`
+	RecordChanges   int                         `json:"record_changes"`
+	CanApply        bool                        `json:"can_apply"`
 }
 
-func (review mergeReview) Preview(hash string) any {
+func (v MergePreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Merge", v.Type)
+	p.Fields(output.Field("Survivor", mergeLabel(v.Survivor, v.survivorName)), output.Field("Merge into survivor", mergeLabel(v.Other, v.otherName)),
+		output.Field("Record changes", v.RecordChanges), output.Field("Can apply", v.CanApply))
+	v.renderEffects(p)
+	renderMergeDetails(p, nil, v.Blockers, v.VitalSelections)
+	if len(v.Incoming) > 0 {
+		p.Section("Incoming references", len(v.Incoming), func(p *output.Layout) {
+			for _, incoming := range v.Incoming {
+				p.Line(incoming.Type, cmp.Or(incoming.GrampsID, incoming.Handle), strings.Join(incoming.Paths, ", "))
+			}
+		})
+	}
+	v.RenderText(p)
+	return p.Err()
+}
+
+func mergeLabel(ref resource.RecordRef, name string) string {
+	return strings.TrimSpace(cmp.Or(ref.GrampsID, ref.Handle) + " " + name)
+}
+
+func (v MergePreview) renderEffects(p *output.Layout) {
+	if len(v.Changed) > 0 {
+		p.Line("Changed survivor fields:")
+		p.Indent(func(p *output.Layout) { p.Document(planmodel.RecordDiff{Changes: v.Changed}) })
+	}
+	v.Carried.renderText(p)
+	if len(v.Discarded) > 0 {
+		p.Section("Discarded fields", len(v.Discarded), func(p *output.Layout) {
+			for _, field := range v.Discarded {
+				p.Line(field.Field, fmt.Sprintf("kept %v, lost %v", discardValue(field.KeptID, field.Kept), discardValue(field.LostID, field.Lost)))
+			}
+		})
+	}
+	if len(v.VitalShifts) > 0 {
+		p.Section("Vital selection shifts", len(v.VitalShifts), func(p *output.Layout) {
+			for _, shift := range v.VitalShifts {
+				p.Line(shift.TextLabel(), shift.Field, fmt.Sprintf("%d → %d", shift.From, shift.To))
+			}
+		})
+	}
+	if v.HomePerson {
+		p.Line("The home person moves to the survivor. History undo leaves that setting in place.")
+	}
+}
+
+func discardValue(id string, value any) any {
+	if id != "" {
+		return id
+	}
+	return value
+}
+
+func renderMergeDetails(p *output.Layout, discarded, blockers []string, vitals []planmodel.MergeVital) {
+	p.Fields(output.Field("Discarded fields", strings.Join(discarded, ", ")))
+	if len(blockers) > 0 {
+		p.Section("Blockers", len(blockers), func(p *output.Layout) {
+			for _, blocker := range blockers {
+				p.Line(blocker)
+			}
+		})
+	}
+	if len(vitals) > 0 {
+		p.Section("Vital selections", len(vitals), func(p *output.Layout) {
+			for _, vital := range vitals {
+				field, _, _ := strings.Cut(vital.Field, "_")
+				p.Line(field+":", vital.ChosenFrom)
+			}
+		})
+	}
+}
+
+func (review mergeReview) Preview(hash string) output.Text {
 	plan := review.MergePlan
-	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: plan.Survivor, Other: plan.Other, Differences: withReferenceIDs(resource.Changes(plan.Survivor, plan.Other), review.ids), Incoming: plan.Incoming, DiscardedFields: plan.Discarded, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, VitalSelections: plan.Vitals, RecordChanges: planmodel.MergeRecordChanges(plan), CanApply: plan.ValidateDiscard(review.accepted) == nil}
+	label := func(ref resource.Reference) string { return review.labels[ref] }
+	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: resource.RefOf(plan.Type, plan.Survivor), Other: resource.RefOf(plan.Type, plan.Other), survivorName: mergeName(plan.Type, plan.Survivor), otherName: mergeName(plan.Type, plan.Other), Incoming: mergeRecords(plan), Carried: mergeCarried(plan, label), Changed: mergeChanges(plan), Discarded: mergeDiscards(plan, label), VitalSelections: plan.Vitals, VitalShifts: plan.VitalShifts, HomePerson: plan.HomePerson, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, RecordChanges: plan.RecordChanges(), CanApply: plan.ValidateDiscard(review.accepted) == nil}
 }
 
 // Run returns the verified survivor as the result's Record.
