@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,33 +13,39 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write/lock"
 )
 
 func TestCommandDeadlineSpansMultipleRequests(t *testing.T) {
 	t.Parallel()
-	_, base := recordServer(t)
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
+	server, base := recordServer(t)
+	server.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1"}`)
+	server.SeedJSON(t, "people", `{"handle":"p2","gramps_id":"I2"}`)
+	const budget = time.Minute
+	start := time.Now()
+	_, diagnostic, err := execute(t, "", append(base, "people", "list", "--all", "--page-size", "1",
+		"--timeout", "10m", "--deadline", budget.String(), "--verbose", "--error-format", "json")...)
+	end := time.Now()
+	if err != nil {
+		t.Fatalf("paged read failed: %v\n%s", err, diagnostic)
+	}
+	var deadlines []time.Time
+	for line := range strings.Lines(diagnostic) {
+		var request requestDiagnostic
+		if err := jsoninput.Decode([]byte(line), &request); err != nil {
+			t.Fatal(err)
 		}
-		calls.Add(1)
-		select {
-		case <-r.Context().Done():
-			return
-		case <-time.After(1200 * time.Millisecond):
+		if request.Diagnostic != "request" || request.Path != "/api/people/" {
+			continue
 		}
-		w.Header().Set("X-Total-Count", "2")
-		testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"p1","gramps_id":"I1"}]`))
-	}))
-	defer server.Close()
-	base[1] = server.URL
-	out, diagnostic, err := execute(t, "", append(base, "people", "list", "--all", "--page-size", "1", "--timeout", "5s", "--deadline", "2s", "--error-format", "json")...)
-	var result resource.Object
-	if !errors.Is(err, context.DeadlineExceeded) || out != "" || calls.Load() != 2 || jsoninput.Decode([]byte(diagnostic), &result) != nil || result.Obj("error").Str("code") != "timeout" {
-		t.Fatalf("deadline reset between requests: calls=%d, %s, %s, %v", calls.Load(), out, diagnostic, err)
+		deadline, err := time.Parse(time.RFC3339Nano, request.DeadlineAt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		deadlines = append(deadlines, deadline)
+	}
+	if len(deadlines) != 2 || !deadlines[0].Equal(deadlines[1]) || deadlines[0].Before(start.Add(budget)) || deadlines[0].After(end.Add(budget)) {
+		t.Fatalf("expected both requests to share the command deadline: %v\n%s", deadlines, diagnostic)
 	}
 }
 
