@@ -48,7 +48,13 @@ Sessions are stored as plain text with owner-only permissions (mode 0600 on Unix
 
 - **Claude Desktop:** install the `grmps_vVERSION.mcpb` extension from the release. It contains grmps and asks for the server URL, username and password.
 - **Claude Code:** `claude mcp add --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD --transport stdio --scope user gramps -- /path/to/grmps mcp`
-- **Codex and ChatGPT desktop:** `codex mcp add gramps --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD -- /path/to/grmps mcp`
+- **ChatGPT desktop and Codex CLI** share MCP settings on the same computer. In the desktop app, go to **Settings → MCP servers → Add server** and choose **STDIO**. Use the absolute path to `grmps` as the command and `mcp` as its argument. Set the three environment variables shown below, save, and select **Restart**. [ChatGPT desktop setup](https://learn.chatgpt.com/docs/extend/mcp#configure-in-the-chatgpt-desktop-app)
+
+  The Codex CLI can add the same entry for both clients.
+
+  ```sh
+  codex mcp add gramps --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD -- /path/to/grmps mcp
+  ```
 - **Any other app:** an entry with the downloaded binary as its command:
 
 ```json
