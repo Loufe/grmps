@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+version: 2
+
+project_name: grmps
+
+before:
+  hooks:
+    # docs/cli.md is generated from command help and kept out of Git.
+    - go run ./cmd/gendocs -output docs/cli.md
+
+metadata:
+  mod_timestamp: '{{ .CommitTimestamp }}'
+
+builds:
+  - id: grmps
+    main: ./cmd/grmps
+    binary: grmps
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+      - -buildvcs=false
+    ldflags:
+      - -X main.version=v{{ .Version }}
+    mod_timestamp: '{{ .CommitTimestamp }}'
+
+# The Claude Desktop extension (scripts/mcpb.py) selects a binary by OS only, so macOS gets one for both architectures.
+universal_binaries:
+  - id: grmps-universal
+    ids: [grmps]
+    replace: false
+    mod_timestamp: '{{ .CommitTimestamp }}'
+
+archives:
+  - id: grmps
+    # The universal binary goes only into the extension; archives keep one binary per architecture.
+    ids: [grmps]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: 'grmps_v{{ .Version }}_{{ .Os }}_{{ .Arch }}'
+    wrap_in_directory: grmps
+    builds_info:
+      owner: root
+      group: root
+      mode: 0755
+      mtime: '{{ .CommitDate }}'
+    # Only these source files enter archives; development instructions and local files do not.
+    files:
+      - &doc
+        src: LICENSE
+        info:
+          owner: root
+          group: root
+          mode: 0644
+          mtime: '{{ .CommitDate }}'
+      - { <<: *doc, src: THIRD_PARTY_NOTICES }
+      - { <<: *doc, src: README.md }
+      - { <<: *doc, src: docs/cli.md }
+      - { <<: *doc, src: docs/usage.md }
+      - { <<: *doc, src: docs/design.md }
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  disable: true
+
+# The release workflow packs the extension and verifies it with the archives before creating the draft release itself.
+release:
+  disable: true

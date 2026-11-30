@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("0 HEAD\n1 GEDC\n2 VERS 5.5.1\n0 @N1@ NOTE first\n1 CONC  half\n1 CONT second\n0 TRLR\n")

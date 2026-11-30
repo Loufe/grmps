@@ -1,0 +1,73 @@
+name: Draft release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    with:
+      full: true
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build standalone archives
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          # Keep in step with GORELEASER in the Makefile.
+          version: v2.18.3
+          args: release --clean
+      - name: Pack the Claude Desktop extension
+        run: make bundle
+      - name: Verify archives, the extension and the packaged command
+        run: |
+          cd dist
+          sha256sum --check checksums.txt
+          tar -xzf "grmps_${RELEASE_TAG}_linux_amd64.tar.gz" -C "$RUNNER_TEMP"
+          test "$("$RUNNER_TEMP/grmps/grmps" --version)" = "grmps version $RELEASE_TAG"
+          "$RUNNER_TEMP/grmps/grmps" audit rules
+          unzip -q "grmps_${RELEASE_TAG}.mcpb" -d "$RUNNER_TEMP/mcpb"
+          test "$(jq -r .version "$RUNNER_TEMP/mcpb/manifest.json")" = "${RELEASE_TAG#v}"
+          test -x "$RUNNER_TEMP/mcpb/server/grmps"
+          test -f "$RUNNER_TEMP/mcpb/server/grmps.exe"
+      - name: Attest release archives and the extension
+        if: ${{ github.event.repository.private == false }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+      - name: Create a draft for owner review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" dist/*.tar.gz dist/*.zip dist/*.mcpb dist/checksums.txt \
+            --verify-tag --draft --generate-notes \
+            --title "grmps $RELEASE_TAG" "${flags[@]}"

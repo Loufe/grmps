@@ -1,0 +1,2 @@
+go test fuzz v1
+string("between -0044-03-15 and -0043")

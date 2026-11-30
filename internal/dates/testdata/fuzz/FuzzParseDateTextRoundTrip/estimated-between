@@ -1,0 +1,2 @@
+go test fuzz v1
+string("estimated between 1700 and 1710")

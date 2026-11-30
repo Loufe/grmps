@@ -1,0 +1,99 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      full:
+        description: Run race tests on every platform and always run native contracts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            tools/go.mod
+            tools/go.sum
+      - if: runner.os == 'Linux'
+        run: make check-repo
+      - if: runner.os == 'Linux' || inputs.full
+        run: make test-race
+      - if: runner.os != 'Linux' && !inputs.full
+        run: make test
+      - run: make check-vuln
+      - run: make build
+      - name: Verify the native command
+        run: |
+          ./bin/grmps --version
+          ./bin/grmps auth status
+          ./bin/grmps audit rules
+          for shell in bash zsh fish powershell; do
+            ./bin/grmps completion "$shell" > "$RUNNER_TEMP/grmps-$shell"
+            test -s "$RUNNER_TEMP/grmps-$shell"
+          done
+
+  native-contracts:
+    name: Native contracts (ordinary and queued)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check whether native contracts are needed
+        id: contract-scope
+        if: ${{ !inputs.full }}
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          changed_paths=$(mktemp)
+          trap 'rm -f "$changed_paths"' EXIT
+          if [[ -z "$BASE_SHA" ]] || ! git diff --name-only --no-renames -z "$BASE_SHA" HEAD -- > "$changed_paths"; then
+            echo 'Unable to verify changed paths. Running native contracts.'
+            exit 0
+          fi
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              README.md|CONTRIBUTING.md|docs/*.md) ;;
+              *) exit 0 ;;
+            esac
+          done < "$changed_paths"
+          echo 'No changes outside documentation paths. Skipping native contracts.'
+          echo 'skip=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.contract-scope.outputs.skip != 'true'
+        with:
+          go-version-file: go.mod
+      # The contracts skip without a Docker daemon; fail here instead.
+      - if: steps.contract-scope.outputs.skip != 'true'
+        run: docker info
+      - if: steps.contract-scope.outputs.skip != 'true'
+        run: make test-contract
+      - if: steps.contract-scope.outputs.skip != 'true'
+        run: make test-contract-queued
