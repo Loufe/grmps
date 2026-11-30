@@ -50,3 +50,34 @@ func TestSavedStatusDistinguishesUncertainUploadsAndFinishedPlans(t *testing.T) 
 		t.Fatal("saved completion was confused with a live audit", status)
 	}
 }
+
+func TestSavedStatusTextExplainsPendingNativeOutcome(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	dir := t.TempDir()
+	path := filepath.Join(dir, "plan.json")
+	input := `{"operations":[{"type":"source","input":{"title":"Example register"}}]}`
+	if _, _, err := execute(t, input, append(base, "reconcile", "prepare", "--input", "@-", "--output", path)...); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := reconcile.Load(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handle := plan.Steps[0].After.Str("handle")
+	plan.Pending = &planmodel.PendingWrite{
+		Target: planmodel.PendingTarget{Phase: planmodel.PendingRecords, Type: resource.Sources, Handle: handle},
+		Outcome: planmodel.Single(planmodel.Record{Type: "source", Handle: handle, GrampsID: "S1",
+			Outcome: planmodel.Uncertain}, "Inspect source S1 before applying the plan again."),
+	}
+	pending := filepath.Join(dir, "pending.json")
+	if err := reconcile.Create(pending, plan); err != nil {
+		t.Fatal(err)
+	}
+	start := len(fake.Requests())
+	commandText(t, base, []string{"reconcile", "status", pending},
+		"recovery required", "source S1 uncertain", "Inspect source S1 before applying the plan again.")
+	if len(fake.Requests()) != start {
+		t.Fatal("offline status contacted Gramps")
+	}
+}

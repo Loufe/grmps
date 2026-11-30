@@ -3,15 +3,15 @@ package write
 import (
 	"errors"
 	"fmt"
-	"slices"
 
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-// Result carries a workflow payload separately from its execution receipt. Value is the command's document, any JSON value or nil; with an outcome it prints under result. Record, when set, is the stored record --result record prints instead.
+// Result carries a workflow payload separately from its execution receipt. Value is the command's document; with an outcome it prints under result. Record, when set, is the stored record --result record prints instead.
 type Result struct {
-	Value   any
+	Value   output.Text
 	Record  resource.Object
 	Diff    []planmodel.RecordDiff
 	Outcome planmodel.Outcome
@@ -55,33 +55,13 @@ func Unchanged() planmodel.Outcome {
 }
 
 // NoChange returns value with nothing to write.
-func NoChange(value any) Result {
+func NoChange(value output.Text) Result {
 	return Result{Value: value, Outcome: Unchanged(), Diff: []planmodel.RecordDiff{}}
 }
 
 // Written reports one verified write from its stored record.
 func Written(step Step, stored resource.Object) planmodel.Outcome {
 	return planmodel.Single(Receipt(step, stored, true))
-}
-
-func CombineOutcomes(first, next planmodel.Outcome) planmodel.Outcome {
-	first.Affected = append(first.Affected, next.Affected...)
-	first.Recovery = append(first.Recovery, next.Recovery...)
-	if next.DiffComplete != nil && (first.DiffComplete == nil || !*next.DiffComplete) {
-		first.DiffComplete = next.DiffComplete
-	}
-	first.Verified = first.Verified && next.Verified
-	switch {
-	case next.Outcome == planmodel.Uncertain || first.Outcome == planmodel.Uncertain:
-		first.Outcome = planmodel.Uncertain
-	case next.Outcome == planmodel.Partial || first.Outcome == planmodel.Partial || !first.Verified && len(first.Affected) > 0:
-		first.Outcome = planmodel.Partial
-	case next.Outcome == planmodel.Created || first.Outcome == planmodel.Created:
-		first.Outcome = planmodel.Created
-	case next.Outcome != planmodel.Unchanged:
-		first.Outcome = next.Outcome
-	}
-	return first
 }
 
 // Unknown reports a write or a server side effect whose final state could not
@@ -95,11 +75,11 @@ func Rejected(err error) *OutcomeError {
 	return &OutcomeError{Result: planmodel.Outcome{Outcome: planmodel.Unchanged, Affected: []planmodel.Record{}}, Err: err}
 }
 
-// OutcomeError preserves the underlying HTTP/cancellation error and the known execution state so callers never have to infer whether to repeat a write. Diff is what the write established before it stopped. Details, any JSON value or nil, prints under details.
+// OutcomeError preserves the underlying HTTP/cancellation error and the known execution state so callers never have to infer whether to repeat a write. Diff is what the write established before it stopped. Details, when set, prints under details.
 type OutcomeError struct {
 	Result  planmodel.Outcome
 	Diff    []planmodel.RecordDiff
-	Details any
+	Details output.Text
 	Err     error
 }
 
@@ -150,15 +130,7 @@ func failedExecution(steps []Step, execution Execution, failed int, err error) (
 		result.DiffComplete = &complete
 		receipt := Receipt(steps[failed], unknown.record, false)
 		receipt.Outcome = planmodel.Uncertain
-		found := false
-		for _, known := range result.Affected {
-			if known.Type == receipt.Type && known.Handle == receipt.Handle {
-				found = true
-			}
-		}
-		if !found {
-			result.Affected = append(result.Affected, receipt)
-		}
+		result = result.Add(planmodel.Single(receipt))
 	}
 	for _, step := range steps[failed:] {
 		result.Recovery = append(result.Recovery, "Inspect "+step.Type.Name+" get "+step.After.Str("handle")+" before retrying")
@@ -193,35 +165,4 @@ func Diff(kind resource.Type, before, after resource.Object) planmodel.RecordDif
 		action = "deleted"
 	}
 	return planmodel.RecordDiff{RecordRef: resource.RefOf(kind, record), Action: action, Changes: resource.Changes(before, after)}
-}
-
-func DedupAffected(outcome planmodel.Outcome) planmodel.Outcome {
-	records := []planmodel.Record{}
-	indexes := make(map[string]int, len(outcome.Affected))
-	for _, record := range outcome.Affected {
-		key := record.Type + "/" + record.Handle
-		index, found := indexes[key]
-		if !found {
-			indexes[key] = len(records)
-			records = append(records, record)
-			continue
-		}
-		prior := records[index]
-		if !record.Verified || prior.Verified {
-			if record.Verified && prior.Outcome == planmodel.Created && record.Outcome != planmodel.Deleted {
-				record.Outcome = planmodel.Created
-			}
-			if record.GrampsID == "" {
-				record.GrampsID = prior.GrampsID
-			}
-			for _, field := range prior.Changed {
-				if !slices.Contains(record.Changed, field) {
-					record.Changed = append(record.Changed, field)
-				}
-			}
-			records[index] = record
-		}
-	}
-	outcome.Affected = records
-	return outcome
 }

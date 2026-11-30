@@ -1,19 +1,7 @@
 {
-  "api_version": "3.23.1",
+  "api_version": "3.26.1",
   "gramps_version": "6.0.8",
-  "operators": [
-    "contains",
-    "eq",
-    "gt",
-    "gte",
-    "in",
-    "like",
-    "lt",
-    "lte",
-    "ne",
-    "regex"
-  ],
-  "query_model_version": "0.5.4",
+  "query_model_version": "0.5.20",
   "records": {
     "citation": {
       "collections": [

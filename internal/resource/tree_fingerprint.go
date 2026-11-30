@@ -62,7 +62,7 @@ func snapshotTree(ctx context.Context, client *gramps.Client, retain bool) (Tree
 	}
 	digest := sha256.New()
 	for _, kind := range Types {
-		collection, err := ReadCollection(ctx, client, kind.Name+"/", url.Values{"pagesize": {"1000"}})
+		collection, err := ReadCollection(ctx, client, kind.Name+"/", nil, 1000)
 		if err != nil {
 			return result, nil, err
 		}

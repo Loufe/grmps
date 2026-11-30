@@ -31,7 +31,7 @@ func observedRuntimeServer(t *testing.T) (write.Runtime, *nativeimportfixture.Fi
 	t.Helper()
 	fixture := nativeimportfixture.New(t)
 	observe := new(func(gramps.RequestMetric))
-	_, writer, err := gramps.New(gramps.Config{URL: fixture.URL, Timeout: 5 * time.Second, Version: "test", Tokens: gramps.Tokens{Access: fixture.Token}, OnRequest: func(metric gramps.RequestMetric) {
+	_, writer, err := gramps.New(gramps.Config{URL: fixture.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: fixture.Token}}, OnRequest: func(metric gramps.RequestMetric) {
 		if *observe != nil {
 			(*observe)(metric)
 		}

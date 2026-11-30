@@ -106,4 +106,6 @@ func TestPlaceNamesAndLocationsAppendWithoutLosingNativeMetadata(t *testing.T) {
 	if len(locations) != 2 || locations[1].Str("county") != "District" || locations[1].Str("country") != "Country" || !reflect.DeepEqual(locations[0], resource.List(before["alt_loc"])[0]) || !reflect.DeepEqual(stored.Obj("name"), before.Obj("name")) || stored.Str("future") != "owner" {
 		t.Fatal("alternate location changed retained place state", stored)
 	}
+	assertViewText(t, base, []string{"places", "items", "P1", "--list", "alt_loc"},
+		[]string{"place P1", "alt loc (2)", "Retained parish, Town", "Town, District, Province, Country"})
 }

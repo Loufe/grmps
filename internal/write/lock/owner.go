@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 )
 
 // Owner identifies the process holding a write lock.
@@ -26,6 +27,16 @@ type Status struct {
 	Held              bool   `json:"held"`
 	Owner             *Owner `json:"owner,omitempty"`
 	MetadataAvailable bool   `json:"metadata_available"`
+}
+
+func (r Status) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Write lock held", r.Held))
+	if r.Owner != nil {
+		p.Fields(output.Field("Operation", r.Owner.Operation), output.Field("Account", r.Owner.Account),
+			output.Field("Host", r.Owner.Host), output.Field("Process ID", r.Owner.PID))
+	}
+	return p.Err()
 }
 
 // publishOwner records owner with the current process, generating a run

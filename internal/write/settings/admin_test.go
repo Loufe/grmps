@@ -68,7 +68,7 @@ func adminTestServer(t *testing.T) (gramps.Writer, *resource.Object, *int, *int)
 	}))
 	t.Cleanup(server.Close)
 	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["EditTree","EditSettings"]}`))
-	_, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}})
+	_, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + claims + ".signature"}}})
 	return writer, &state, &writes, &status
 }
 
@@ -187,7 +187,7 @@ func TestAdminCredentialReviewSurvivesRuntimeRestartAndRejectsChangedPassword(t 
 		testcheck.Check(t).Result(w.Write(body))
 	}))
 	defer server.Close()
-	_, writer, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "header.eyJ0cmVlIjoib25lIiwicGVybWlzc2lvbnMiOlsiQWRkVXNlciJdfQ.signature"}})
+	_, writer, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header.eyJ0cmVlIjoib25lIiwicGVybWlzc2lvbnMiOlsiQWRkVXNlciJdfQ.signature"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

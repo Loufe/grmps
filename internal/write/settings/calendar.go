@@ -7,6 +7,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -59,7 +60,16 @@ type calendarTokenPreview struct {
 	User                             string `json:"user"`
 }
 
-func (plan CalendarTokenPlan) Preview(hash string) any {
+func (v calendarTokenPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Calendar token", v.Action)
+	p.Fields(output.Field("Tree", v.Tree), output.Field("User", v.User), output.Field("Active before", v.ActiveBefore),
+		output.Field("Active after", v.ActiveAfter), output.Field("Invalidates existing subscriptions", v.InvalidatesExistingSubscriptions))
+	v.RenderText(p)
+	return p.Err()
+}
+
+func (plan CalendarTokenPlan) Preview(hash string) output.Text {
 	return calendarTokenPreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Scope: "anniversaries_ics", Action: plan.Action, ActiveBefore: plan.Before, ActiveAfter: plan.Action == "create", InvalidatesExistingSubscriptions: plan.Before, Server: plan.Server, Tree: plan.Tree, User: plan.User}
 }
 
@@ -68,6 +78,20 @@ type calendarTokenValue struct {
 	Scope  string `json:"scope"`
 	Active bool   `json:"active"`
 	*credential
+}
+
+func (r calendarTokenValue) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Calendar token")
+	p.Fields(output.Field("Active", r.Active))
+	renderCredential(p, r.credential)
+	return p.Err()
+}
+
+func renderCredential(p *output.Layout, saved *credential) {
+	if saved != nil {
+		p.Fields(output.Field("Credential saved", saved.Saved), output.Field("Credential file", saved.Output))
+	}
 }
 
 func applyCalendarToken(ctx context.Context, session *write.Session, plan CalendarTokenPlan, destination io.Writer, kept *credential) (write.Result, error) {

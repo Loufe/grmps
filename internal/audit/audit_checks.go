@@ -260,6 +260,7 @@ var (
 	auditHTTPURL        = regexp.MustCompile(`https?://[^\s<>"']+`)
 	auditNewspaperImage = regexp.MustCompile(`^/image/[0-9]+/?$`)
 	auditNameEmbedded   = regexp.MustCompile(`["“”„()]`)
+	auditNameMarker     = regexp.MustCompile(`[*+†✝✞✟]`)
 	auditDirectNote     = regexp.MustCompile(`^note_list\[\d+\]$`)
 )
 
@@ -321,35 +322,24 @@ func personNames(record resource.Object) ([]personName, error) {
 	return names, nil
 }
 
-func checkPersonNameMarker(_ *auditReporter, record resource.Object, add findingAdder) error {
-	names, err := personNames(record)
-	if err != nil {
-		return err
-	}
-	for _, item := range names {
-		if strings.Contains(item.details.Str("name"), "*") {
-			if err := add(item.path, item.details); err != nil {
-				return err
+// checkPersonNameFields reports each primary or alternate name with a field
+// that pattern matches, listing those fields.
+func checkPersonNameFields(pattern *regexp.Regexp) func(*auditReporter, resource.Object, findingAdder) error {
+	return func(_ *auditReporter, record resource.Object, add findingAdder) error {
+		names, err := personNames(record)
+		if err != nil {
+			return err
+		}
+		for _, item := range names {
+			if fields := nameFields(item.name, pattern); len(fields) > 0 {
+				item.details["fields"] = fields
+				if err := add(item.path, item.details); err != nil {
+					return err
+				}
 			}
 		}
+		return nil
 	}
-	return nil
-}
-
-func checkPersonNameEmbedded(_ *auditReporter, record resource.Object, add findingAdder) error {
-	names, err := personNames(record)
-	if err != nil {
-		return err
-	}
-	for _, item := range names {
-		if fields := embeddedNameFields(item.name); len(fields) > 0 {
-			item.details["fields"] = fields
-			if err := add(item.path, item.details); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
 }
 
 func checkCitationImageReference(r *auditReporter, record resource.Object, add findingAdder) error {
@@ -553,21 +543,20 @@ func (d *auditData) transcription(media resource.Object) (string, []transcriptio
 	return status, notes
 }
 
-// embeddedNameFields reports name fields holding quotation marks or parentheses.
-func embeddedNameFields(name resource.Object) resource.Object {
+// nameFields reports the name fields, surname prefixes included, that pattern matches.
+func nameFields(name resource.Object, pattern *regexp.Regexp) resource.Object {
 	fields := resource.Object{}
 	for _, key := range []string{"title", "first_name", "call", "suffix"} {
-		if value := name.Str(key); auditNameEmbedded.MatchString(value) {
+		if value := name.Str(key); pattern.MatchString(value) {
 			fields[key] = value
 		}
 	}
 	for i, surname := range resource.List(name["surname_list"]) {
-		if value := surname.Str("surname"); auditNameEmbedded.MatchString(value) {
-			fields[fmt.Sprintf("surname_list[%d].surname", i)] = value
+		for _, key := range []string{"prefix", "surname"} {
+			if value := surname.Str(key); pattern.MatchString(value) {
+				fields[fmt.Sprintf("surname_list[%d].%s", i, key)] = value
+			}
 		}
-	}
-	if len(fields) == 0 {
-		return nil
 	}
 	return fields
 }

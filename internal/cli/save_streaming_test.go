@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 	"time"
 
@@ -29,6 +28,9 @@ func TestSaveStreamsLargeBinaryDownloadWithBoundedMemory(t *testing.T) {
 	const size = 32 << 20
 	block := bytes.Repeat([]byte{0, 0xff, 0x1a, '\n'}, 16<<10)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return
@@ -80,6 +82,9 @@ func TestSavePublishesPartialOutputAfterCancellation(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "synthetic-token")
 	block := bytes.Repeat([]byte("synthetic partial binary\x00"), 4096)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return
@@ -100,14 +105,17 @@ func TestSavePublishesPartialOutputAfterCancellation(t *testing.T) {
 	go func() { done <- Run(ctx, "test", args, Streams{Out: &output, Err: &diagnostic}, environment(t)) }()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		entries, err := os.ReadDir(directory)
+		captures, err := filepath.Glob(filepath.Join(directory, ".grmps-*"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		written := false
-		for _, entry := range entries {
-			info, err := entry.Info()
-			if err == nil && strings.HasPrefix(entry.Name(), ".grmps-") && info.Size() > 0 {
+		for _, capture := range captures {
+			// Stat asks the file itself; an NTFS directory listing, which
+			// ReadDir's entries come from, can lag behind a file still open
+			// for writing.
+			info, err := os.Stat(capture)
+			if err == nil && info.Size() > 0 {
 				written = true
 			}
 		}
@@ -151,6 +159,9 @@ func TestSaveReplaysBinaryAfterPublicationFailure(t *testing.T) {
 	path := filepath.Join(directory, "original.bin")
 	payload := bytes.Repeat([]byte{0, 0xff, '\n', 0x1a}, 2048)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return

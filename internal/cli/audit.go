@@ -64,7 +64,7 @@ func (a *app) auditCommand() *cobra.Command {
 		Example: auditRulesExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.outputValue(cmd, resource.CompleteListing(audit.AuditRules()))
+			return a.outputValue(cmd, audit.Rules())
 		},
 	}
 	options := auditRunOptions{}
@@ -94,7 +94,7 @@ func (a *app) auditCommand() *cobra.Command {
 		},
 	}
 	auditScopeFlags(run, &options.AuditOptions)
-	countLimitFlag(run, &options.Limit, 0, "Maximum returned findings; 0 returns all, with complete read-scope metadata")
+	countLimitFlag(run, &options.Limit, "Maximum returned findings; 0 returns all, with complete read-scope metadata")
 	run.Flags().BoolVar(&options.Summary, "summary", false, "Omit findings; keep totals, rule counts, coverage and scope metadata")
 	fileFlag(run, &options.AcceptedFile, "accepted", "Hide findings recorded in this audit accept file while their records are unchanged")
 	run.Flags().BoolVar(&options.ShowAccepted, "show-accepted", false, "Return accepted findings too, marked with their recorded reason (requires --accepted)")
@@ -205,7 +205,7 @@ func (a *app) auditAcceptCommand() *cobra.Command {
 		},
 	}
 	auditScopeFlags(cmd, &options.AuditOptions)
-	fileFlag(cmd, &options.File, "file", "Accepted-findings JSON file to create or update")
+	savedFileFlag(cmd, &options.File, "file", "Accepted-findings JSON file to create or update")
 	cmd.Flags().StringVar(&options.Reason, "reason", "", "Why the findings need no change")
 	requireFlags(cmd, "file")
 	requireFlags(cmd, "reason")

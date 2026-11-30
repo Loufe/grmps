@@ -17,6 +17,7 @@ import (
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/write"
@@ -34,14 +35,14 @@ type apiOptions struct {
 	body   []byte
 }
 
-const apiHelp = "PATH is relative to /api/. Send JSON with --data or a file with --file, and save the response unchanged with --output; --dry-run shows the request without sending it. Previews and output are not redacted, so pass credentials with --data @FILE or @- and keep output private. A PUT replaces the whole record, so its body is first checked for missing fields. Transactions (POST transactions/), bulk deletion and server job routes are refused; use sync, TYPE delete, import file, tree restore, history undo, media import-archive, tree repair or tree migrate. Writes sent this way are not verified; prefer the typed commands."
+const apiHelp = "PATH is relative to /api/. Send JSON with --data or a file with --file, and save the response unchanged with --output; --dry-run shows the request without sending it. Previews and output are not redacted, so pass credentials with --data @FILE or @- and keep output private. A PUT replaces the whole record, so its body is first checked for missing fields. Transactions (POST transactions/), bulk edits, deletion and server jobs are refused; use sync, TYPE edit or delete, import file, tree restore, history undo, media import-archive, tree repair or tree migrate. Writes sent this way are unverified; prefer typed commands."
 
 const apiExample = "  grmps api GET metadata/\n  grmps api GET people/ -q page=1 -q pagesize=10\n  grmps api POST people/query/ --data '{\"select\":[\"handle\",\"gramps_id\"],\"limit\":10}'\n  grmps api GET openapi.json --no-auth\n  grmps api PUT people/HANDLE --data @person.json --dry-run"
 
 func (a *app) apiCommand() *cobra.Command {
 	var options apiOptions
 	cmd := &cobra.Command{
-		Annotations:       map[string]string{"write": "true", "text-style": "data"},
+		Annotations:       map[string]string{"write": "true"},
 		ValidArgsFunction: completeArg(0, completeEnum(gramps.Methods, false)),
 		Use:               "api METHOD PATH",
 		Short:             "Call an API endpoint using the current session",
@@ -120,11 +121,11 @@ func (a *app) apiCommand() *cobra.Command {
 			}
 			switch {
 			case result.receipt != nil && result.exact:
-				return a.outputReceipt(cmd, result.body, &result.receipt.Outcome, result.receipt.Diff, true)
+				return a.outputReceipt(cmd, output.RawData(result.body), &result.receipt.Outcome)
 			case result.receipt != nil:
 				return a.outputWrite(cmd, *result.receipt)
 			case result.exact:
-				return a.output(cmd, result.body)
+				return a.outputValue(cmd, output.RawData(result.body))
 			}
 			return a.outputValue(cmd, result.value)
 		},
@@ -133,7 +134,7 @@ func (a *app) apiCommand() *cobra.Command {
 	inputFlag(cmd, &options.data, "data", "JSON body, @FILE, or @- to read stdin")
 	fileFlag(cmd, &options.file, "file", "Send unchanged bytes from this regular file")
 	cmd.Flags().StringVar(&options.contentType, "content-type", "application/octet-stream", "MIME type for --file")
-	fileFlag(cmd, &options.output, "output", "Save exact response bytes to a new file; refuse overwrites")
+	savedFileFlag(cmd, &options.output, "output", "Save exact response bytes to a new file; refuse overwrites")
 	cmd.MarkFlagsMutuallyExclusive("data", "file")
 	cmd.Flags().BoolVar(&options.noAuth, "no-auth", false, "Send no credentials (for public endpoints)")
 	attachReviewFlags(cmd, previewOnly, &options.dryRun, nil, "Show the method, URL and body without sending anything")
@@ -279,4 +280,37 @@ func apiPreview(client *gramps.Client, options apiOptions) (*apiRequestPreview, 
 		preview.Body = json.RawMessage(options.body)
 	}
 	return preview, nil
+}
+
+func (s apiSaved) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Output", s.Output), output.Field("Bytes", s.Bytes))
+	return p.Err()
+}
+
+func (s apiResponse) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Response:")
+	switch body := s.Response.(type) {
+	case string:
+		p.Indent(func(p *output.Layout) { p.Block(body) })
+	case json.RawMessage:
+		p.Indent(func(p *output.Layout) { p.Block(string(body)) })
+	}
+	return p.Err()
+}
+
+func (s apiRequestPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	s.RenderText(p)
+	p.Line(s.Method, s.URL)
+	p.Fields(output.Field("Authenticated", s.Authenticated), output.Field("Output", s.Output))
+	if s.apiFile != nil {
+		p.Fields(output.Field("File", s.File), output.Field("Bytes", s.Bytes), output.Field("Content type", s.ContentType))
+	}
+	if len(s.Body) > 0 {
+		p.Line("Request body:")
+		p.Indent(func(p *output.Layout) { p.Block(string(s.Body)) })
+	}
+	return p.Err()
 }

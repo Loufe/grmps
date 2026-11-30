@@ -2,10 +2,11 @@ package cli
 
 import (
 	"context"
+	"io"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
 )
@@ -38,7 +39,7 @@ func (a *app) peopleCreateCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&given, "given", "", "Given names")
 	cmd.Flags().StringVar(&surname, "surname", "", "Surname, appended to an --input surname list")
-	enumFlag(cmd, &gender, "gender", "unknown", "", schema.GenderNames)
+	enumFlag(cmd, &gender, "gender", "unknown", "", output.GenderNames)
 	cmd.Flags().StringArrayVar(&options.AlternateNames, "alternate-name", nil, "Also Known As name as Given|Surname, appended to --input alternate names; edit-item changes its type (repeatable)")
 	cmd.Flags().StringArrayVar(&options.Citations, "citation", nil, "Citation supporting the person record, as ID or handle, appended to --input citations (repeatable)")
 	cmd.Flags().StringArrayVar(&options.NameCitations, "name-citation", nil, "Citation supporting the primary name, as ID or handle, appended to --input name citations (repeatable)")
@@ -46,6 +47,18 @@ func (a *app) peopleCreateCommand() *cobra.Command {
 }
 
 // personCreateSummary identifies the created person by name and gender.
-func personCreateSummary(result write.MutationResult) any {
-	return resource.PersonSummary(result.Record)
+func personCreateSummary(result write.MutationResult) output.Text {
+	return personCreated{Summary: resource.PersonSummary(result.Record)}
+}
+
+// personCreated is the created person's identity and basic details.
+type personCreated struct {
+	Summary resource.Object `json:",embed"`
+}
+
+func (r personCreated) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line(r.Summary.Str("gramps_id"), r.Summary.Str("name"))
+	p.Fields(output.Field("Gender", r.Summary.Str("gender")))
+	return p.Err()
 }

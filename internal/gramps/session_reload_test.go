@@ -58,12 +58,12 @@ func TestSavedSessionReloadBeforeRefresh(t *testing.T) {
 			client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
 			client.tokens = Tokens{Access: "expired", Refresh: "refresh"}
 			ctx := t.Context()
-			client.config.ReloadTokens = func(reloadCtx context.Context) (Tokens, error) {
+			client.config.ReloadSession = func(reloadCtx context.Context) (Session, error) {
 				if reloadCtx != ctx {
 					t.Error("session reload lost request context")
 				}
 				reloads++
-				return tc.latest, tc.loadErr
+				return Session{Tokens: tc.latest}, tc.loadErr
 			}
 			var streams []*trackedBody
 			_, err := Writer{client}.Do(ctx, Request{Method: "POST", Path: "media/", ContentLength: int64(len(payload)), OpenBody: func() (io.ReadCloser, error) {

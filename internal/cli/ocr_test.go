@@ -13,6 +13,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write/lock"
@@ -161,10 +162,10 @@ func TestOCRDiscoveryAndUnsupportedLanguagesDoNotDispatch(t *testing.T) {
 func ocrServer(t *testing.T, languages ...string) (*grampsfake.Server, []string) {
 	t.Helper()
 	fake, base := recordServer(t)
-	fake.SetMetadata(resource.Object{"server": resource.Object{"ocr": true, "ocr_languages": languages}, "gramps_webapi": resource.Object{"version": "3.23.1"}})
+	fake.SetMetadata(resource.Object{"server": resource.Object{"ocr": true, "ocr_languages": languages}, "gramps_webapi": resource.Object{"version": schema.OpenAPIVersion}})
 	fake.Seed(t, "media", resource.Object{"handle": "abc", "gramps_id": "O1", "mime": "image/png", "path": "original.png", "checksum": "original"})
 	fake.Override("/", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
-		if call := r.Method + " " + r.URL.Path; call != "GET /api/metadata/" && call != "GET /api/media/abc" {
+		if call := r.Method + " " + r.URL.Path; !slices.Contains([]string{"GET /api/metadata/", "GET /api/metadata/server/", "GET /api/media/abc"}, call) {
 			t.Errorf("OCR sent an unexpected request: %s", call)
 			w.WriteHeader(500)
 			return

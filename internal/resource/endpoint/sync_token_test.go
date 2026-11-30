@@ -20,7 +20,7 @@ func TestSyncTokenListExcludesSecretsAndUnknownFields(t *testing.T) {
 		testcheck.Check(t).Result(w.Write([]byte(`[{"id":9007199254740993,"label":" laptop\nold ","created_at":"2026-01-01T00:00:00","last_used_at":null,"token":"synthetic-secret","future":"synthetic-secret"}]`)))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	tokens, err := SyncTokens(t.Context(), client)
 	if err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestSyncTokenListExcludesSecretsAndUnknownFields(t *testing.T) {
 func TestSyncTokenListRejectsMalformedMetadataWithoutEcho(t *testing.T) {
 	for _, body := range []string{`null`, `{"token":"synthetic-secret"}`, `[{"id":1,"label":"device","created_at":"now"},{"id":1,"label":"device","created_at":"now"}]`, `[{"id":0,"label":"device","created_at":"now"}]`} {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { testcheck.Check(t).Result(w.Write([]byte(body))) }))
-		client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+		client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 		_, err := SyncTokens(t.Context(), client)
 		server.Close()
 		if err == nil || strings.Contains(err.Error(), "synthetic-secret") {

@@ -12,33 +12,19 @@ import (
 type PeopleOptions struct {
 	Search               string
 	BirthYear, DeathYear int
-	Page, PageSize       int
-	All, Full            bool
 }
 
 func (o PeopleOptions) Validate() error {
-	if o.All && o.Page != 1 {
-		return fmt.Errorf("--all starts at page 1; do not combine it with another --page")
-	}
 	if o.BirthYear < 0 || o.DeathYear < 0 {
 		return fmt.Errorf("year filters cannot be negative")
 	}
 	return nil
 }
 
-type PeoplePage struct {
-	Records  []any `json:"records"`
-	Count    int   `json:"count"`
-	Total    int   `json:"total"`
-	Complete bool  `json:"complete"`
-	Page     *int  `json:"page"`
-	PageSize int   `json:"page_size"`
-	NextPage *int  `json:"next_page"`
-}
-
-func (s *Snapshot) People(ctx context.Context, o PeopleOptions) (PeoplePage, error) {
+// People returns every matching person in file order.
+func (s *Snapshot) People(ctx context.Context, o PeopleOptions) ([]*Record, error) {
 	if err := o.Validate(); err != nil {
-		return PeoplePage{}, err
+		return nil, err
 	}
 	people := []*Record{}
 	// Search compares the keys matching uses, so composed and decomposed
@@ -46,7 +32,7 @@ func (s *Snapshot) People(ctx context.Context, o PeopleOptions) (PeoplePage, err
 	search := identity.IdentityText(o.Search)
 	for i := range s.Records {
 		if err := ctx.Err(); err != nil {
-			return PeoplePage{}, err
+			return nil, err
 		}
 		r := &s.Records[i]
 		if r.Kind != "person" {
@@ -67,30 +53,7 @@ func (s *Snapshot) People(ctx context.Context, o PeopleOptions) (PeoplePage, err
 			people = append(people, r)
 		}
 	}
-	total := len(people)
-	result := PeoplePage{Records: []any{}, Total: total, PageSize: o.PageSize}
-	start, count := 0, total
-	if !o.All {
-		start = total
-		if o.Page-1 <= total/o.PageSize {
-			start = min((o.Page-1)*o.PageSize, total)
-		}
-		count = min(o.PageSize, total-start)
-		result.Page = &o.Page
-		if start+count < total {
-			next := o.Page + 1
-			result.NextPage = &next
-		}
-	}
-	for _, person := range people[start : start+count] {
-		if o.Full {
-			result.Records = append(result.Records, *person)
-		} else {
-			result.Records = append(result.Records, s.PersonSummary(person))
-		}
-	}
-	result.Count, result.Complete = count, o.All || count == total
-	return result, nil
+	return people, nil
 }
 
 // Vitals returns a person's dated birth and death events: the primary event
@@ -199,6 +162,7 @@ type EventView struct {
 	Sites     []Record       `json:"sites"`
 	Witnesses []Record       `json:"witnesses"`
 	Sections
+	role string
 }
 
 // FamilyView is a family the person belongs to, as parent or child, with its members and native row.
@@ -208,7 +172,8 @@ type FamilyView struct {
 	Members    []FamilyMember `json:"members"`
 	Raw        Row            `json:"raw"`
 	Sections
-	Events []EventView `json:"events,omitzero"`
+	Events       []EventView `json:"events,omitzero"`
+	relationship string
 }
 
 // FamilyMember is a family's parent or child and the link that names them.
@@ -321,11 +286,8 @@ func (s *Snapshot) showEvents(ctx context.Context, ref string, o ShowOptions) ([
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if l.Kind != "event" {
-			continue
-		}
-		if r, err := s.Get(l.To); err == nil {
-			events = append(events, s.eventView(r, o))
+		if event, ok := s.eventView(l, o); ok {
+			events = append(events, event)
 		}
 	}
 	return events, nil
@@ -365,11 +327,15 @@ func (s *Snapshot) familyView(family *Record, membership string, o ShowOptions) 
 		}
 	}
 	item := FamilyView{Ref: family.Ref, Membership: membership, Members: members, Raw: family.Raw, Sections: s.sections(family.Ref, o, "evidence", "media")}
+	if family.Family != nil {
+		item.relationship = family.Family.Type
+	}
 	if o.wants("events") {
 		item.Events = []EventView{}
-		for _, r := range s.linkedRecords(family.Ref, "event") {
-			record, _ := s.Get(r.Ref)
-			item.Events = append(item.Events, s.eventView(record, o))
+		for _, link := range s.Outgoing(family.Ref) {
+			if event, ok := s.eventView(link, o); ok {
+				item.Events = append(item.Events, event)
+			}
 		}
 	}
 	return item
@@ -386,9 +352,16 @@ func (s *Snapshot) linkedRecords(ref, kind string) []Record {
 	}
 	return records
 }
-func (s *Snapshot) eventView(r *Record, o ShowOptions) EventView {
+func (s *Snapshot) eventView(link Link, o ShowOptions) (EventView, bool) {
+	if link.Kind != "event" {
+		return EventView{}, false
+	}
+	r, err := s.Get(link.To)
+	if err != nil {
+		return EventView{}, false
+	}
 	return EventView{Ref: r.Ref, Type: r.Label, Date: r.Date, Details: r.Event.Description, Evidence: r.Evidence, Places: s.linkedRecords(r.Ref, "place"), Sites: s.linkedRecords(r.Ref, "site"), Witnesses: s.linkedRecords(r.Ref, "witness"),
-		Sections: s.sections(r.Ref, o, "evidence", "media", "urls")}
+		Sections: s.sections(r.Ref, o, "evidence", "media", "urls"), role: link.EventRole()}, true
 }
 func (s *Snapshot) evidence(ref string, o ShowOptions) []CitationView {
 	items := []CitationView{}

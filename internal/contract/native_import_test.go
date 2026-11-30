@@ -86,10 +86,13 @@ func TestNativeMediaArchiveContract(t *testing.T) {
 	if err := os.WriteFile(file, []byte("Old original"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	content := [][]byte{[]byte("New checksum original"), []byte("New path original")}
-	paths := []string{"missing-checksum.txt", "nested/missing-path.txt"}
+	// The third record has a path from another computer, which the server
+	// matches by file name and replaces with the member's name.
+	content := [][]byte{[]byte("New checksum original"), []byte("New path original"), []byte("Moved path original")}
+	paths := []string{"missing-checksum.txt", "nested/missing-path.txt", `C:\Scans\Moved-Path.TXT`}
+	members := []string{"any-name.txt", paths[1], "renamed/moved-path.txt"}
 	media := []resource.Object{}
-	for i := range 2 {
+	for i := range content {
 		created := s.written(t, "", "media", "upload", file, "--title", fmt.Sprintf("Evidence %d", i))
 		before := s.stored(t, resource.Media, created.Str("handle"))
 		after, _ := resource.Clone(before)
@@ -109,7 +112,7 @@ func TestNativeMediaArchiveContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	z := zip.NewWriter(f)
-	for i, name := range []string{"any-name.txt", paths[1]} {
+	for i, name := range members {
 		w, err := z.Create(name)
 		if err != nil {
 			t.Fatal(err)
@@ -126,16 +129,19 @@ func TestNativeMediaArchiveContract(t *testing.T) {
 	}
 	checkNativeArchiveVisibilityGap(t, server)
 	preview := s.command(t, "", "media", "import-archive", archive, "--target-tree", tree, "--dry-run")
-	if preview.Obj("changes").Str("restorable_records") != "2" {
+	if preview.Obj("changes").Str("restorable_records") != "3" {
 		t.Fatal("missing targets not reviewed", preview)
 	}
 	result := s.command(t, "", "media", "import-archive", archive, "--target-tree", tree, "--expect", preview.Str("review_hash"), "--receipt", receipt)
-	if result["verified"] != true || result.Obj("result").Obj("verification").Str("verified_records") != "2" {
+	if result["verified"] != true || result.Obj("result").Obj("verification").Str("verified_records") != "3" {
 		t.Fatal("archive unverified", result)
 	}
 	for i, original := range media {
-		after := s.stored(t, resource.Media, original.Str("handle"))
-		if after.Str("path") != original.Str("path") || after.Str("desc") != original.Str("desc") || after.Str("checksum") != fmt.Sprintf("%x", md5.Sum(content[i])) {
+		after, path := s.stored(t, resource.Media, original.Str("handle")), original.Str("path")
+		if i == 2 {
+			path = members[i]
+		}
+		if after.Str("path") != path || after.Str("desc") != original.Str("desc") || after.Str("checksum") != fmt.Sprintf("%x", md5.Sum(content[i])) {
 			t.Fatal("archive changed native evidence", original, after)
 		}
 		response, err := s.client.Get(t.Context(), "media/"+original.Str("handle")+"/file", nil)

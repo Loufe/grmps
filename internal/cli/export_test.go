@@ -18,6 +18,9 @@ func TestExportTypedFiltersAndUnsupportedOptions(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	var posts atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/exporters/ged7":
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"extension":"ged7","name":"GEDCOM 7"}`))

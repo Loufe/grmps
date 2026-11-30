@@ -2,7 +2,6 @@ package collection_test
 
 import (
 	"context"
-	"math"
 	"strings"
 	"testing"
 
@@ -10,44 +9,6 @@ import (
 	"github.com/Loufe/grmps/internal/collection/rootsmagic"
 	"github.com/Loufe/grmps/internal/testutil/rootsmagicfake"
 )
-
-func TestPeopleFiltersAlternateNamesAndKeepsPaginationExplicit(t *testing.T) {
-	s, err := rootsmagic.Read(context.Background(), rootsmagicfake.New(t), collection.ReadOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	options := collection.PeopleOptions{Page: 1, PageSize: 1}
-	page, err := s.People(context.Background(), options)
-	if err != nil || page.Total != 3 || page.Count != 1 || page.Complete || page.NextPage == nil || *page.NextPage != 2 {
-		t.Fatalf("first page: %+v %v", page, err)
-	}
-	options.Search = "ALTERNATE"
-	options.BirthYear = 1880
-	page, err = s.People(context.Background(), options)
-	if err != nil || page.Count != 1 || !page.Complete || page.Records[0].(collection.PersonSummary).Name != "Alice Example" {
-		t.Fatalf("alternate/date filter: %+v %v", page, err)
-	}
-	options.Search = "ally"
-	options.Full = true
-	page, err = s.People(context.Background(), options)
-	if err != nil || page.Count != 1 || page.Records[0].(collection.Record).Raw.String("UniqueID") != "snapshot-uuid-1" {
-		t.Fatalf("nickname/full: %+v %v", page, err)
-	}
-	options = collection.PeopleOptions{Page: 1, PageSize: 1, All: true}
-	page, err = s.People(context.Background(), options)
-	if err != nil || page.Count != 3 || !page.Complete || page.Page != nil || page.NextPage != nil {
-		t.Fatalf("all: %+v %v", page, err)
-	}
-	options = collection.PeopleOptions{Page: math.MaxInt, PageSize: math.MaxInt}
-	page, err = s.People(context.Background(), options)
-	if err != nil || page.Count != 0 || page.Complete {
-		t.Fatalf("overflow/outside page: %+v %v", page, err)
-	}
-	options.All = true
-	if _, err = s.People(context.Background(), options); err == nil {
-		t.Fatal("--all with another page accepted")
-	}
-}
 
 func TestShowKeepsEvidenceAndMediaOnTheirOwners(t *testing.T) {
 	s, err := rootsmagic.Read(context.Background(), rootsmagicfake.New(t), collection.ReadOptions{})
@@ -139,13 +100,13 @@ func TestPeopleYearFiltersUseNormalizedVitalDates(t *testing.T) {
 		birth, death int
 		want         string
 	}{{1880, 0, "Gramps XML,Native components"}, {1701, 0, "Dual year"}, {1700, 0, ""}, {0, 1701, "Native components"}, {0, 1700, ""}} {
-		page, err := s.People(t.Context(), collection.PeopleOptions{BirthYear: tc.birth, DeathYear: tc.death, Page: 1, PageSize: 10, All: true})
+		people, err := s.People(t.Context(), collection.PeopleOptions{BirthYear: tc.birth, DeathYear: tc.death})
 		if err != nil {
 			t.Fatal(err)
 		}
 		var names []string
-		for _, record := range page.Records {
-			names = append(names, record.(collection.PersonSummary).Name)
+		for _, person := range people {
+			names = append(names, person.Label)
 		}
 		if got := strings.Join(names, ","); got != tc.want {
 			t.Errorf("birth %d death %d matched %q, want %q", tc.birth, tc.death, got, tc.want)

@@ -117,7 +117,7 @@ func intendedFields(step Step) (resource.Object, error) {
 // EffectResults reports the outcome and diff of each effect. Unknown effects
 // are uncertain; their diff shows the planned change.
 func EffectResults(effects []planmodel.RecordEffect) (planmodel.Outcome, []planmodel.RecordDiff) {
-	outcome := Unchanged()
+	receipts := make([]planmodel.Outcome, 0, len(effects))
 	diffs := []planmodel.RecordDiff{}
 	for _, effect := range effects {
 		kind := effect.Type
@@ -145,9 +145,9 @@ func EffectResults(effects []planmodel.RecordEffect) (planmodel.Outcome, []planm
 			diff.Uncertain = effect.Unknown
 			diffs = append(diffs, diff)
 		}
-		outcome = CombineOutcomes(outcome, planmodel.Single(receipt))
+		receipts = append(receipts, planmodel.Single(receipt))
 	}
-	return outcome, diffs
+	return Unchanged().Add(receipts...), diffs
 }
 
 // MergeEffects folds later effects into earlier ones, keeping each record's
@@ -215,7 +215,7 @@ func sameForm(value any) bool {
 
 // Rendered reads the rendered form of a record a write just stored, for
 // callers that keep or edit rendered snapshots: the server returns native
-// states, and GET's rendered form (gramps-web-api v3.23.1 resources/emit.py)
+// states, and GET's rendered form (gramps-web-api v3.26.1 api/resources/emit.py:48-102)
 // cannot be derived from them without the server's type tables. Like the
 // write it follows, the read completes when the caller is interrupted. A
 // different change stamp means the record changed after that write.

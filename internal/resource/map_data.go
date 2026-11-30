@@ -28,8 +28,8 @@ func MapMedia(ctx context.Context, client *gramps.Client, ref string, limit int)
 	// Same native attribute filter used by the map UI; compact fields retain
 	// the full bounds attributes and evidence rather than scanning all media.
 	rules, _ := EncodeText(Object{"rules": []any{map[string]any{"name": "HasAttribute", "values": []any{MapBoundsType, "*"}, "regex": true}}})
-	query := url.Values{"page": {"1"}, "pagesize": {"100"}, "rules": {rules}, "keys": {"handle,gramps_id,desc,attribute_list,mime,checksum"}}
-	collection, err := ReadCollectionLimit(ctx, client, "media/", query, true, limit)
+	query := url.Values{"rules": {rules}, "keys": {"handle,gramps_id,desc,attribute_list,mime,checksum"}}
+	collection, err := ReadPages(ctx, client, "media/", query, Paging{Page: 1, Size: 100, Limit: limit, All: true})
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func MapMedia(ctx context.Context, client *gramps.Client, ref string, limit int)
 		}
 		records = append(records, details)
 	}
-	return ListingOf(records, collection.Total, collection.Complete), nil
+	return MediaMaps{ListingOf(records, collection.Total, collection.Complete)}, nil
 }
 
 // MapPlace names a place and its native coordinate strings.
@@ -134,8 +134,8 @@ func MapPlaces(ctx context.Context, client *gramps.Client, ref string, limit int
 		}
 		return details, nil
 	}
-	query := url.Values{"page": {"1"}, "pagesize": {"100"}, "profile": {"all"}, "keys": {"handle,gramps_id,name,lat,long,profile"}}
-	collection, err := ReadCollectionLimit(ctx, client, "places/", query, true, limit)
+	query := url.Values{"profile": {"all"}, "keys": {"handle,gramps_id,name,lat,long,profile"}}
+	collection, err := ReadPages(ctx, client, "places/", query, Paging{Page: 1, Size: 100, Limit: limit, All: true})
 	if err != nil {
 		return nil, err
 	}

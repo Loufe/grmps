@@ -45,7 +45,8 @@ func decodeFlag[T any](cmd *cobra.Command, flag, value string) (T, error) {
 }
 
 // readInput returns value itself, the contents of @FILE, or stdin for @-, each
-// up to fileinput.MaxBufferedInputBytes. A remote run reads no @FILE.
+// up to fileinput.MaxBufferedInputBytes. A remote run reads @FILE only inside
+// its folder.
 func readInput(cmd *cobra.Command, value string) ([]byte, error) {
 	path, ok := strings.CutPrefix(value, "@")
 	if !ok {
@@ -55,7 +56,7 @@ func readInput(cmd *cobra.Command, value string) ([]byte, error) {
 	var err error
 	if path == "-" {
 		data, err = readStream(cmd.Context(), cmd.InOrStdin(), fileinput.MaxBufferedInputBytes)
-	} else if err = checkLocalFile(cmd.Context()); err == nil {
+	} else if path, err = localFile(cmd.Context(), path); err == nil {
 		data, err = fileinput.Read(cmd.Context(), path, fileinput.MaxBufferedInputBytes)
 	}
 	if err != nil {

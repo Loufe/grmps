@@ -48,10 +48,9 @@ func assertParticipantVitalDates(t *testing.T, s *collection.Snapshot) {
 		}
 	}
 	for _, options := range []collection.PeopleOptions{{BirthYear: 1880}, {DeathYear: 1950}} {
-		options.Page, options.PageSize, options.All = 1, 10, true
-		page, err := s.People(t.Context(), options)
-		if err != nil || page.Count != 1 || page.Records[0].(collection.PersonSummary).Name != "Alice Example" {
-			t.Errorf("year filter included someone else's event: %+v, %v", page, err)
+		people, err := s.People(t.Context(), options)
+		if err != nil || len(people) != 1 || people[0].Label != "Alice Example" {
+			t.Errorf("year filter included someone else's event: %+v, %v", people, err)
 		}
 	}
 }

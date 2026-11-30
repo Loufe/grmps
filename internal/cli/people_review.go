@@ -61,7 +61,7 @@ func (a *app) peopleReviewCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&options.audit, "audit", true, "Include person-scoped audit findings")
 	fileFlag(cmd, &options.acceptedFile, "accepted", "Hide findings recorded with audit accept while their records are unchanged")
 	cmd.Flags().BoolVar(&options.summary, "summary", false, "Omit audit findings; retain profile details, counts and scope metadata")
-	countLimitFlag(cmd, &options.limit, 0, "Maximum selected profiles to read; 0 reads all, with explicit completeness")
+	countLimitFlag(cmd, &options.limit, "Maximum selected profiles to read; 0 reads all, with explicit completeness")
 	cmd.Flags().BoolVar(&options.nativeDates, "native-dates", false, "Add each event's stored Gramps date object as date_native")
 	return cmd
 }

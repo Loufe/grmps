@@ -30,6 +30,9 @@ func TestTypedMediaDownloadsPreserveBinaryAndDestinationErrors(t *testing.T) {
 	payload := []byte{0xff, 0, 10, 13, 0xfe}
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1","mime":"image/jpeg"}`))
@@ -84,6 +87,9 @@ func (w failedBinaryWriter) Write([]byte) (int, error) { return 0, w.err }
 func TestMediaDownloadReadFailuresRemovePartialFiles(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return
@@ -92,7 +98,7 @@ func TestMediaDownloadReadFailuresRemovePartialFiles(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, "partial"))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	destination := filepath.Join(t.TempDir(), "original.bin")
 	view := resource.MediaFileView{Variant: "original"}
 	to := func(output string, stdout io.Writer) deliverFunc {
@@ -128,6 +134,9 @@ func TestMediaConvertedDownloadAndFailedConversionCleanup(t *testing.T) {
 	payload := imageBytes.Bytes()
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1","mime":"application/pdf"}`))

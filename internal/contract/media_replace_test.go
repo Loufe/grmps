@@ -73,7 +73,7 @@ func TestMediaReplacementContract(t *testing.T) {
 
 // checkStaleReplacementRefused proves the server refuses a file PUT whose
 // If-Match names a superseded checksum, the guard media replace relies on
-// after its under-lock read (gramps-web-api v3.23.1 resources/file.py put).
+// after its under-lock read (gramps-web-api v3.26.1 api/resources/file.py:115-118).
 func checkStaleReplacementRefused(t *testing.T, s session, handle string, supersededBytes []byte) {
 	t.Helper()
 	current := s.stored(t, resource.Media, handle)

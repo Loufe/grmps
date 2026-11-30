@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 
+	"golang.org/x/text/cases"
+
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
@@ -69,13 +71,13 @@ func inspectNativeArchive(ctx context.Context, snapshot *stagedfile.Snapshot) ([
 }
 
 func nativeMediaCatalog(ctx context.Context, client *gramps.Client) ([]resource.Object, []string, error) {
-	query := url.Values{"pagesize": {"1000"}}
-	catalog, err := resource.ReadCollection(ctx, client, "media/", query)
+	query := url.Values{}
+	catalog, err := resource.ReadCollection(ctx, client, "media/", query, 1000)
 	if err != nil {
 		return nil, nil, err
 	}
 	query.Set("filemissing", "true")
-	missing, err := resource.ReadCollection(ctx, client, "media/", query)
+	missing, err := resource.ReadCollection(ctx, client, "media/", query, 1000)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -121,22 +123,28 @@ func prepareNativeArchive(ctx context.Context, client *gramps.Client, input Impo
 	if err != nil {
 		return plan, err
 	}
-	byPath, byChecksum := map[string]nativeArchiveEntry{}, map[string]nativeArchiveEntry{}
+	byChecksum := map[string]nativeArchiveEntry{}
 	for _, entry := range entries {
-		byPath[entry.Member] = entry
 		if _, found := byChecksum[entry.Checksum]; !found {
 			byChecksum[entry.Checksum] = entry
 		}
 	}
-	unresolved, selected := []resource.Object{}, []archiveTargetSummary{}
 	missingHandles := map[string]bool{}
 	for _, handle := range plan.MissingBefore {
 		missingHandles[handle] = true
 	}
+	missing, paths := []resource.Object{}, []string{}
 	for _, before := range plan.MediaBefore {
-		if !missingHandles[before.Str("handle")] {
-			continue
+		if missingHandles[before.Str("handle")] {
+			missing = append(missing, before)
+			if before.Str("checksum") == "" {
+				paths = append(paths, before.Str("path"))
+			}
 		}
+	}
+	byPath := matchArchivePaths(paths, entries)
+	unresolved, selected := []resource.Object{}, []archiveTargetSummary{}
+	for _, before := range missing {
 		entry, found := byChecksum[before.Str("checksum")]
 		if before.Str("checksum") == "" {
 			entry, found = byPath[before.Str("path")]
@@ -146,12 +154,64 @@ func prepareNativeArchive(ctx context.Context, client *gramps.Client, input Impo
 			continue
 		}
 		target := ArchiveTarget{Before: before, Member: entry.Member, Checksum: entry.Checksum, Original: entry.Original}
+		if before.Str("checksum") == "" && entry.Member != nativeMediaPath(before.Str("path")) {
+			target.Path = entry.Member
+		}
 		plan.Media = append(plan.Media, target)
-		selected = append(selected, archiveTargetSummary{Handle: before.Str("handle"), GrampsID: before["gramps_id"], Member: entry.Member, Original: entry.Original, ChecksumBefore: before.Str("checksum"), ChecksumAfter: entry.Checksum})
+		selected = append(selected, archiveTargetSummary{Handle: before.Str("handle"), GrampsID: before["gramps_id"], Member: entry.Member, Original: entry.Original, ChecksumBefore: before.Str("checksum"), ChecksumAfter: entry.Checksum, PathAfter: target.Path})
 	}
 	// The summary is saved as decoded JSON, as a loaded plan holds it.
 	plan.Summary, err = resource.ObjectOf(archiveSummary{ArchiveFiles: len(entries), MissingBefore: len(plan.MissingBefore), RestorableRecords: len(plan.Media), Targets: selected, UnresolvedRecords: unresolved, UnresolvedCount: len(unresolved)})
 	return plan, err
+}
+
+// matchArchivePaths maps the paths of missing media records without a
+// checksum to the archive entries the server restores them from: the entry
+// the path names, with backslashes read as separators, or else the one
+// unclaimed entry with the path's file name, ignoring case, when no other
+// unmatched path has that file name (api/media_importer.py:53-86).
+// inspectNativeArchive refuses the duplicate and unsafe member names the
+// server ignores.
+func matchArchivePaths(paths []string, entries []nativeArchiveEntry) map[string]nativeArchiveEntry {
+	paths = slices.Compact(slices.Sorted(slices.Values(paths)))
+	byMember := map[string]nativeArchiveEntry{}
+	for _, entry := range entries {
+		byMember[entry.Member] = entry
+	}
+	matches, claimed := map[string]nativeArchiveEntry{}, map[string]bool{}
+	for _, path := range paths {
+		if entry, found := byMember[nativeMediaPath(path)]; found {
+			matches[path], claimed[entry.Member] = entry, true
+		}
+	}
+	byName, unmatched := map[string][]nativeArchiveEntry{}, map[string][]string{}
+	for _, entry := range entries {
+		if !claimed[entry.Member] {
+			byName[mediaFileName(entry.Member)] = append(byName[mediaFileName(entry.Member)], entry)
+		}
+	}
+	for _, path := range paths {
+		if _, found := matches[path]; !found {
+			unmatched[mediaFileName(path)] = append(unmatched[mediaFileName(path)], path)
+		}
+	}
+	for name, paths := range unmatched {
+		if name != "" && len(paths) == 1 && len(byName[name]) == 1 {
+			matches[paths[0]] = byName[name][0]
+		}
+	}
+	return matches
+}
+
+// nativeMediaPath is a media path with / as its only separator, the form the
+// server compares with archive member names (api/file.py:190-200).
+func nativeMediaPath(path string) string { return strings.ReplaceAll(path, `\`, "/") }
+
+// mediaFileName is a path's last component, case-folded as Python's
+// str.casefold folds it (api/media_importer.py:33-40).
+func mediaFileName(path string) string {
+	path = nativeMediaPath(path)
+	return cases.Fold().String(path[strings.LastIndex(path, "/")+1:])
 }
 
 // archiveSummary is a media archive import's review: the archive's files, how many media records lacked an original before it, those it restores and how, and those it cannot.
@@ -172,13 +232,17 @@ type archiveTargetSummary struct {
 	Original       fileinput.FileDigest `json:"original"`
 	ChecksumBefore string               `json:"checksum_before"`
 	ChecksumAfter  string               `json:"checksum_after"`
+	// PathAfter is the member's name, set for a match by file name, which
+	// the server stores as the record's path.
+	PathAfter string `json:"path_after,omitempty"`
 }
 
-// archiveVerification is a verified archive import: that the media metadata is unchanged, each restored record with its original's verification, and the records still missing an original.
+// archiveVerification is a verified archive import: that the media metadata is unchanged, each restored record with its original's verification, the file-name matches the server skipped and the records still missing an original.
 type archiveVerification struct {
 	MetadataVerified      bool                   `json:"metadata_verified"`
 	VerifiedRecords       int                    `json:"verified_records"`
 	VerifiedMedia         []archiveVerifiedMedia `json:"verified_media"`
+	SkippedRecords        []string               `json:"skipped_records"`
 	RemainingMissingCount int                    `json:"remaining_missing_count"`
 	RemainingMissing      []string               `json:"remaining_missing"`
 }
@@ -190,7 +254,13 @@ type archiveVerifiedMedia struct {
 	FileVerification resource.FileVerification `json:"file_verification"`
 }
 
-func verifyNativeArchive(ctx context.Context, client *gramps.Client, plan ImportPlan) (*archiveVerification, error) {
+// verifyNativeArchive checks the media catalog against the plan after the
+// job reported result. A file-name match may also be left unchanged and
+// missing: with local storage the server skips one whose path holds, or
+// another match is storing, a different file (api/media_importer.py:224-256),
+// which the CLI cannot see; an upload failure leaves it the same way, so the
+// job must report none.
+func verifyNativeArchive(ctx context.Context, client *gramps.Client, plan ImportPlan, result any) (*archiveVerification, error) {
 	catalog, missing, err := nativeMediaCatalog(ctx, client)
 	if err != nil {
 		return nil, err
@@ -202,26 +272,46 @@ func verifyNativeArchive(ctx context.Context, client *gramps.Client, plan Import
 	for _, target := range plan.Media {
 		targets[target.Before.Str("handle")] = target
 	}
+	stillMissing := map[string]bool{}
+	for _, handle := range missing {
+		stillMissing[handle] = true
+	}
+	skipped, skippedHandles := []string{}, map[string]bool{}
 	for i, before := range plan.MediaBefore {
 		expected, err := resource.Clone(before)
 		if err != nil {
 			return nil, err
 		}
-		if target, found := targets[before.Str("handle")]; found && expected.Str("checksum") == "" {
+		handle := before.Str("handle")
+		target, found := targets[handle]
+		if found && expected.Str("checksum") == "" {
 			expected["checksum"] = target.Checksum
+		}
+		if found && target.Path != "" {
+			expected["path"] = target.Path
+			if unchanged, err := write.SnapshotDifference(before, catalog[i], true); err == nil && unchanged == "" && stillMissing[handle] {
+				skipped, skippedHandles[handle] = append(skipped, handle), true
+				continue
+			}
 		}
 		field, err := write.SnapshotDifference(expected, catalog[i], true)
 		if err != nil {
 			return nil, err
 		}
 		if field != "" {
-			return nil, fmt.Errorf("native media %s metadata differs after import (field %s)", before.Str("handle"), field)
+			return nil, fmt.Errorf("native media %s metadata differs after import (field %s)", handle, field)
 		}
+	}
+	if failures := archiveUploadFailures(result); len(skipped) > 0 && failures != "" && failures != "0" {
+		return nil, fmt.Errorf("the archive job reported %s failed uploads, so skipped media %s may have failed", failures, strings.Join(skipped, ", "))
 	}
 	verified := []archiveVerifiedMedia{}
 	for _, target := range plan.Media {
 		handle := target.Before.Str("handle")
-		if slices.Contains(missing, handle) {
+		if skippedHandles[handle] {
+			continue
+		}
+		if stillMissing[handle] {
 			return nil, fmt.Errorf("native media %s is still missing after import", handle)
 		}
 		original, err := resource.VerifyMediaDigest(ctx, client, handle, target.Original)
@@ -237,5 +327,15 @@ func verifyNativeArchive(ctx context.Context, client *gramps.Client, plan Import
 	if !reflect.DeepEqual(catalog, after) || !slices.Equal(missing, missingAfter) {
 		return nil, fault.Conflict(errors.New("native media metadata or missing files changed during original-byte verification"))
 	}
-	return &archiveVerification{MetadataVerified: true, VerifiedRecords: len(verified), VerifiedMedia: verified, RemainingMissingCount: len(missing), RemainingMissing: missing}, nil
+	return &archiveVerification{MetadataVerified: true, VerifiedRecords: len(verified), VerifiedMedia: verified, SkippedRecords: skipped, RemainingMissingCount: len(missing), RemainingMissing: missing}, nil
+}
+
+// archiveUploadFailures is the failures count of an archive job's result
+// (api/media_importer.py:346-361), empty when the result does not report one.
+func archiveUploadFailures(result any) string {
+	object, err := resource.ObjectOf(result)
+	if err != nil {
+		return ""
+	}
+	return object.Str("failures")
 }

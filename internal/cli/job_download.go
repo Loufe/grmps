@@ -15,7 +15,7 @@ type jobDownloadOptions struct {
 
 const jobDownloadExample = "  grmps server-job download JOB_ID --wait --output tree.ged"
 
-const jobDownloadHelp = "Saves the finished job's file to a new --output file, or - for standard output; --wait waits for the job first. Waiting stops locally without cancelling the job. Some files can be downloaded only once, so check a failed transfer before generating again."
+const jobDownloadHelp = "Saves the finished job's file to a new --output file, or - for standard output; --wait waits for the job first. Waiting stops locally without cancelling the job. Export and report files can be downloaded only once, so check a failed transfer before generating again; a media archive stays until the server's export retention ends."
 
 func (a *app) jobDownloadCommand() *cobra.Command {
 	var options jobDownloadOptions

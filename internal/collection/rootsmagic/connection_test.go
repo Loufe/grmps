@@ -16,7 +16,7 @@ import (
 )
 
 func TestSnapshotConnectionsRemainBoundedAndReadOnly(t *testing.T) {
-	db, err := openSnapshot(rootsmagicfake.New(t))
+	db, err := openSnapshot(t.Context(), rootsmagicfake.New(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestSnapshotConnectionsRemainBoundedAndReadOnly(t *testing.T) {
 				return fmt.Errorf("connection limit %d, want %d", limit, maxValueBytes)
 			}
 			if readOnly, _ := native.ReadOnly("main"); !readOnly {
-				return fmt.Errorf("file URI did not open main read-only")
+				return fmt.Errorf("reader VFS did not open main read-only")
 			}
 			return nil
 		}); err != nil {
@@ -55,7 +55,7 @@ func TestSnapshotConnectionsRemainBoundedAndReadOnly(t *testing.T) {
 }
 
 func TestSnapshotQueryCancellationInterruptsSQLite(t *testing.T) {
-	db, err := openSnapshot(rootsmagicfake.New(t))
+	db, err := openSnapshot(t.Context(), rootsmagicfake.New(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,17 +114,4 @@ func TestSQLiteDeclarationsDoNotCoerceNativeValues(t *testing.T) {
 		return
 	}
 	t.Fatal("configuration rows missing")
-}
-
-func TestSnapshotFileURIKeepsReadOnlyOptionsSeparateFromPaths(t *testing.T) {
-	for _, tc := range []struct{ path, want string }{
-		{"/tmp/tree # % ü.rmtree", "file:///tmp/tree%20%23%20%25%20%C3%BC.rmtree?mode=ro&immutable=1"},
-		{"C:/tree # % ü.rmtree", "file:///C:/tree%20%23%20%25%20%C3%BC.rmtree?mode=ro&immutable=1"},
-		{"c:/tree?mode=rw.rmtree", "file:///c:/tree%3Fmode=rw.rmtree?mode=ro&immutable=1"},
-		{"/tmp/tree?mode=rw.rmtree", "file:///tmp/tree%3Fmode=rw.rmtree?mode=ro&immutable=1"},
-	} {
-		if got := snapshotFileURI(tc.path); got != tc.want {
-			t.Errorf("%q: got %q, want %q", tc.path, got, tc.want)
-		}
-	}
 }

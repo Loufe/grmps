@@ -2,20 +2,22 @@ package cli
 
 import (
 	"context"
-	"errors"
+	"fmt"
+	"io"
 
 	"github.com/spf13/cobra"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/review"
 )
 
 // validateTaskList rejects invalid filters before any server read.
 func validateTaskList(o resource.TaskListOptions) error {
-	if o.All && o.Page != 1 {
-		return fault.InvalidInput(errors.New("--all reads from page 1; remove the page override"))
+	if err := o.Paging.Validate(); err != nil {
+		return err
 	}
 	for _, subject := range o.Subjects {
 		if _, _, err := resource.EvidenceSubject(resource.Notes, subject); err != nil {
@@ -30,7 +32,8 @@ const taskListHelp = "Done tasks are left out unless you pass --include-done or 
 const taskListExample = "  grmps tasks list --all\n  grmps tasks list --subject person:I0001 --include-done"
 
 func (a *app) taskListCommand() *cobra.Command {
-	options := resource.TaskListOptions{Page: 1, PageSize: defaultPageSize}
+	var options resource.TaskListOptions
+	var paging pageFlags
 	cmd := &cobra.Command{
 		Use:     "list",
 		Short:   "List research tasks, highest priority first",
@@ -38,24 +41,25 @@ func (a *app) taskListCommand() *cobra.Command {
 		Example: taskListExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			options.Records = a.raw
+			options.Records, options.Paging = a.raw, paging.Paging
 			if err := validateTaskList(options); err != nil {
 				return err
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
 				result, err := resource.ListTasks(ctx, client, options)
-				return collectionEnvelope(result, options.All), err
+				page := collectionEnvelope(result, options.Paging.All)
+				if options.Records {
+					return page, err
+				}
+				return taskPage{Page: page}, err
 			})
 		},
 	}
-	cmd.Flags().BoolVar(&options.All, "all", false, "Return all matching tasks from page 1")
+	paging.attach(cmd, "tasks", true)
 	cmd.Flags().BoolVar(&options.IncludeDone, "include-done", false, "Include finished tasks; independent of pagination")
 	enumArrayFlag(cmd, &options.Statuses, "status", "Status (repeatable alternatives)", resource.TaskStatuses())
 	enumFlag(cmd, &options.Priority, "priority", "", "Filter by priority", resource.TaskPriorities())
 	cmd.Flags().StringArrayVar(&options.Subjects, "subject", nil, "Match any concerned TYPE:ID or TYPE:HANDLE (repeatable)")
-	positiveIntFlag(cmd, &options.Page, "page", 1, "Matching-task page number")
-	positiveIntFlag(cmd, &options.PageSize, "page-size", defaultPageSize, "Matching tasks per output page")
-	cmd.MarkFlagsMutuallyExclusive("all", "page")
 	return cmd
 }
 
@@ -80,4 +84,17 @@ func (a *app) taskReadCommand(show bool) *cobra.Command {
 		},
 	}
 	return cmd
+}
+
+// taskPage lists the rendered task headers rather than the stored source records.
+type taskPage struct{ resource.Page[resource.Object] }
+
+func (v taskPage) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	more := "use --all to read all matching tasks"
+	if v.NextPage != nil {
+		more = fmt.Sprintf("use --page %d or --all to read more", *v.NextPage)
+	}
+	resource.TaskRows(p, v.Listing, "Tasks", more)
+	return p.Err()
 }

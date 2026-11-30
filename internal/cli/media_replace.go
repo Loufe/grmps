@@ -39,7 +39,7 @@ func (a *app) mediaReplaceCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&options.Missing, "missing", false, "Restore only a missing original with its exact recorded checksum")
 	cmd.MarkFlagsMutuallyExclusive("overwrite", "missing")
 	cmd.Flags().StringVar(&options.MIME, "mime", "", "New file MIME type (default extension or content detection)")
-	fileFlag(cmd, &options.Backup, "backup", "Save previous original here and metadata in FILE.json before replacement")
+	savedFileFlag(cmd, &options.Backup, "backup", "Save previous original here and metadata in FILE.json before replacement")
 	attachReviewFlags(cmd, expectRequiredWith("overwrite"), &options.DryRun, &options.Expect, "Preview the checked file and target without changing files or records")
 	return cmd
 }

@@ -64,7 +64,7 @@ func prepareNativeAdditive(ctx context.Context, client *gramps.Client, input Imp
 }
 
 // requireImporter is a capability preflight: the server would 404 a missing
-// importer only once the file is posted (importers.py:106-114), after the
+// importer only once the file is posted (importers.py:111-119), after the
 // full-tree baseline snapshot (see the misleading-refusals server gap).
 func requireImporter(ctx context.Context, client *gramps.Client, extension string) error {
 	response, err := client.Get(ctx, "importers/", nil)

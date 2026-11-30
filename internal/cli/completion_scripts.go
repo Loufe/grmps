@@ -33,6 +33,7 @@ func completionCommand() *cobra.Command {
 	group := &cobra.Command{
 		Use:   "completion",
 		Short: "Generate shell completion scripts without a login",
+		Long:  "Completion suggests commands, flags, fixed choices and local paths, but not record IDs or other values from the server. Where an input takes text or @FILE, start the path with @ to complete it.",
 	}
 	for _, shell := range []string{"bash", "zsh", "fish", "powershell"} {
 		var noDescriptions bool

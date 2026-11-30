@@ -189,7 +189,7 @@ func TestMediaArchiveDeadlineIncludesCreationAndPolling(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	ready, err := prepareMediaArchive(context.Background(), client, 100*time.Millisecond)
 	if ready != nil || !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "server-job get t1") {
 		t.Fatalf("media creation extended the job deadline: ready=%v, err=%v", ready, err)
@@ -205,7 +205,7 @@ func TestMediaArchiveWithoutFileNameKeepsJobID(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, response))
 	}))
 	defer srv.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	ready, err := prepareMediaArchive(t.Context(), client, time.Second)
 	if ready != nil || err == nil || !strings.Contains(err.Error(), "file name; inspect server-job get t1") {
 		t.Fatalf("unusable archive result lost its job ID: ready=%v, err=%v", ready, err)
@@ -226,7 +226,7 @@ func backupServer(t *testing.T, tree func(http.ResponseWriter)) *gramps.Client {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	client, _, err := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: "token"}})
+	client, _, err := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -61,8 +60,8 @@ func newSession(t *testing.T, writer gramps.Writer, base []string) session {
 // across refreshes and, when observe is set, passes it each request metric.
 func open(t *testing.T, rawURL string, timeout time.Duration, tokens *gramps.Tokens, observe *func(gramps.RequestMetric)) gramps.Writer {
 	t.Helper()
-	config := gramps.Config{URL: rawURL, Timeout: timeout, Version: "test", Tokens: *tokens, OnRefresh: func(refreshed gramps.Tokens) error {
-		*tokens = refreshed
+	config := gramps.Config{URL: rawURL, Timeout: timeout, Version: "test", Session: gramps.Session{Tokens: *tokens}, OnRefresh: func(refreshed gramps.Session) error {
+		*tokens = refreshed.Tokens
 		return nil
 	}}
 	if observe != nil {
@@ -109,17 +108,6 @@ func (s *session) control(t *testing.T, rawURL string, timeout time.Duration, to
 	s.tokens, s.observe = &tokens, new(func(gramps.RequestMetric))
 	s.writer = open(t, rawURL, timeout, s.tokens, s.observe)
 	s.client = s.writer.Client()
-}
-
-// processEnv is the same isolated environment for a CLI binary run.
-func (s session) processEnv() []string {
-	env := []string{"GRAMPS_CONFIG_DIR=" + s.configDir}
-	for _, item := range os.Environ() {
-		if !strings.HasPrefix(item, "GRAMPS_") {
-			env = append(env, item)
-		}
-	}
-	return env
 }
 
 func (s session) sharedWriteLockPath() string {
@@ -557,6 +545,8 @@ func TestSessionHandlesLoginWithoutJSONOutput(t *testing.T) {
 				return
 			}
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"test-access","refresh_token":"test-refresh"}`))
+		case "/api/metadata/server/":
+			testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, schema.OpenAPIVersion))
 		case "/api/tags/t1":
 			if r.Header.Get("Authorization") != "Bearer test-access" {
 				t.Error("command did not load its temporary session")

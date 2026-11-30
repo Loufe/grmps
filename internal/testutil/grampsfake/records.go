@@ -1,6 +1,9 @@
 package grampsfake
 
 import (
+	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -43,11 +46,43 @@ func (s *Server) recordGet(kind resource.Type) func(http.ResponseWriter, *http.R
 			return
 		}
 		record := clone(s.records[kind.Name][i])
+		etag := recordETag(record)
 		if query.Get("backlinks") == "true" {
 			record["backlinks"] = s.backlinks(kind, handle)
 		}
+		if len(query) > 0 {
+			// Any other read serves a hash of its body, which a PUT refuses
+			// as If-Match (api/resources/emit.py:88-93).
+			data, _ := json.Marshal(record)
+			digest := sha256.Sum256(data)
+			etag = hex.EncodeToString(digest[:])
+		}
+		w.Header().Set("ETag", strconv.Quote(etag))
 		s.encode(w, record)
 	}
+}
+
+// recordETag is the validator a plain record GET serves and a PUT checks
+// If-Match against, a hash of the stored record as the pinned server hashes
+// its native serialization (api/resources/util.py:2005-2008), never equal to
+// the hash of a response body.
+func recordETag(record resource.Object) string {
+	data, _ := json.Marshal(record)
+	digest := sha256.Sum256(append([]byte("native "), data...))
+	return hex.EncodeToString(digest[:])
+}
+
+// matchesIfMatch reports whether every strong validator in the If-Match
+// header names record, as the pinned server requires before an update
+// (api/resources/base.py:380-383); werkzeug ignores weak ones.
+func matchesIfMatch(r *http.Request, record resource.Object) bool {
+	for field := range strings.SplitSeq(r.Header.Get("If-Match"), ",") {
+		field = strings.TrimSpace(field)
+		if field != "" && !strings.HasPrefix(field, "W/") && strings.Trim(field, `"`) != recordETag(record) {
+			return false
+		}
+	}
+	return true
 }
 
 // A missing record uses Flask-Smorest's bare abort response (base.py).
@@ -95,6 +130,10 @@ func (s *Server) recordWrite(kind resource.Type) func(http.ResponseWriter, *http
 			return
 		}
 		handle := r.PathValue("handle")
+		if i := s.index(kind.Name, handle); r.Method == "PUT" && i >= 0 && !matchesIfMatch(r, s.records[kind.Name][i]) {
+			s.failure(w, http.StatusPreconditionFailed, "Resource does not match provided ETag")
+			return
+		}
 		var record resource.Object
 		if jsoninput.Decode(body, &record) != nil {
 			s.failure(w, 400, "expected a JSON record")
@@ -253,11 +292,15 @@ func (s *Server) list(w http.ResponseWriter, kind resource.Type, query url.Value
 		}
 		result = append(result, copy)
 	}
-	// The default source order is by title (Gramps dbapi.py get_source_handles).
-	if kind == resource.Sources && query.Get("handles") == "" && query.Get("gramps_id") == "" {
-		titleOrder := collate.New(language.Und)
-		slices.SortStableFunc(result, func(a, b resource.Object) int {
-			return titleOrder.CompareString(a.Str("title"), b.Str("title"))
+	// Lists are ordered by Gramps ID, tags by name, collated for the locale
+	// with ties in handle order (api/resources/base.py:619-621,670).
+	if query.Get("handles") == "" && query.Get("gramps_id") == "" {
+		key, order := "gramps_id", collate.New(language.Und)
+		if kind == resource.Tags {
+			key = "name"
+		}
+		slices.SortFunc(result, func(a, b resource.Object) int {
+			return cmp.Or(order.CompareString(a.Str(key), b.Str(key)), strings.Compare(a.Str("handle"), b.Str("handle")))
 		})
 	}
 	if keys := query.Get("keys"); keys != "" {
@@ -289,7 +332,7 @@ func (s *Server) backlinks(kind resource.Type, handle string) map[string]any {
 
 // removeNoteReferences removes a deleted note from every owner's note lists,
 // leaving styled links, as the server's note deletion does (gramps-web-api
-// v3.23.1 resources/delete.py delete_note).
+// v3.26.1 api/resources/delete.py:268-359).
 func (s *Server) removeNoteReferences(handle string) []change {
 	changes := []change{}
 	for _, owner := range resource.Types {

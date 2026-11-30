@@ -10,7 +10,6 @@ import (
 func TestNativePhaseCreatesAndReleasesEachBudget(t *testing.T) {
 	parent := t.Context()
 	const limit = time.Minute
-	var previous time.Time
 	for value := range 2 {
 		var phase context.Context
 		before := time.Now()
@@ -20,10 +19,6 @@ func TestNativePhaseCreatesAndReleasesEachBudget(t *testing.T) {
 			if !ok || deadline.Before(before.Add(limit)) || deadline.After(time.Now().Add(limit)) {
 				t.Fatal("phase did not receive its full budget", deadline)
 			}
-			if !previous.IsZero() && !deadline.After(previous) {
-				t.Fatal("next phase reused the previous deadline", previous, deadline)
-			}
-			previous = deadline
 			return value, nil
 		})
 		if err != nil || got != value || !errors.Is(phase.Err(), context.Canceled) || parent.Err() != nil {

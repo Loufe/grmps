@@ -48,6 +48,9 @@ func TestNotesDeleteUnlinksEveryOwner(t *testing.T) {
 	if err != nil || !strings.Contains(out, `"verified":true`) || server.Record(resource.Notes, "n1") != nil || server.Record(resource.Notes, "n2") != nil {
 		t.Fatal("unlinked deletion", out, err)
 	}
+	if strings.Count(out, `"handle":"e1"`) != 1 {
+		t.Fatal("an owner both deletions changed was not reported once", out)
+	}
 	if event := server.Record(resource.Events, "e1"); !slices.Equal(event["note_list"].([]any), []any{"n5"}) {
 		t.Fatal("event kept a deleted note", event)
 	}

@@ -52,7 +52,7 @@ func TestStoredBatchRejectsUntrustedBatchResults(t *testing.T) {
 		name, body, total, message string
 	}{
 		{"unrequested", `[{"handle":"other"}]`, "1", "unrequested"},
-		{"repeated", `[{"handle":"a"},{"handle":"a"}]`, "2", "repeated handle"},
+		{"repeated", `[{"handle":"a"},{"handle":"a"}]`, "2", "repeated record"},
 		{"missing_handle", `[{}]`, "1", "needs a handle"},
 		{"null", `[null]`, "1", "null record"},
 		{"truncated", `[{"handle":"a"}]`, "2", "ended before"},
@@ -67,7 +67,7 @@ func TestStoredBatchRejectsUntrustedBatchResults(t *testing.T) {
 				testcheck.Check(t).Result(fmt.Fprint(w, body))
 			}))
 			defer server.Close()
-			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: grampsfake.Token}})
+			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -119,7 +119,7 @@ func TestStoredBatchDoesNotTreatPermissionFailureAsMissing(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"message":"Forbidden"}`))
 	}))
 	defer server.Close()
-	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: grampsfake.Token}})
+	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestStoredBatchOptionalOmissionsKeepNativePrivacySemantics(t *testing.T) {
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Tokens: gramps.Tokens{Access: grampsfake.Token}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
 	if records, err := resource.StoredBatch(t.Context(), client, resource.Sources, []string{"optional"}, []string{"optional"}, nil); err != nil || records["optional"] != nil || requests != 1 {
 		t.Fatal("optional native omission became an individual permission probe", records, requests, err)
 	}

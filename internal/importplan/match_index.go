@@ -3,6 +3,7 @@ package importplan
 import (
 	"context"
 	"fmt"
+	"github.com/Loufe/grmps/internal/output"
 	"maps"
 	"slices"
 	"strings"
@@ -11,7 +12,6 @@ import (
 	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
 type personHints struct {
@@ -24,7 +24,7 @@ type personHints struct {
 
 func hintsForPerson(s *collection.Snapshot, r collection.Record) personHints {
 	gender, _ := sourceGender(r)
-	hints := personHints{names: []personName{{display: r.Label, exact: normalized(r.Label), loose: looseName(r.Label)}}, years: map[string]int{}, dates: map[string]string{}, sex: schema.GenderNames[gender]}
+	hints := personHints{names: []personName{{display: r.Label, exact: normalized(r.Label), loose: looseName(r.Label)}}, years: map[string]int{}, dates: map[string]string{}, sex: output.GenderNames[gender]}
 	// The collection's vital dates, as its filters and person summaries use them.
 	for kind, event := range s.Vitals(&r) {
 		date, _, _ := convertDate(event.Date)
@@ -59,9 +59,9 @@ func hintsForPerson(s *collection.Snapshot, r collection.Record) personHints {
 // sourceGender converts a person's typed gender to a native gender code. A
 // source gender with no Gramps equivalent is unknown and reports false.
 func sourceGender(r collection.Record) (int, bool) {
-	code := slices.Index(schema.GenderNames, r.Person.Gender)
+	code := slices.Index(output.GenderNames, r.Person.Gender)
 	if code < 0 || r.Person.GenderUnmapped {
-		return slices.Index(schema.GenderNames, "unknown"), false
+		return slices.Index(output.GenderNames, "unknown"), false
 	}
 	return code, true
 }

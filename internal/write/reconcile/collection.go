@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 
 	"github.com/Loufe/grmps/internal/collection"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/importplan"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -37,6 +39,29 @@ type CollectionPreview struct {
 	IdentityDiagnostics []resource.IdentityDiagnostic `json:"identity_diagnostics,omitempty"`
 	CorrectionEffects   []importplan.CorrectionEffect `json:"correction_effects"`
 	Provenance          ProvenanceSummary             `json:"provenance"`
+}
+
+func (v CollectionPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(v.ApplyPreview)
+	p.Document(v.ReviewGroups)
+	p.Fields(output.Field("Source format", v.Provenance.Format), output.Field("Baseline records", v.Provenance.BaselineRecords),
+		output.Field("Mappings", len(v.Provenance.Mappings)), output.Field("Accepted omissions", len(v.Provenance.Omissions)))
+	if len(v.Issues) > 0 {
+		p.Section("Issues", len(v.Issues), func(p *output.Layout) {
+			for _, issue := range v.Issues {
+				p.Document(issue)
+			}
+		})
+	}
+	if len(v.CorrectionEffects) > 0 {
+		p.Section("Link corrections", len(v.CorrectionEffects), func(p *output.Layout) {
+			for _, correction := range v.CorrectionEffects {
+				p.Document(correction)
+			}
+		})
+	}
+	return p.Err()
 }
 
 // ProvenanceSummary is where an import plan's data came from, counting the baseline's records instead of listing them.

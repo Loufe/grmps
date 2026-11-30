@@ -24,7 +24,8 @@
       "env": {
         "GRAMPS_URL": "${user_config.url}",
         "GRAMPS_USERNAME": "${user_config.username}",
-        "GRAMPS_PASSWORD": "${user_config.password}"
+        "GRAMPS_PASSWORD": "${user_config.password}",
+        "GRAMPS_FOLDER": "${user_config.folder}"
       },
       "platform_overrides": {
         "win32": {
@@ -55,6 +56,12 @@
       "description": "Your Gramps Web password",
       "required": true,
       "sensitive": true
+    },
+    "folder": {
+      "type": "directory",
+      "title": "Folder for files",
+      "description": "The only folder where grmps may read and save files, such as a RootsMagic or GEDCOM file to read, backups and exports; use a folder for genealogy files only",
+      "required": false
     }
   }
 }

@@ -3,11 +3,13 @@ package cli
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/Loufe/grmps/internal/connect"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/lock"
@@ -61,7 +63,7 @@ func (a *app) reconcilePrepareCommand() *cobra.Command {
 	}
 	inputFlag(prepare, &options.input, "input", "JSON operation list, @FILE or @-")
 	requireFlags(prepare, "input")
-	fileFlag(prepare, &options.output, "output", "New private plan file (refuse overwrites)")
+	savedFileFlag(prepare, &options.output, "output", "New private plan file (refuse overwrites)")
 	requireFlags(prepare, "output")
 	checkPlanLimits(prepare)
 	return prepare
@@ -98,7 +100,7 @@ const reconcileRepairPrimaryExample = "  grmps reconcile repair-primary plan.jso
 
 func (a *app) reconcileRepairPrimaryCommand() *cobra.Command {
 	var options reconcilePrimaryRepairOptions
-	repair := pathArgument(&cobra.Command{
+	repair := savedArgument(&cobra.Command{
 		Use:     "repair-primary PLAN --step N",
 		Short:   "Restore a pending person's chosen birth and death events in a plan",
 		Long:    reconcileRepairPrimaryHelp,
@@ -109,7 +111,7 @@ func (a *app) reconcileRepairPrimaryCommand() *cobra.Command {
 				return reconcile.RepairPrimary(ctx, runtime, args[0], options.step, options.dryRun)
 			}, func(value reconcile.PrimaryRepair) error { return a.outputValue(cmd, value) })
 		},
-	}, 0, completeFile)
+	}, completeFile)
 	positiveIntFlag(repair, &options.step, "step", 0, "Pending person update number (1-based)")
 	requireFlags(repair, "step")
 	attachReviewFlags(repair, previewOnly, &options.dryRun, nil, "Verify live state and preview without changing the plan")
@@ -122,7 +124,7 @@ const reconcileApplyExample = "  grmps reconcile apply plan.json --progress"
 
 func (a *app) reconcileApplyCommand() *cobra.Command {
 	var options reconcile.Options
-	apply := pathArgument(&cobra.Command{
+	apply := savedArgument(&cobra.Command{
 		Annotations: map[string]string{"write": "true"},
 		Use:         "apply PLAN",
 		Short:       "Run or resume a saved plan, verifying and saving each completed record",
@@ -145,9 +147,9 @@ func (a *app) reconcileApplyCommand() *cobra.Command {
 			}
 			return a.outputWrite(cmd, result)
 		},
-	}, 0, completeFile)
+	}, completeFile)
 	attachReviewFlags(apply, previewOnly, &options.DryRun, nil, "Inspect remaining planned writes without contacting the server")
-	directoryFlag(apply, &options.StagingDirectory, "staging-dir", "Directory for immutable media snapshots (default: system temporary directory)")
+	pathFlag(apply, apply.Flags(), &options.StagingDirectory, "staging-dir", "Directory for immutable media snapshots (default: system temporary directory)", completeDirectory, pathSave)
 	batchSizeFlag(apply, &options.BatchSize, 10, "Create up to this many consecutive records per transaction (1-100); updates stay sequential")
 	checkPlanLimits(apply)
 	return apply
@@ -183,7 +185,7 @@ const reconcileRecoverMediaHelp = "Use only after finding on the server the medi
 const reconcileRecoverMediaExample = "  grmps reconcile recover-media plan.json PLACEHOLDER O0042"
 
 func (a *app) reconcileRecoverMediaCommand() *cobra.Command {
-	return pathArgument(&cobra.Command{
+	return savedArgument(&cobra.Command{
 		Use:     "recover-media PLAN PLACEHOLDER MEDIA_ID|HANDLE",
 		Short:   "Link an uncertain upload in a plan to the media record it created",
 		Long:    reconcileRecoverMediaHelp,
@@ -194,7 +196,7 @@ func (a *app) reconcileRecoverMediaCommand() *cobra.Command {
 				return reconcile.RecoverMedia(ctx, runtime, args[0], args[1], args[2])
 			}, func(plan planmodel.Reconciliation) error { return a.outputValue(cmd, reconcile.Details(plan, args[0])) })
 		},
-	}, 0, completeFile)
+	}, completeFile)
 }
 
 // runReconcilePrepare returns the new plan's preview, or a preview marked not ready when the plan exceeds its limits; nil means nothing to print.
@@ -224,6 +226,14 @@ type reconcileStatus struct {
 	reconcile.SavedStatus
 	WriteLock lock.Status `json:"write_lock"`
 	Plan      string      `json:"plan"`
+}
+
+func (r reconcileStatus) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Fields(output.Field("Plan", r.Plan))
+	p.Document(r.SavedStatus)
+	p.Document(r.WriteLock)
+	return p.Err()
 }
 
 func runReconcileStatus(ctx context.Context, path, lockPath string) (reconcileStatus, error) {

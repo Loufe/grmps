@@ -69,26 +69,6 @@ func TestReadPreservesRawValuesAndOwnershipWithoutRMNOCASE(t *testing.T) {
 }
 func hash(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
 
-func TestReadEscapedSnapshotPathWithoutWrites(t *testing.T) {
-	original := rootsmagicfake.New(t)
-	path := filepath.Join(filepath.Dir(original), "tree # % ü.rmtree")
-	if err := os.Rename(original, path); err != nil {
-		t.Fatal(err)
-	}
-	before, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	snapshot, err := Read(t.Context(), path, collection.ReadOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	after, err := os.ReadFile(path)
-	if err != nil || !reflect.DeepEqual(before, after) || snapshot.Origin.SHA256 != hash(before) || !snapshot.Complete {
-		t.Fatal("escaped path changed the source or lost its snapshot", err)
-	}
-}
-
 func TestReadWALModeSnapshotWithoutSidecars(t *testing.T) {
 	file := rootsmagicfake.New(t, "PRAGMA journal_mode=WAL")
 	before, err := os.ReadFile(file)

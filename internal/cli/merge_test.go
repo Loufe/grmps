@@ -17,6 +17,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
@@ -126,6 +127,17 @@ func TestEventMergeRefusesNativeVitalReselection(t *testing.T) {
 			if merges.Load() != 0 || preview["can_apply"] != !blocked || len(resource.List(preview["incoming"])) != 1 || blocked != strings.Contains(fmt.Sprint(preview["blockers"]), "would move person p's selected birth_ref_index") {
 				t.Fatal("incorrect or mutating event merge preview", preview)
 			}
+			// Removing the equivalent reference renumbers the later selections; a collapsed selection goes to the first Primary birth.
+			shifts := map[string]string{"renumbered": "[death_ref_index 2 1]", "selected-duplicate": "[birth_ref_index 1 0] [death_ref_index 2 1]", "reselected": "[birth_ref_index 2 0] [death_ref_index 3 2]"}[mode]
+			got := []string{}
+			for _, shift := range resource.List(preview["vital_shifts"]) {
+				if shift.Str("gramps_id") == "I1" {
+					got = append(got, fmt.Sprint([]any{shift["field"], shift["from"], shift["to"]}))
+				}
+			}
+			if strings.Join(got, " ") != shifts {
+				t.Fatal("event merge preview did not predict the selection indexes", got, preview["vital_shifts"])
+			}
 			out, _, err := execute(t, "", append(base, "events", "merge", "E1", "E2", "--expect", preview.Str("review_hash"))...)
 			if blocked {
 				if err == nil || merges.Load() != 0 || fake.Record(resource.Events, "e2") == nil {
@@ -142,30 +154,33 @@ func TestEventMergeRefusesNativeVitalReselection(t *testing.T) {
 
 func TestMergeExecutionRedirectsMetadataAndReportsUncertainResponses(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"success", "success-raw", "success-jq-error", "rejected", "lost-response", "bad-readback"} {
+	flags := map[string][]string{
+		"success-raw":        {"--result", "record"},
+		"success-jq-error":   {"--result", "record", "--jq", `error("stop")`, "--error-format", "json"},
+		"lost-response-text": {"--format", "text"},
+	}
+	for _, mode := range []string{"success", "success-raw", "success-jq-error", "rejected", "lost-response", "lost-response-text", "bad-readback"} {
 		t.Run(mode, func(t *testing.T) {
 			fake, base := recordServer(t)
 			fake.SeedJSON(t, "sources", `{"handle":"s1","gramps_id":"S1","title":"Register","note_list":[],"future":"keep"}`)
 			fake.SeedJSON(t, "sources", `{"handle":"s2","gramps_id":"S2","title":"Register","note_list":["n1"]}`)
 			fake.SeedJSON(t, "citations", `{"handle":"c1","gramps_id":"C1","source_handle":"s2","page":"42","future":9007199254740993}`)
 			fake.SeedJSON(t, "notes", `{"handle":"n1","gramps_id":"N1","type":"Research","text":{"string":"entry","tags":[{"name":"link","value":"gramps://Source/handle/s2","ranges":[[0,5]]}]}}`)
-			posts := installSourceMergeFixture(t, fake, mode)
+			posts := installSourceMergeFixture(t, fake, strings.TrimSuffix(mode, "-text"))
 			preview := executeImport(t, base, "sources", "merge", "S1", "S2", "--dry-run")
 			if preview["can_apply"] != true || !strings.Contains(fmt.Sprint(preview["incoming"]), "text.tags[0].value") || posts.Load() != 0 {
 				t.Fatal("bad preview", preview)
 			}
 			args := append(slices.Clone(base), "sources", "merge", "S1", "S2", "--expect", preview.Str("review_hash"))
-			if mode == "success-raw" || mode == "success-jq-error" {
-				args = append(args, "--result", "record")
-			}
-			if mode == "success-jq-error" {
-				args = append(args, "--jq", `error("stop")`, "--error-format", "json")
-			}
-			out, diagnostic, err := execute(t, "", args...)
+			out, diagnostic, err := execute(t, "", append(args, flags[mode]...)...)
 			if posts.Load() != 1 {
 				t.Fatal("merge was retried", posts.Load())
 			}
 			switch mode {
+			case "lost-response-text":
+				if err == nil || !strings.Contains(out, "Review hash: "+preview.Str("review_hash")) || !strings.Contains(out, "Recovery (") {
+					t.Fatal("failed merge lost text recovery details", out, err)
+				}
 			case "success-raw":
 				assertRawSourceMergeRecord(t, out, err)
 			case "success-jq-error":
@@ -200,9 +215,11 @@ func TestMergeRefusesMoreRecordChangesThanTheLimit(t *testing.T) {
 	fake.SeedJSON(t, "sources", `{"handle":"s1","gramps_id":"S1","title":"Register","note_list":[]}`)
 	fake.SeedJSON(t, "sources", `{"handle":"s2","gramps_id":"S2","title":"Register","note_list":[]}`)
 	fake.SeedJSON(t, "citations", `{"handle":"c1","gramps_id":"C1","source_handle":"s2","page":"42"}`)
+	// The merge never commits a citation of the survivor.
+	fake.SeedJSON(t, "citations", `{"handle":"c0","gramps_id":"C0","source_handle":"s1","page":"41"}`)
 	preview := executeImport(t, base, "sources", "merge", "S1", "S2", "--dry-run")
-	if preview.Str("record_changes") != "3" {
-		t.Fatal("merge preview did not count both candidates and the citation", preview)
+	if incoming := resource.List(preview["incoming"]); preview.Str("record_changes") != "3" || len(incoming) != 1 || incoming[0].Str("gramps_id") != "C1" {
+		t.Fatal("merge preview did not count both candidates and only the citation of the removed source", preview)
 	}
 	args := append(slices.Clone(base), "sources", "merge", "S1", "S2", "--expect", preview.Str("review_hash"), "--max-record-changes")
 	if _, _, err := execute(t, "", append(slices.Clone(args), "2")...); err == nil || !strings.Contains(err.Error(), "--max-record-changes 2") || posts.Load() != 0 {
@@ -219,7 +236,7 @@ func TestMergeRejectsStaleReviewAndUnacceptedDiscards(t *testing.T) {
 	fake.SeedJSON(t, "sources", `{"handle":"s1","gramps_id":"S1","title":"Keep"}`)
 	fake.SeedJSON(t, "sources", `{"handle":"s2","gramps_id":"S2","title":"Other"}`)
 	preview := executeImport(t, base, "sources", "merge", "S1", "S2", "--dry-run")
-	if preview["can_apply"] != false || fmt.Sprint(preview["discarded_fields"]) != "[title]" {
+	if discarded := resource.List(preview["discarded"]); preview["can_apply"] != false || len(discarded) != 1 || discarded[0].Str("field") != "title" {
 		t.Fatal(preview)
 	}
 	for _, args := range [][]string{{"sources", "merge", "S1", "S2"}, {"sources", "merge", "S1", "S2", "--accept-discard", "not-a-field"}, {"sources", "merge", "S1", "S1"}} {
@@ -275,9 +292,21 @@ func TestMergeReviewsFemaleGenderAndConflictingChildRelationships(t *testing.T) 
 	fake, base := recordServer(t)
 	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","gender":1,"primary_name":{"first_name":"A"}}`)
 	fake.SeedJSON(t, "people", `{"handle":"p2","gramps_id":"I2","gender":0,"primary_name":{"first_name":"B"}}`)
+	fake.SetMetadata(resource.Object{"database": map[string]any{"id": "fake-tree"}, "default_person": "p2", "gramps_webapi": map[string]any{"version": schema.OpenAPIVersion}})
 	preview := executeImport(t, base, "people", "merge", "I1", "I2", "--dry-run")
-	if fmt.Sprint(preview["discarded_fields"]) != "[gender]" {
+	if fmt.Sprint(preview["discarded"]) != "[map[field:gender kept:1 lost:0]]" {
 		t.Fatal("female gender silently discarded", preview)
+	}
+	// The removed person's ID becomes an attribute, its name an alternate name and the home person the survivor.
+	if carried := preview.Obj("carried"); fmt.Sprint(carried["attribute"]) != "map[type:Merged Gramps ID value:I2]" || carried["alternate_name"] != "B" || preview["home_person"] != true {
+		t.Fatal("person merge preview did not predict what the survivor gains", preview)
+	}
+	// A name equal to one the survivor has does not join its alternate names.
+	for _, handle := range []string{"p4", "p5"} {
+		fake.SeedJSON(t, "people", fmt.Sprintf(`{"handle":%q,"gramps_id":"I%s","primary_name":{"first_name":"Ada","surname_list":[{"surname":"Example","primary":true}]}}`, handle, handle[1:]))
+	}
+	if carried := executeImport(t, base, "people", "merge", "I4", "I5", "--dry-run").Obj("carried"); carried["alternate_name"] != nil {
+		t.Fatal("an equal name was predicted to join the alternate names", carried)
 	}
 	fake.SeedJSON(t, "people", `{"handle":"child","gramps_id":"I3","parent_family_list":["f1","f2"]}`)
 	fake.SeedJSON(t, "families", `{"handle":"f1","gramps_id":"F1","child_ref_list":[{"ref":"child","frel":"Birth","mrel":"Birth"}]}`)
@@ -378,25 +407,52 @@ func TestMergePreviewNamesReferencedRecordsByID(t *testing.T) {
 	fake.SeedJSON(t, "places", `{"handle":"pl1","gramps_id":"P1","name":{"value":"Example town"}}`)
 	fake.SeedJSON(t, "places", `{"handle":"pl2","gramps_id":"P2","name":{"value":"Other town"}}`)
 	fake.SeedJSON(t, "notes", `{"handle":"n1","gramps_id":"N1","text":{"string":"Kept"}}`)
+	fake.SeedJSON(t, "notes", `{"handle":"n2","gramps_id":"N2","text":{"string":"Carried"}}`)
+	fake.SeedJSON(t, "tags", `{"handle":"t1","name":"Checked"}`)
 	fake.SeedJSON(t, "events", `{"handle":"e1","gramps_id":"E1","type":"Residence","place":"pl1","note_list":["n1"]}`)
-	fake.SeedJSON(t, "events", `{"handle":"e2","gramps_id":"E2","type":"Residence","place":"pl2","note_list":["n1","gone"]}`)
+	fake.SeedJSON(t, "events", `{"handle":"e2","gramps_id":"E2","type":"Residence","place":"pl2","note_list":["n1","n2","gone"],"tag_list":["t1"],"attribute_list":[{"type":"Age","value":"30"}]}`)
 	preview := executeImport(t, base, "events", "merge", "E1", "E2", "--dry-run")
-	got := map[string]string{}
-	for _, change := range resource.List(preview["differences"]) {
-		got[change.Str("field")] = fmt.Sprintf("%v %v %v %v", change["from_id"], change["to_id"], change["from_ids"], change["to_ids"])
+	// The place is the survivor's, so the other's is lost; its notes the survivor lacks, its tag and its attributes join the survivor.
+	if fmt.Sprint(preview["discarded"]) != "[map[field:place kept:pl1 kept_id:P1 lost:pl2 lost_id:P2]]" {
+		t.Fatal(preview["discarded"])
 	}
-	if want := map[string]string{"place": "P1 P2 <nil> <nil>", "note_list": "<nil> <nil> [N1] [N1 <nil>]"}; fmt.Sprint(got) != fmt.Sprint(want) {
-		t.Fatal(got, preview["differences"])
+	if carried := preview.Obj("carried"); fmt.Sprint(carried["records"]) != "[map[field:note_list gramps_id:N2 handle:n2 type:note] map[field:note_list handle:gone type:note] map[field:tag_list handle:t1 name:Checked type:tag]]" || fmt.Sprint(carried["lists"]) != "[attribute_list]" {
+		t.Fatal(preview["carried"])
 	}
 	// An absent reference, such as a family's missing parent, names no record.
 	fake.SeedJSON(t, "events", `{"handle":"e3","gramps_id":"E3","type":"Residence","place":"","note_list":["n1"]}`)
 	preview = executeImport(t, base, "events", "merge", "E3", "E2", "--dry-run")
-	for _, change := range resource.List(preview["differences"]) {
-		if change.Str("field") == "place" && (change["from_id"] != nil || change["to_id"] != "P2") {
-			t.Fatal(change)
-		}
+	if discarded := resource.List(preview["discarded"]); len(discarded) != 1 || discarded[0]["kept_id"] != nil || discarded[0]["lost_id"] != "P2" {
+		t.Fatal(preview["discarded"])
+	}
+	preview = executeImport(t, base, "places", "merge", "P1", "P2", "--dry-run")
+	if preview.Obj("carried")["alternate_name"] != "Other town" {
+		t.Fatal("place merge preview did not move the other name to the alternate names", preview)
 	}
 	if len(mutations(fake.Requests())) != 0 {
 		t.Fatal("preview sent a write")
+	}
+}
+
+func TestMergePreviewReportsSurvivorValuesTheMergeReplaces(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, kind, survivor, other, want string
+	}{
+		{"a private other makes the survivor private", "notes", `"private":false,"text":{"string":"Same"}`, `"private":true,"text":{"string":"Same"}`, "[map[field:private from:false to:true]]"},
+		{"an Unknown family takes the other's type", "families", `"type":"Unknown"`, `"type":"Married"`, "[map[field:type from:Unknown to:Married]]"},
+		{"a citation takes the confidence further from Normal", "citations", `"confidence":2`, `"confidence":4`, "[map[field:confidence from:2 to:4]]"},
+		{"a merge that keeps these values reports none", "citations", `"confidence":1,"private":true`, `"confidence":3,"private":false`, "[]"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			fake, base := recordServer(t)
+			fake.SeedJSON(t, test.kind, `{"handle":"r1","gramps_id":"X1",`+test.survivor+`}`)
+			fake.SeedJSON(t, test.kind, `{"handle":"r2","gramps_id":"X2",`+test.other+`}`)
+			preview := executeImport(t, base, test.kind, "merge", "X1", "X2", "--dry-run")
+			if fmt.Sprint(preview["changed"]) != test.want || len(resource.List(preview["discarded"])) != 0 {
+				t.Fatal(preview["changed"], preview["discarded"])
+			}
+		})
 	}
 }

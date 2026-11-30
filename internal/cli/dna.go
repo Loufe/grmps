@@ -2,10 +2,11 @@ package cli
 
 import (
 	"context"
-	"encoding/json/jsontext"
+	"io"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/write"
@@ -96,7 +97,7 @@ func (a *app) dnaCommand() *cobra.Command {
 		cmd.Flags().StringVar(&options.Locale, "locale", "", "Translation code (2–5 characters)")
 		cmd.Flags().BoolVar(&options.IncludeRaw, "raw", false, "Include the stored note and SNP text")
 		if mode == "matches" {
-			countLimitFlag(cmd, &options.Limit, 0, "Maximum matches displayed in summary (0 means all)")
+			countLimitFlag(cmd, &options.Limit, "Maximum matches displayed in summary (0 means all)")
 		}
 		group.AddCommand(cmd)
 	}
@@ -153,7 +154,7 @@ func (a *app) dnaMatchCommand(action string) *cobra.Command {
 				if err != nil {
 					return write.Result{}, err
 				}
-				return dnaWriteValue(result)
+				return dnaWriteValue(result), nil
 			})
 		},
 	}
@@ -215,7 +216,7 @@ func (a *app) ydnaCommand(clear bool) *cobra.Command {
 				if err != nil {
 					return write.Result{}, err
 				}
-				return dnaWriteValue(result)
+				return dnaWriteValue(result), nil
 			})
 		},
 	}
@@ -233,11 +234,13 @@ func (a *app) ydnaCommand(clear bool) *cobra.Command {
 
 // dnaWriteValue reports validation with a preview or the person write, and
 // the native analysis read after execution, or why that read failed.
-func dnaWriteValue(result write.DNAResult) (write.Result, error) {
-	value := mutationValue(result.MutationResult, changedSummary)
-	document, err := encodeDocument(value.Value)
-	value.Value = dnaValue{Validation: result.Validation, Native: result.Native, NativeError: result.NativeError, Write: document}
-	return value, err
+func dnaWriteValue(result write.DNAResult) write.Result {
+	value := dnaValue{Validation: result.Validation, Native: result.Native, NativeError: result.NativeError}
+	if preview, ok := result.Preview.(write.StepsPreview); ok {
+		return write.Result{Value: dnaPreview{dnaValue: value, StepsPreview: preview}}
+	}
+	return write.Result{Value: dnaReceipt{dnaValue: value, mutationSummary: changedFields(result.MutationResult)},
+		Record: result.Raw(), Outcome: result.Outcome, Diff: result.Diff}
 }
 
 // dnaParsed is the server's reading of a segment table and grmps's analysis of the rows it kept.
@@ -247,10 +250,50 @@ type dnaParsed struct {
 	Analysis endpoint.DNAAnalysis `json:"analysis"`
 }
 
+func (r dnaParsed) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(r.Analysis)
+	endpoint.RenderDNASegments(p, r.Segments)
+	return p.Err()
+}
+
 // dnaValue adds input validation and the native analysis to a DNA write's preview or summary.
 type dnaValue struct {
-	Validation  any             `json:"validation"`
+	Validation  output.Text     `json:"validation"`
 	Native      resource.Object `json:"native,omitzero"`
 	NativeError string          `json:"native_error,omitempty"`
-	Write       jsontext.Value  `json:",embed"`
+}
+
+func (r dnaValue) renderText(p *output.Layout) {
+	if r.Validation != nil {
+		p.Document(r.Validation)
+	}
+	if len(r.Native) > 0 {
+		p.Document(endpoint.YDNAResultText(r.Native))
+	}
+	p.Fields(output.Field("Native analysis error", r.NativeError))
+}
+
+type dnaPreview struct {
+	dnaValue
+	write.StepsPreview
+}
+
+func (v dnaPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(v.StepsPreview)
+	v.renderText(p)
+	return p.Err()
+}
+
+type dnaReceipt struct {
+	dnaValue
+	mutationSummary
+}
+
+func (r dnaReceipt) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(r.mutationSummary)
+	r.renderText(p)
+	return p.Err()
 }

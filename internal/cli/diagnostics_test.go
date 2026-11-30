@@ -69,8 +69,8 @@ func TestJSONDiagnosticsAndFinalErrorAreSeparateObjects(t *testing.T) {
 			requests++
 		case "stats":
 			stats++
-			if line.Str("requests") != "2" {
-				t.Fatal("request summary disagrees with ID/handle reads", line)
+			if line.Str("requests") != "3" {
+				t.Fatal("request summary disagrees with the version read and ID/handle reads", line)
 			}
 		}
 		if line.Obj("error") != nil {
@@ -80,7 +80,7 @@ func TestJSONDiagnosticsAndFinalErrorAreSeparateObjects(t *testing.T) {
 			failures++
 		}
 	}
-	if scanner.Err() != nil || requests != 2 || stats != 1 || failures != 1 {
+	if scanner.Err() != nil || requests != 3 || stats != 1 || failures != 1 {
 		t.Fatalf("missing diagnostic or duplicated final error: %s", notices)
 	}
 }
@@ -148,6 +148,9 @@ func TestVerboseCountsLoginAndKeepsJSONNoticesFreeOfSecrets(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.Method != "POST" || r.URL.Path != "/api/token/" {
 			t.Error("unexpected login request", r.Method, r.URL.Path)
 		}
@@ -174,19 +177,19 @@ func TestVerboseCountsLoginAndKeepsJSONNoticesFreeOfSecrets(t *testing.T) {
 		switch line.Str("diagnostic") {
 		case "request":
 			requests++
-			if line.Str("path") != "/api/token/" || line.Str("status") != "200" {
+			if (line.Str("path") != "/api/token/" && line.Str("path") != "/api/metadata/server/") || line.Str("status") != "200" {
 				t.Fatal("incorrect login request metric", line)
 			}
 		case "stats":
 			summaries++
-			if line.Str("requests") != "1" {
+			if line.Str("requests") != "2" {
 				t.Fatal("login was omitted from request totals", line)
 			}
 		case "notice":
 			completions++
 		}
 	}
-	if scanner.Err() != nil || requests != 1 || summaries != 1 || completions != 1 {
+	if scanner.Err() != nil || requests != 2 || summaries != 1 || completions != 1 {
 		t.Fatal("missing login diagnostics", notices)
 	}
 }

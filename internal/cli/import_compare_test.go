@@ -262,6 +262,8 @@ func TestImportDiffAdditionAndLiveOnlyChangesNeedNoSourceAcknowledgment(t *testi
 	if change["review_required"] != false || len(resource.List(change["target_changes"])) == 0 || len(mutations(fake.Requests()[before:])) != 0 {
 		t.Fatal("live-only edit was blocked or overwritten", change)
 	}
+	commandText(t, base, []string{"import", "diff", branch, "--mapping", prior},
+		"Source changes", "person:1", "live changed", "Target field changes", "Researched Alice")
 	second, _ := importFixture(t, rootsmagicfake.TreeShareSupportingFixture, `INSERT INTO FactTypeTable VALUES(3,'Census');
 INSERT INTO EventTable VALUES(10,3,0,1,8,0,'D.+19200000..+00000000..',0,'New census','');`)
 	diff = executeImport(t, base, "import", "diff", second, "--mapping", prior)

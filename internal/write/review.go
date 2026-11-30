@@ -6,6 +6,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 )
 
@@ -95,7 +96,7 @@ func (flow ReviewFlow[P, R]) Run(ctx context.Context, runtime Runtime, review Re
 // PreviewedPlan is a reviewed plan with a dry-run preview, a document like Result.Value, that shows the plan's hash.
 type PreviewedPlan interface {
 	ReviewHash() (string, error)
-	Preview(hash string) any
+	Preview(hash string) output.Text
 }
 
 // PreviewHead begins every dry-run preview. ReviewHash is the value apply's --expect takes.

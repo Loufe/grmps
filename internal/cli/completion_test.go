@@ -232,7 +232,7 @@ func TestOfflineAtFileCompletion(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "folder with spaces", "nested record.json"), nil, 0000); err != nil {
 		t.Fatal(err)
 	}
-	for _, flag := range []string{"input", "options", "data", "text", "filter-rules", "where", "bounds", "match"} {
+	for _, flag := range []string{"input", "options", "data", "text", "filter-rules", "bounds", "match"} {
 		var args []string
 		switch flag {
 		case "options":
@@ -243,8 +243,6 @@ func TestOfflineAtFileCompletion(t *testing.T) {
 			args = []string{"notes", "create"}
 		case "filter-rules":
 			args = []string{"people", "list"}
-		case "where":
-			args = []string{"people", "query"}
 		case "bounds":
 			args = []string{"maps", "media", "edit", "O1"}
 		case "match":

@@ -36,6 +36,9 @@ func TestTokenImportVerifiedTreeAccountAndSecretHandling(t *testing.T) {
 		if r.Header.Get("Authorization") != "Bearer "+token {
 			t.Error("incorrect token")
 		}
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		switch r.URL.Path {
 		case "/api/users/-/":
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"name":"Alice","role":4}`))
@@ -106,6 +109,9 @@ func TestLoginTreeRequiresMatchingTokenClaim(t *testing.T) {
 	cleanEnvironment(t)
 	token := setupJWT("tree-two")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		switch r.URL.Path {
 		case "/api/token/":
 			testcheck.Check(t).Result(fmt.Fprintf(w, `{"access_token":%q,"refresh_token":"refresh"}`, token))

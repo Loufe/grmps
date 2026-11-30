@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/gramps"
@@ -13,6 +14,17 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/schema"
 )
+
+// RoleNames lists the native role IDs starting at -2.
+var RoleNames = []string{"unconfirmed", "disabled", "guest", "member", "contributor", "editor", "owner", "admin"}
+
+func RoleName(code string) string {
+	role, err := strconv.Atoi(code)
+	if err != nil || role < -2 || role >= len(RoleNames)-2 || strconv.Itoa(role) != code {
+		return ""
+	}
+	return RoleNames[role+2]
+}
 
 var ServerConfigKeys = []string{"EMAIL_HOST", "EMAIL_PORT", "EMAIL_HOST_USER", "EMAIL_HOST_PASSWORD", "DEFAULT_FROM_EMAIL", "BASE_URL", "FRONTEND_URL"}
 
@@ -128,7 +140,7 @@ func AdminList(ctx context.Context, client *gramps.Client, options AdminListOpti
 	for i, r := range records {
 		records[i] = AdminRedact(kind, "", r)
 	}
-	return resource.CompleteListing(records), nil
+	return adminRecords{Listing: resource.CompleteListing(records), kind: kind}, nil
 }
 
 func SecretKey(key string) bool {

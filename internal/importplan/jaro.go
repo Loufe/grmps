@@ -39,7 +39,9 @@ func jaroWinklerSimilarity(a, b string) float32 {
 	for prefix < min(4, len(left), len(right)) && left[prefix] == right[prefix] {
 		prefix++
 	}
-	return score + 0.1*float32(prefix)*(1-score)
+	// The conversion rounds the product before the sum, as the historical
+	// scores did; without it arm64 fuses the two into one multiply-add.
+	return score + float32(0.1*float32(prefix)*(1-score))
 }
 
 func jaroSimilarity(left, right []rune) float32 {

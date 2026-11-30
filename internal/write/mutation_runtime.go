@@ -1,11 +1,7 @@
 package write
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"fmt"
-	"strconv"
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/planmodel"
@@ -36,7 +32,7 @@ func (runtime Runtime) ApplyMutationPlan(ctx context.Context, plan MutationPlan,
 	result := plan.Result
 	if dryRun {
 		var err error
-		result.Preview, err = Preview(plan.Steps)
+		result.Preview, err = PreviewPlanned(plan.Steps, nil, "")
 		return result, err
 	}
 	execution, err := runtime.Execute(ctx, plan.Steps)
@@ -53,12 +49,8 @@ func (runtime Runtime) ApplyReviewedMutation(ctx context.Context, review Review,
 		Prepare: prepare,
 		Stale:   stale,
 		Preview: func(plan MutationPlan, hash string) (MutationResult, error) {
-			preview, err := Preview(plan.Steps)
-			if err != nil {
-				return MutationResult{}, err
-			}
-			preview.ReviewHash, preview.Record = hash, plan.Result.Record
-			return MutationResult{Preview: preview}, nil
+			preview, err := PreviewPlanned(plan.Steps, plan.Result.Record, hash)
+			return MutationResult{Preview: preview}, err
 		},
 		Send: func(ctx context.Context, session *Session, plan MutationPlan) (MutationResult, error) {
 			execution, err := session.Execute(ctx, plan.Steps)
@@ -72,27 +64,20 @@ func (runtime Runtime) ApplyReviewedMutation(ctx context.Context, review Review,
 
 // MutationReviewHash binds a review to the native tree and complete record
 // snapshots. Resource types contain callbacks and must not be serialized.
-// Handles chosen for created records are replaced by their step positions,
-// so preparing the same plan again yields the same hash.
+// Created records are named as PreviewPlanned names them, so preparing the same
+// plan again yields the same hash.
 func MutationReviewHash(ctx context.Context, client *gramps.Client, plan MutationPlan) (string, error) {
 	server, tree, err := endpoint.Binding(ctx, client)
 	if err != nil {
 		return "", err
 	}
-	steps := make([]resource.Object, 0, len(plan.Steps))
-	created := map[string]string{}
-	for i, step := range plan.Steps {
-		steps = append(steps, resource.Object{"type": step.Type.Name, "before": step.Before, "after": step.After})
-		if step.Before == nil {
-			created[step.After.Str("handle")] = fmt.Sprintf("created:%d", i)
-		}
-	}
-	body, err := resource.Encode(resource.Object{"server": server, "tree": tree, "record": plan.Result.Record, "steps": steps})
+	named, record, err := nameCreated(plan.Steps, plan.Result.Record)
 	if err != nil {
 		return "", err
 	}
-	for handle, placeholder := range created {
-		body = bytes.ReplaceAll(body, []byte(strconv.Quote(handle)), []byte(strconv.Quote(placeholder)))
+	steps := make([]resource.Object, 0, len(named))
+	for _, step := range named {
+		steps = append(steps, resource.Object{"type": step.Type.Name, "before": step.Before, "after": step.After})
 	}
-	return planmodel.Hash(json.RawMessage(body))
+	return planmodel.Hash(resource.Object{"server": server, "tree": tree, "record": record, "steps": steps})
 }

@@ -342,6 +342,7 @@ func (l *Reader) referenceLinks(ctx context.Context, kind resource.Type, handle 
 
 // RecordView is a family, event, place, citation or media research view: the sections the view read and how complete each is, followed by the record's summary, which keeps record fields such as date_native, an event's place, a citation's source and a media original. A family's summary keeps only its identity, parent handles, relationship and privacy; its sections replace the rest.
 type RecordView struct {
+	kind             resource.Type
 	Summary          resource.Object                         `json:",embed"`
 	Attributes       *resource.Listing[AttributeView]        `json:"attributes,omitempty"`
 	Evidence         *resource.Listing[resource.Object]      `json:"evidence,omitempty"`
@@ -366,7 +367,7 @@ func Details(ctx context.Context, lookup *Reader, kind resource.Type, record res
 	if err := Validate(kind, lookup.view); err != nil {
 		return RecordView{}, err
 	}
-	var view RecordView
+	view := RecordView{kind: kind}
 	// Top-level attributes, evidence and notes count against the native
 	// lists; a family's were bounded before reading, so it keeps their totals.
 	totals := map[string]int{"attributes": len(resource.List(record["attribute_list"])), "evidence": len(resource.HandleValues(record, "citation_list")), "notes": len(resource.HandleValues(record, "note_list"))}

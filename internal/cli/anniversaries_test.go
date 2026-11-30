@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,6 +28,9 @@ func TestCalendarCredentialSurvivesReadbackFailureAndNeverLeaks(t *testing.T) {
 	active, writes := false, 0
 	secret := "synthetic-calendar-secret"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		mu.Lock()
 		defer mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -142,6 +146,9 @@ func TestAnniversaryExportWritesTheNativeCalendarUnchanged(t *testing.T) {
 	secret := "synthetic-calendar-secret"
 	calendar := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:e1@one.anniversaries.gramps-web\r\nDTSTART;VALUE=DATE:19000229\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:" + strings.Repeat("Ä", 100) + "\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:e2@one.anniversaries.gramps-web\r\nDTSTART;VALUE=DATE:19701010\r\nRRULE:FREQ=YEARLY\r\nSUMMARY:Birth of Example\\, Alex\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		switch r.URL.Path {
 		case "/api/users/-/":
 			w.Header().Set("Content-Type", "application/json")
@@ -190,6 +197,9 @@ func TestAnniversaryGenerationsAreCheckedByTheServer(t *testing.T) {
 	cleanEnvironment(t)
 	secret := "synthetic-calendar-secret"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/users/-/":
@@ -224,5 +234,69 @@ func TestAnniversaryExportRefusesAnEmptyOutputBeforeAnyRequest(t *testing.T) {
 	}
 	if len(fake.Requests()) != 0 {
 		t.Fatal("empty anniversary output reached the server", fake.Requests())
+	}
+}
+
+func TestAnniversaryExportSendsFeedOptionsOnlyWhenSet(t *testing.T) {
+	t.Parallel()
+	cleanEnvironment(t)
+	secret := "synthetic-calendar-secret"
+	var seen url.Values
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
+		switch r.URL.Path {
+		case "/api/users/-/":
+			w.Header().Set("Content-Type", "application/json")
+			testcheck.Check(t).Result(fmt.Fprint(w, `{"name":"Alice","tree":"one"}`))
+		case "/api/anniversaries.ics":
+			seen = r.URL.Query()
+			w.Header().Set("Content-Type", "text/calendar")
+			testcheck.Check(t).Result(fmt.Fprint(w, "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"))
+		default:
+			t.Errorf("unexpected calendar request %s", r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer server.Close()
+	setEnv(t, "GRAMPS_TOKEN", "opaque")
+	base := []string{"--url", server.URL, "--config", filepath.Join(t.TempDir(), "session.json")}
+	export := func(args ...string) error {
+		args = append(append(slices.Clone(base), "anniversaries", "export", "--token", "@-", "--output", filepath.Join(t.TempDir(), "calendar.ics")), args...)
+		_, _, err := execute(t, savedCalendarCredential(t, server.URL, secret), args...)
+		return err
+	}
+	if err := export(); err != nil || len(seen) != 2 {
+		t.Fatal("defaults sent more than the token and depth", seen, err)
+	}
+	rules := `{"rules":[{"name":"HasType","values":["Birth"]}]}`
+	err := export("--include-deceased", "--all-roles", "--filter", "Births", "--person-filter", "Family", "--locale", "fr", "--date-format", "0")
+	if err != nil || seen.Get("living_only") != "false" || seen.Get("primary_participants_only") != "false" || seen.Get("filter") != "Births" || seen.Get("person_filter") != "Family" || seen.Get("locale") != "fr" || seen.Get("date_format") != "0" || seen.Has("rules") || seen.Has("person_rules") {
+		t.Fatal("feed options did not reach the request", seen, err)
+	}
+	if err := export("--rules", rules, "--person-rules", rules); err != nil || !strings.Contains(seen.Get("rules"), "HasType") || !strings.Contains(seen.Get("person_rules"), "HasType") || seen.Has("living_only") || seen.Has("filter") {
+		t.Fatal("inline rules did not reach the request", seen, err)
+	}
+	if err := export("--filter", "Births", "--rules", rules); err == nil {
+		t.Fatal("a saved filter and inline rules were both accepted")
+	}
+}
+
+func TestCalendarTokenStatusText(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	const secret = "synthetic-calendar-token"
+	fake.Override("/", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		if r.URL.Path != "/api/"+endpoint.CalendarTokenPath {
+			next(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		testcheck.Check(t).Result(fmt.Fprintf(w, `{"active":true,"token":%q}`, secret))
+	})
+	text, diag, err := execute(t, "", append(base, "anniversaries", "token", "status", "--format", "text")...)
+	if err != nil || !strings.Contains(text, "Active:") || !strings.Contains(text, "true") || strings.Contains(text+diag, secret) {
+		t.Fatalf("calendar status did not report only token metadata: %q %q %v", text, diag, err)
 	}
 }

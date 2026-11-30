@@ -124,7 +124,7 @@ func (a *app) bookmarksExportCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&tree, "tree", "", "Require this tree ID and key the file by it")
-	fileFlag(cmd, &output, "output", "New browser bookmark JSON file; refuse overwrites")
+	savedFileFlag(cmd, &output, "output", "New browser bookmark JSON file; refuse overwrites")
 	requireFlags(cmd, "tree")
 	requireFlags(cmd, "output")
 	return cmd

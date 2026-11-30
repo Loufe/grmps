@@ -9,7 +9,7 @@ import (
 
 // pendingMediaUploadSteps uses resolved owners and the actual resume handle.
 // For a new original, the placeholder represents the server's empty metadata
-// (gramps-web-api v3.23.1 resources/media.py:89-99); its filename attribute
+// (gramps-web-api v3.26.1 api/resources/media.py:96-106); its filename attribute
 // always requires the metadata PUT after the upload's initial creation.
 func pendingMediaUploadSteps(o UploadOptions, plan mediaUploadPlan) ([]write.Step, error) {
 	before := plan.before

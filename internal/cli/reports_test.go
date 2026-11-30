@@ -69,6 +69,9 @@ func TestReportRejectsUnsupportedOptionsBeforeDispatch(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.Method != "GET" {
 			t.Error("invalid option dispatched a report")
 		}
@@ -91,6 +94,9 @@ func reportArtifactServer(t *testing.T, mode string) (*httptest.Server, *atomic.
 	var posts, downloads atomic.Int32
 	artifact := map[string]any{"file_name": "file.pdf", "file_type": ".pdf", "url": "/api/reports/summary/file/processed/file.pdf"}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		var err error
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/reports/summary":

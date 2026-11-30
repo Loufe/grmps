@@ -36,6 +36,9 @@ func newSavedFilterServer(t *testing.T) (*savedFilterServer, []string) {
 	sessionPath := filepath.Join(t.TempDir(), "session.json")
 	state.lockPath = testSharedWriteLockPath(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		state.mu.Lock()
 		defer state.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
@@ -170,11 +173,11 @@ func TestSavedFilterCLIReadbackNoopsAndReviewedCascade(t *testing.T) {
 
 func TestSavedFilterConflictChecksAndFailureRecovery(t *testing.T) {
 	t.Parallel()
-	for _, mode := range []string{"changed", "lost response", "bad readback", "permission", "multi-tree"} {
+	for _, mode := range []string{"changed", "lost response", "lost response text", "bad readback", "permission", "multi-tree"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := newSavedFilterServer(t)
 			args := confirmedArgs(t, base, "filters", "create", "people", "Research", "--filter-rules", `{"rules":[{"name":"MatchIdOf","values":["I1"]}]}`, "--error-format", "json")
-			state.mode = mode
+			state.mode = strings.TrimSuffix(mode, " text")
 			if mode == "changed" {
 				state.mu.Lock()
 				state.catalog.Obj("people")["future"] = "changed after review"
@@ -186,6 +189,9 @@ func TestSavedFilterConflictChecksAndFailureRecovery(t *testing.T) {
 			case "multi-tree":
 				state.reject = 405
 			}
+			if mode == "lost response text" {
+				args = append(args, "--format", "text")
+			}
 			out, diagnostic, err := execute(t, "", append(base, args...)...)
 			if err == nil {
 				t.Fatal("failure accepted", mode, out)
@@ -193,6 +199,12 @@ func TestSavedFilterConflictChecksAndFailureRecovery(t *testing.T) {
 			if mode == "changed" {
 				if state.writes != 0 || !strings.Contains(err.Error(), "changed") {
 					t.Fatal("stale catalog wrote", state.writes, err)
+				}
+				return
+			}
+			if mode == "lost response text" {
+				if state.writes != 1 || !strings.Contains(out, "Intended change: people Research") || !strings.Contains(out, "Recovery (") {
+					t.Fatal("saved filter failure lost its intended change or recovery instructions", out)
 				}
 				return
 			}

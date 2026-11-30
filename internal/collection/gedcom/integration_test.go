@@ -97,15 +97,15 @@ func TestIntegrationDatesSupportYearFilters(t *testing.T) {
 				birth, death int
 				want         string
 			}{{1900, 0, "person:@I1@"}, {0, 1980, "person:@I1@"}, {1900, 1980, "person:@I1@"}, {1901, 0, "person:@I2@"}} {
-				page, err := s.People(context.Background(), collection.PeopleOptions{Page: 1, PageSize: 10, All: true, Full: true, BirthYear: tc.birth, DeathYear: tc.death})
+				people, err := s.People(context.Background(), collection.PeopleOptions{BirthYear: tc.birth, DeathYear: tc.death})
 				if err != nil {
 					t.Fatal(err)
 				}
-				if page.Total != 1 || page.Count != 1 || len(page.Records) != 1 {
-					t.Errorf("birth %d death %d: got %+v, want exactly %s", tc.birth, tc.death, page, tc.want)
+				if len(people) != 1 {
+					t.Errorf("birth %d death %d: got %+v, want exactly %s", tc.birth, tc.death, people, tc.want)
 					continue
 				}
-				if got := page.Records[0].(collection.Record).Ref; got != tc.want {
+				if got := people[0].Ref; got != tc.want {
 					t.Errorf("filtered person = %s, want %s", got, tc.want)
 				}
 			}
@@ -221,12 +221,12 @@ func TestIntegrationForwardReferencesKeepEvidenceOwners(t *testing.T) {
 // GEDCOM 7 permits a record without an xref when nothing points to it.
 func TestIntegrationGEDCOM7UnreferencedRecordsNeedNoXRef(t *testing.T) {
 	s := integrationRead(t, "7.0", "0 INDI\n1 NAME Alex /Example/\n0 INDI\n1 NAME Pat /Example/\n0 SOUR\n1 TITL Unreferenced register\n")
-	page, err := s.People(context.Background(), collection.PeopleOptions{Page: 1, PageSize: 10, All: true})
+	people, err := s.People(context.Background(), collection.PeopleOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if page.Total != 2 {
-		t.Errorf("unreferenced people were omitted: %+v", page)
+	if len(people) != 2 {
+		t.Errorf("unreferenced people were omitted: %+v", people)
 	}
 	sources := 0
 	for _, record := range s.Records {

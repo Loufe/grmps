@@ -260,7 +260,7 @@ func MatchCollection(ctx context.Context, client *gramps.Client, b collection.Bu
 			return m, err
 		}
 	}
-	live, err := resource.ReadCollection(ctx, client, "people/", url.Values{"pagesize": {"500"}, "keys": {"handle,gramps_id,gender,primary_name,alternate_names,attribute_list,event_ref_list,birth_ref_index,death_ref_index"}})
+	live, err := resource.ReadCollection(ctx, client, "people/", url.Values{"keys": {"handle,gramps_id,gender,primary_name,alternate_names,attribute_list,event_ref_list,birth_ref_index,death_ref_index"}}, 500)
 	if err != nil {
 		return m, err
 	}

@@ -236,7 +236,7 @@ type catalogEvidence struct {
 
 func readSupportingCatalog(ctx context.Context, client *gramps.Client, kind planmodel.Kind) (supportingCatalog, error) {
 	keys := map[string]string{"source": "handle,title,author,pubinfo", "place": "handle,title,name,alt_names,placeref_list", "event": "handle,type,date,description,place"}[string(kind)]
-	page, err := resource.ReadCollection(ctx, client, kind.Type().Name+"/", url.Values{"pagesize": {"500"}, "keys": {keys}})
+	page, err := resource.ReadCollection(ctx, client, kind.Type().Name+"/", url.Values{"keys": {keys}}, 500)
 	if err != nil {
 		return supportingCatalog{}, err
 	}

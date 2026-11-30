@@ -21,8 +21,8 @@ func CheckPersonWrite(ctx context.Context, lookup *resource.Lookup, after resour
 	return nil
 }
 
-// Typed person PUT recomputes vital indexes (gramps-web-api 3.23.1
-// api/resources/util.py:1836-1837; see the person-primary-events server gap).
+// Typed person PUT recomputes vital indexes (gramps-web-api 3.26.1
+// api/resources/util.py:1869-1870; see the person-primary-events server gap).
 // Refuse a write that cannot retain the reviewed choices, including an unset
 // choice; never change evidence roles.
 func personPUTChangesVitals(ctx context.Context, lookup *resource.Lookup, person resource.Object) (bool, error) {

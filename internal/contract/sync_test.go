@@ -40,7 +40,7 @@ func TestNativeDesktopTransactionSyncContract(t *testing.T) {
 	if result["verified"] != true || result.Obj("result").Obj("verification")["records_match_transactions"] != true || s.stored(t, resource.People, person.Str("handle")).Obj("primary_name").Str("first_name") != "After synchronization" {
 		t.Fatal("synchronization unverified", result)
 	}
-	changes := s.command(t, "", "sync", "changes", "--after-id", baseline, "--limit", "0", "--page-size", "1")
+	changes := s.command(t, "", "sync", "changes", "--after-id", baseline, "--all", "--page-size", "1")
 	if changes["complete"] != true || changes.Str("baseline_candidate") != result.Obj("result").Obj("verification").Str("baseline_after") || changes.Str("count") != "1" {
 		t.Fatal("native sync change interval incorrect", changes)
 	}

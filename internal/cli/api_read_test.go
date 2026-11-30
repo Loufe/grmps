@@ -25,6 +25,9 @@ func TestAPIQueryReadsDuringWriteAndRetainsReadResults(t *testing.T) {
 	requests := 0
 	response := `{"items":[{"handle":"p","gramps_id":"I1"}],"next_after":null}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		if r.Method != "POST" || !strings.HasSuffix(r.URL.Path, "/query/") {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -71,6 +74,9 @@ func TestAPIQueryFailureHasNoUncertainMutationReceipt(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		requests++
 		w.WriteHeader(http.StatusServiceUnavailable)
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"message":"query unavailable"}`))
@@ -98,6 +104,9 @@ func TestRunAPIReadReturnsExactResponseBytes(t *testing.T) {
 	t.Parallel()
 	const response = "{\"b\": 1,  \"a\":[]}\n"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serveServerVersion(t, w, r) {
+			return
+		}
 		if r.Method != "GET" || r.URL.Path != "/api/metadata/" || r.URL.Query().Get("locale") != "fr" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL)
 		}

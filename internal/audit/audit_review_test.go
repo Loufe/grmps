@@ -23,20 +23,32 @@ func TestAuditNamesCheckAlternatesAndEmbeddedVariants(t *testing.T) {
 	auditSeed(t, d, resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Edith J.*","surname_list":[{"surname":"Sample"}]},"alternate_names":[{"first_name":"Edie*","surname_list":[{"surname":"Sample"}]},{"first_name":"Edith","surname_list":[{"surname":"Sample"}]}]}`)
 	auditSeed(t, d, resource.People, `{"handle":"p2","gramps_id":"I2","primary_name":{"first_name":"Eleanor \"Nell\"","surname_list":[{"surname":"Example"}]},"alternate_names":[{"first_name":"Ellen","surname_list":[{"surname":"Carter (Karter)"}]}]}`)
 	auditSeed(t, d, resource.People, `{"handle":"p3","gramps_id":"I3","primary_name":{"first_name":"Sean","surname_list":[{"surname":"O'Example"}]}}`)
+	auditSeed(t, d, resource.People, `{"handle":"p4","gramps_id":"I4","primary_name":{"first_name":"Walter +","surname_list":[{"surname":"Example"}]},"alternate_names":[{"first_name":"+Walter"},{"first_name":"Walter","surname_list":[{"surname":"Example+"}]},{"first_name":"Walter","call":"Walt†"},{"first_name":"* Walter"},{"first_name":"Walter","surname_list":[{"prefix":"+de","surname":"Example"}]},{"first_name":"Walter","suffix":"✞"}]}`)
+	auditSeed(t, d, resource.People, `{"handle":"p5","gramps_id":"I5","primary_name":{"first_name":"J.","surname_list":[{"surname":"Smith-Jones"}]}}`)
 	result := auditReport(t, d, "person-name-marker", "person-name-embedded")
-	markers := auditFindings(result, "person-name-marker")
-	if len(markers) != 2 {
-		t.Fatalf("alternate asterisk missed or extra marker: %#v", markers)
-	}
-	paths := []string{}
-	for _, finding := range markers {
-		paths = append(paths, resource.List(finding["records"])[0].Str("path"))
-		if path := resource.List(finding["records"])[0].Str("path"); path == "alternate_names[0]" && !strings.HasPrefix(finding.Obj("details").Str("selector"), "sha256:") {
+	markers := map[string]resource.Object{}
+	for _, finding := range auditFindings(result, "person-name-marker") {
+		record := resource.List(finding["records"])[0]
+		markers[record.Str("gramps_id")+" "+record.Str("path")] = finding.Obj("details").Obj("fields")
+		if record.Str("path") != "primary_name" && !strings.HasPrefix(finding.Obj("details").Str("selector"), "sha256:") {
 			t.Fatal("alternate finding lacks an item selector", finding)
 		}
 	}
-	if strings.Join(paths, ",") != "alternate_names[0],primary_name" && strings.Join(paths, ",") != "primary_name,alternate_names[0]" {
-		t.Fatal(paths)
+	want := map[string]resource.Object{
+		"I1 primary_name": {"first_name": "Edith J.*"}, "I1 alternate_names[0]": {"first_name": "Edie*"},
+		"I4 primary_name": {"first_name": "Walter +"}, "I4 alternate_names[0]": {"first_name": "+Walter"},
+		"I4 alternate_names[1]": {"surname_list[0].surname": "Example+"}, "I4 alternate_names[2]": {"call": "Walt†"},
+		"I4 alternate_names[3]": {"first_name": "* Walter"}, "I4 alternate_names[4]": {"surname_list[0].prefix": "+de"}, "I4 alternate_names[5]": {"suffix": "✞"},
+	}
+	if len(markers) != len(want) {
+		t.Fatalf("a marker was missed or another name flagged: %#v", markers)
+	}
+	for key, fields := range want {
+		for field, value := range fields {
+			if len(markers[key]) != 1 || markers[key].Str(field) != value {
+				t.Fatal(key, markers[key])
+			}
+		}
 	}
 	embedded := auditFindings(result, "person-name-embedded")
 	if len(embedded) != 2 {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"net/url"
 	"reflect"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -230,7 +232,24 @@ type savedFilterPreview struct {
 	CanApply  bool            `json:"can_apply"`
 }
 
-func (plan SavedFilterPlan) Preview(hash string) any {
+func (v savedFilterPreview) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Saved filter:", v.Namespace, v.Name)
+	p.Fields(output.Field("Action", v.Action), output.Field("Can apply", v.CanApply), output.Field("Changes planned", v.Changed))
+	p.Document(planmodel.RecordDiff{Changes: resource.Changes(v.Before, v.After)})
+	renderRemovedFilters(p, v.Removed)
+	if len(v.Blockers) > 0 {
+		p.Section("Blockers", len(v.Blockers), func(p *output.Layout) {
+			for _, blocker := range v.Blockers {
+				p.Line(blocker)
+			}
+		})
+	}
+	v.RenderText(p)
+	return p.Err()
+}
+
+func (plan SavedFilterPlan) Preview(hash string) output.Text {
 	return savedFilterPreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Namespace: plan.Namespace, Name: plan.Name, Action: plan.Action, Changed: plan.Changed, Before: plan.Before, After: plan.After, Removed: plan.Removed, Blockers: plan.Blockers, CanApply: len(plan.Blockers) == 0}
 }
 
@@ -242,10 +261,36 @@ type savedFilterValue struct {
 	Removed   []RemovedFilter `json:"removed,omitempty"`
 }
 
+func (r savedFilterValue) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Line("Saved filter:", r.Namespace, r.Name)
+	p.Fields(output.Field("Description", r.Filter.Str("comment")), output.Field("Rule operator", r.Filter.Str("function")))
+	renderRemovedFilters(p, r.Removed)
+	return p.Err()
+}
+
+func renderRemovedFilters(p *output.Layout, removed []RemovedFilter) {
+	if len(removed) == 0 {
+		return
+	}
+	p.Section("Removed filters", len(removed), func(p *output.Layout) {
+		for _, item := range removed {
+			p.Line(item.Namespace, item.Filter.Str("name"))
+		}
+	})
+}
+
 // savedFilterIntent adds the filters a deletion meant to remove to what a saved filter write meant to store.
 type savedFilterIntent struct {
 	settingIntent
 	Removed []RemovedFilter `json:"removed"`
+}
+
+func (r savedFilterIntent) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	p.Document(r.settingIntent)
+	renderRemovedFilters(p, r.Removed)
+	return p.Err()
 }
 
 func savedFilterWrite(input SavedFilterInput) write.Reviewed[SavedFilterPlan] {

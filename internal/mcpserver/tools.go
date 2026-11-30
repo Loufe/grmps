@@ -68,7 +68,7 @@ var tools = []tool{
 	{
 		name: "gramps_search", class: Read,
 		description: "Search every record by text; returns a table of matches with Gramps IDs.",
-		params:      []param{str("text", "Words to find").need(), list("types", "Record types to include").oneOf(searchTypes...), num("limit", "Most results; 0 returns all").atLeast(0).or(20)},
+		params:      []param{str("text", "Words to find").need(), list("types", "Record types to include").oneOf(searchTypes...), num("limit", "Most results, 1 to 200").atLeast(1).atMost(200).or(20)},
 		handle: command(func(a arguments) []string {
 			line := []string{"search", "--format=text", "--limit=" + strconv.Itoa(a.Limit)}
 			if len(a.Types) > 0 {
@@ -135,13 +135,13 @@ var tools = []tool{
 	},
 	{
 		name: "gramps_read", class: Read,
-		description: "Run any grmps read command, such as [\"people\",\"list\",\"--limit\",\"10\"]. Output is JSON unless --format text.",
+		description: "Run any grmps read command, such as [\"people\",\"list\",\"--limit\",\"10\"]. Output is JSON unless --format text. It saves no file; use gramps_write for that.",
 		params:      []param{list("args", commandWords).need()},
 		handle:      command(func(a arguments) []string { return a.Args }),
 	},
 	{
 		name: "gramps_write", class: Write,
-		description: "Run a grmps write that needs no review hash, such as create, edit, attach, add-child or history undo. Preview with dry_run first. A write that needs review is refused here; use gramps_reviewed_write.",
+		description: "Run a grmps write that needs no review hash, such as create, edit, attach, add-child or history undo, or a command that saves a file, such as backup or one with --save. Preview a write with dry_run first. A write that needs review is refused here; use gramps_reviewed_write.",
 		params:      []param{list("args", commandWords).need(), str("input", "Standard input, read where the command takes @-"), flag("dry_run", "Preview without writing")},
 		handle: command(func(a arguments) []string {
 			if a.DryRun {

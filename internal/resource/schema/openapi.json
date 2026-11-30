@@ -1,7 +1,7 @@
 {
   "info": {
     "title": "Gramps Web API",
-    "version": "3.23.1",
+    "version": "3.26.1",
     "description": "The Gramps Web API is a REST API that provides access to family tree databases generated and maintained with Gramps, a popular Open Source genealogical research software package.",
     "license": {
       "name": "GNU Affero General Public License v3.0",
@@ -144,6 +144,76 @@
         "required": [
           "handles",
           "namespace"
+        ],
+        "additionalProperties": false
+      },
+      "EditOperation": {
+        "type": "object",
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": [
+              "add_tag",
+              "remove_tag",
+              "set_private"
+            ],
+            "description": "Operation: 'add_tag' or 'remove_tag' (require 'handle'), or 'set_private' (requires 'value')."
+          },
+          "handle": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Handle of the tag to add or remove."
+          },
+          "value": {
+            "type": "boolean",
+            "description": "Privacy to set. Only the primary object's privacy is changed, not that of its secondary objects (e.g. references)."
+          }
+        },
+        "required": [
+          "op"
+        ],
+        "additionalProperties": false
+      },
+      "EditObjectsByHandleArgs": {
+        "type": "object",
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "enum": [
+              "people",
+              "families",
+              "events",
+              "places",
+              "citations",
+              "sources",
+              "repositories",
+              "media",
+              "notes"
+            ],
+            "description": "Object type of the objects to edit (e.g. 'people')."
+          },
+          "handles": {
+            "type": "array",
+            "minItems": 1,
+            "description": "List of handles of the objects to edit. Handles of objects that do not exist are skipped.",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "operations": {
+            "type": "array",
+            "minItems": 1,
+            "description": "Operations to apply to each object, in order, in a single transaction.",
+            "items": {
+              "$ref": "#/components/schemas/EditOperation"
+            }
+          }
+        },
+        "required": [
+          "handles",
+          "namespace",
+          "operations"
         ],
         "additionalProperties": false
       },
@@ -353,6 +423,11 @@
           "code": {
             "type": "string",
             "description": "Single-use code from the fragment of the OIDC login redirect."
+          },
+          "code_verifier": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$",
+            "description": "PKCE code verifier (RFC 7636), required for a code issued to a native app redirect URI."
           }
         },
         "required": [
@@ -389,6 +464,52 @@
             "type": "string",
             "description": "URL to redirect to in order to end the session at the provider, or null if the provider does not support it.",
             "nullable": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "OIDCLink": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "ID of the OIDC provider to link, e.g. 'custom'."
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "additionalProperties": true
+      },
+      "OIDCLinkTicket": {
+        "type": "object",
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "description": "Short-lived, single-use ticket to pass as `link` to /oidc/login/."
+          }
+        },
+        "additionalProperties": true
+      },
+      "OIDCLinkComplete": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Single-use `link_code` from the fragment of the redirect after linking at the provider."
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": true
+      },
+      "OIDCLinked": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "ID of the OIDC provider that was linked."
           }
         },
         "additionalProperties": true
@@ -831,6 +952,11 @@
             "type": "string",
             "description": "Estimated relationship to the matching person."
           },
+          "distance": {
+            "type": "integer",
+            "description": "Number of generations from the closest common ancestor to the person plus the number to the matching person, or null if they are unrelated or no relationship could be computed, e.g. because the calculation aborted on a relationship loop.",
+            "nullable": true
+          },
           "ancestor_handles": {
             "type": "array",
             "description": "Handles of latest common ancestors.",
@@ -842,10 +968,7 @@
             "type": "array",
             "description": "Profiles of latest common ancestors.",
             "items": {
-              "type": "array",
-              "items": {
-                "$ref": "#/components/schemas/PersonProfile"
-              }
+              "$ref": "#/components/schemas/PersonProfile"
             }
           },
           "segments": {
@@ -956,134 +1079,34 @@
         },
         "additionalProperties": true
       },
-      "QueryExistsPayloadArgs": {
-        "type": "object",
-        "properties": {
-          "relationship": {
-            "type": "string",
-            "description": "A registered collection name on the enclosing condition's own object type, e.g. 'notes', 'children', 'backlinks' -- the same names `where_expr`'s `exists(...)`/`count(...)` accept."
-          },
-          "where": {
-            "type": "array",
-            "description": "Condition narrowing which related rows count, evaluated against the collection's own target type -- the same shape as the outer 'where'. Omitted entirely means 'at least one related row at all,' with no further condition.",
-            "items": {
-              "$ref": "#/components/schemas/QueryWhereConditionArgs"
-            }
-          }
-        },
-        "required": [
-          "relationship"
-        ],
-        "additionalProperties": false
-      },
-      "QueryWhereConditionArgs": {
-        "type": "object",
-        "properties": {
-          "column": {
-            "description": "Column to compare: either a plain column name (e.g. 'gramps_id'), or {'json_path': [...]} for a path, e.g. {'json_path': ['primary_name', 'first_name']}. A path may cross a relationship (Family->Person, Person->Event, Event->Place, ...), e.g. {'json_path': ['father', 'surname']} or {'json_path': ['birth', 'date', 'sortval']}. A plain string may also be a path ('birth.date.sortval'), not only a flat column name. Required for a leaf condition (one with no 'and'/'or'/'not'/'exists'); not allowed otherwise."
-          },
-          "op": {
-            "type": "string",
-            "enum": [
-              "contains",
-              "eq",
-              "gt",
-              "gte",
-              "in",
-              "like",
-              "lt",
-              "lte",
-              "ne",
-              "regex"
-            ],
-            "description": "Comparison operator: eq, ne, lt, lte, gt, gte, like, regex, contains, or in. Required for a leaf condition; not allowed otherwise."
-          },
-          "value": {
-            "description": "Value to compare against. Must be a list when op is 'in'. Mutually exclusive with 'value_column'; for a leaf condition exactly one is required."
-          },
-          "value_column": {
-            "description": "Alternative to 'value': compare 'column' against another column/path instead of a literal, e.g. families where the mother died before the father -- column: {'json_path': ['mother', 'death', 'date', 'sortval']}, op: 'lt', value_column: {'json_path': ['father', 'death', 'date', 'sortval']}. Same shape as 'column' (plain name or {'json_path': [...]}). Not supported for 'in'/'like'/'regex'."
-          },
-          "and": {
-            "type": "array",
-            "description": "True only if every condition in this list is.",
-            "items": {
-              "$ref": "#/components/schemas/QueryWhereConditionArgs"
-            }
-          },
-          "or": {
-            "type": "array",
-            "description": "True if any condition in this list is.",
-            "items": {
-              "$ref": "#/components/schemas/QueryWhereConditionArgs"
-            }
-          },
-          "not": {
-            "description": "True only if the wrapped condition is false.",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/QueryWhereConditionArgs"
-              }
-            ]
-          },
-          "exists": {
-            "description": "True if at least one row in the named collection (optionally narrowed by 'where') exists -- the JSON-body equivalent of where_expr's exists(relationship[, condition]).",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/QueryExistsPayloadArgs"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false
-      },
-      "QueryOrderByArgs": {
-        "type": "object",
-        "properties": {
-          "column": {
-            "type": "string",
-            "description": "Column to sort by: a flat column name ('surname'), or a path ('birth.date.sortval', 'primary_name.surname_list[0].surname'), resolved exactly as the same text is in 'select'. Note the cost: flat columns like 'surname' and 'given_name' are indexed, while nothing indexes inside a record, so sorting by a path reads and parses every row in the tree, and a relationship path ('birth.date.sortval') adds a lookup per row on top. That work repeats for every page. Fine for a result set 'where' has already narrowed; slow as the default order of a large tree."
-          },
-          "direction": {
-            "type": "string",
-            "default": "asc",
-            "enum": [
-              "asc",
-              "desc"
-            ],
-            "description": "Sort direction: 'asc' or 'desc'."
-          }
-        },
-        "required": [
-          "column"
-        ],
-        "additionalProperties": false
-      },
       "QueryBodyArgs": {
         "type": "object",
         "properties": {
           "select": {
             "type": "array",
-            "description": "Columns to return. Defaults to all available columns. Each entry is either an expression string or a {'json_path': [...]} object, optionally with 'as': '<key>' -- omitted, the response key falls back to the path's own dotted/bracket spelling, same as the expression string form. An expression is a column name ('gramps_id'), a path ('primary_name.surname_list[0].surname'), or count(relationship[, condition]) ('count(events)'), each optionally followed by 'as <key>' to name it in the response, e.g. 'birth.place.title as birthplace' or 'count(events) as n_events'. Without 'as', the response key is the expression's own text. A path may cross a relationship (Family->Person via 'father'/'mother', Person->Event via 'birth'/'death', Event->Place via 'place', Citation->Source via 'source', Place->Place via 'enclosed_by'), e.g. 'father.surname' or 'birth.date' (the full Date struct -- format/calendar/modifier/quality/dateval/text/sortval -- of the referenced event, or null if none is recorded). Every path is checked against Gramps' own schema for the type: an unknown field is a 422 naming the fields that exist, not a column of nulls. The same paths work in 'order_by' -- see there for the cost.",
-            "items": {}
-          },
-          "where": {
-            "type": "array",
-            "description": "Top-level conditions, implicitly combined with AND (the list itself is never wrapped in an extra 'and'). Each entry is a full condition tree -- a leaf, or an 'and'/'or'/'not'/'exists' combinator nesting further conditions of this same shape -- the JSON-native equivalent of `where_expr` below (same grammar, two wire formats; pick whichever a given client finds easier to construct, a string or a JSON tree). See `QueryWhereConditionArgs`.",
+            "description": "Columns to return. Defaults to all available columns. Each entry is a column name ('gramps_id'), a path ('primary_name.surname_list[0].surname'), or count(relationship[, condition]) ('count(events)'), each optionally followed by 'as <key>' to name it in the response, e.g. 'birth.place.title as birthplace' or 'count(events) as n_events'. Without 'as', the response key is the expression's own text. A path may cross a relationship (Family->Person via 'father'/'mother', Person->Event via 'birth'/'death', Event->Place via 'place', Citation->Source via 'source', Place->Place via 'enclosed_by'), e.g. 'father.surname' or 'birth.date' (the full Date struct -- format/calendar/modifier/quality/dateval/text/sortval -- of the referenced event, or null if none is recorded). Every path is checked against Gramps' own schema for the type: an unknown field is a 422 naming the fields that exist, not a column of nulls. The same paths work in 'order_by' -- see there for the cost.",
             "items": {
-              "$ref": "#/components/schemas/QueryWhereConditionArgs"
+              "type": "string"
             }
           },
           "where_expr": {
             "type": "string",
-            "description": "Alternative to `where`: an \"almost Python\" expression, e.g. \"gender == 1 and primary_name.surname_list[0].surname == 'Smith'\". See `query_lang.py`. Mutually exclusive with `where` -- a request setting both is rejected.",
+            "description": "Which rows to return: an \"almost Python\" expression, e.g. \"gender == Person.MALE and surname == 'Smith'\". The grammar is gramps-object-query-language's; see its docs/where_expr.md. Omitted, every row is returned.",
+            "nullable": true
+          },
+          "env": {
+            "type": "object",
+            "description": "Values for `Env.NAME` references in `where_expr`, and in `count(...)`/`len(...)` conditions in `select` and `order_by`, e.g. {'HOME_PERSON': '<handle>', 'BOOKMARKS': ['<handle>', ...]} for \"handle == Env.HOME_PERSON or handle in Env.BOOKMARKS\". Each value is a string, number, boolean, null, or a list of those (used with `in`). The names are up to the client: the server defines none of its own, and passes these through unchanged. An `Env.NAME` with no value here is rejected, and so is a value of the wrong type for the field it's compared with. Without `where_expr`, `env` must be used by `select` or `order_by`: otherwise it would be ignored and every row returned.",
+            "additionalProperties": {
+              "nullable": true
+            },
             "nullable": true
           },
           "order_by": {
             "type": "array",
-            "description": "Sort order, most significant column first.",
+            "description": "Sort order, most significant first. Each entry is a column written as in 'select' -- a column name ('surname'), a path ('birth.date.sortval'), or count(...)/len(...) -- sorted ascending, or descending with a leading '-', e.g. ['surname', '-birth.date.sortval']. Note the cost: flat columns like 'surname' and 'given_name' are indexed, while nothing indexes inside a record, so sorting by a path reads and parses every row in the tree, and a relationship path ('birth.date.sortval') adds a lookup per row on top. That work repeats for every page. Fine for a result set 'where_expr' has already narrowed; slow as the default order of a large tree.",
             "items": {
-              "$ref": "#/components/schemas/QueryOrderByArgs"
+              "type": "string"
             }
           },
           "limit": {
@@ -1109,7 +1132,7 @@
           "count": {
             "type": "boolean",
             "default": false,
-            "description": "If true, also compute the total number of rows matching `where` (and privacy), independent of `limit`/`after`, and return it in the `X-Total-Count` response header (the same convention used elsewhere in this API). Costs a second query, so it's opt-in."
+            "description": "If true, also compute the total number of rows matching `where_expr` (and privacy), independent of `limit`/`after`, and return it in the `X-Total-Count` response header (the same convention used elsewhere in this API). Costs a second query, so it's opt-in."
           }
         },
         "additionalProperties": false
@@ -1431,7 +1454,7 @@
           },
           "label": {
             "type": "string",
-            "description": "Untranslated display label of the value."
+            "description": "Display label of the value, in the requested locale."
           }
         },
         "additionalProperties": true
@@ -1474,6 +1497,10 @@
             "items": {
               "$ref": "#/components/schemas/FilterRuleParamOption"
             }
+          },
+          "custom": {
+            "type": "boolean",
+            "description": "True if the rule defines its own input for this parameter in the Gramps filter editor and the format of its value is unknown. Absent otherwise."
           },
           "default_types": {
             "type": "string",
@@ -1718,6 +1745,46 @@
             "description": "Handles of common ancestors.",
             "items": {
               "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "RelationshipPathStep": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string",
+            "description": "Handle of the person."
+          },
+          "link": {
+            "type": "string",
+            "enum": [
+              "parent",
+              "child",
+              "spouse",
+              "sibling",
+              null
+            ],
+            "description": "How the person is linked to the person before them (null for the first person).",
+            "nullable": true
+          },
+          "relationship_string": {
+            "type": "string",
+            "description": "Relationship to the first person, or null when it has no name.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": true
+      },
+      "RelationshipPath": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "description": "The people on the path, starting with person 1.",
+            "items": {
+              "$ref": "#/components/schemas/RelationshipPathStep"
             }
           }
         },
@@ -2589,6 +2656,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "index_tasks": {
+            "type": "array",
+            "description": "Background tasks updating the search indices after the import. The import is complete when this result is returned; search results may be incomplete until these tasks have finished. Empty when the server runs without a task queue, in which case the indices were already updated. Absent for a dry run.",
+            "items": {
+              "$ref": "#/components/schemas/TaskReference"
+            }
           }
         },
         "additionalProperties": true
@@ -2623,6 +2697,13 @@
             "additionalProperties": {
               "type": "integer"
             }
+          },
+          "index_tasks": {
+            "type": "array",
+            "description": "Background tasks updating the search indices after the restore. The restore is complete when this result is returned; search results may be incomplete until these tasks have finished. Empty when the server runs without a task queue, in which case the indices were already updated. Absent for a dry run.",
+            "items": {
+              "$ref": "#/components/schemas/TaskReference"
+            }
           }
         },
         "additionalProperties": true
@@ -2641,6 +2722,108 @@
           "module": {
             "type": "string",
             "description": "Plugin module name."
+          }
+        },
+        "additionalProperties": true
+      },
+      "Backup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the backup."
+          },
+          "size": {
+            "type": "integer",
+            "description": "Size of the archive in bytes."
+          },
+          "restorable": {
+            "type": "boolean",
+            "description": "Whether this server can restore the backup. False e.g. for a backup made with a newer database schema, after a downgrade."
+          },
+          "manifest": {
+            "type": "object",
+            "description": "The backup's manifest: when and from which tree it was made, the versions, object counts and number of media files.",
+            "additionalProperties": {}
+          }
+        },
+        "additionalProperties": true
+      },
+      "TreeSettingsRestore": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean",
+            "description": "Whether the backup's tree settings differ from the current ones."
+          }
+        },
+        "additionalProperties": true
+      },
+      "UsersRestore": {
+        "type": "object",
+        "properties": {
+          "added": {
+            "type": "array",
+            "description": "Names of the users added to the tree, with a random password and a role of at most owner. They log in after resetting their password.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "description": "Names of the users not added because a user with that name already exists on the server, in any tree. Existing users are never changed.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "BackupRestoreResult": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "description": "The backup's manifest: when and from which tree it was made, the versions, object counts and media totals.",
+            "additionalProperties": {}
+          },
+          "data": {
+            "description": "Changeset of the family tree data. Absent if not selected.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RestoreSummary"
+              }
+            ]
+          },
+          "missing_media": {
+            "type": "array",
+            "description": "Gramps IDs of the backup's media objects whose files don't exist on the server. Media files are not part of the backup. Absent if the data was not selected.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tree_settings": {
+            "description": "Absent if not selected.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TreeSettingsRestore"
+              }
+            ]
+          },
+          "users": {
+            "description": "Absent if not selected.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsersRestore"
+              }
+            ]
+          },
+          "index_tasks": {
+            "type": "array",
+            "description": "Background tasks updating the search indices after the data was restored, see the restore endpoint. Absent for a dry run or if the data was not selected.",
+            "items": {
+              "$ref": "#/components/schemas/TaskReference"
+            }
           }
         },
         "additionalProperties": true
@@ -2719,11 +2902,15 @@
           },
           "semantic_search": {
             "type": "boolean",
-            "description": "Whether semantic search is available."
+            "description": "Always false: semantic search was removed in version 3.25.0."
           },
           "chat": {
             "type": "boolean",
             "description": "Whether the AI chat endpoint is available."
+          },
+          "chat_vision": {
+            "type": "boolean",
+            "description": "Whether images can be attached to AI chat queries."
           },
           "face_detection": {
             "type": "boolean",
@@ -2749,9 +2936,24 @@
             "type": "integer",
             "description": "Maximum size in bytes of a media file for which thumbnails will be generated. Larger files are rejected by the thumbnail endpoints."
           },
+          "backups": {
+            "type": "boolean",
+            "description": "Whether a backup directory is configured. If false, backups can't be created or stored, only restored from an upload."
+          },
           "rate_limit_media_archive": {
             "type": "array",
             "description": "Rate limits, per user, for creating a media archive for download. All of the limits apply simultaneously.",
+            "items": {
+              "$ref": "#/components/schemas/RateLimit"
+            }
+          },
+          "backup_keep": {
+            "type": "integer",
+            "description": "Number of stored backups kept per tree. Creating a backup deletes the oldest ones beyond this number. Absent if backups are not configured."
+          },
+          "rate_limit_backup": {
+            "type": "array",
+            "description": "Rate limits, per tree, for creating a backup. All of the limits apply simultaneously. Absent if backups are not configured.",
             "items": {
               "$ref": "#/components/schemas/RateLimit"
             }
@@ -2873,11 +3075,6 @@
           "gramps_webapi": {
             "type": "object",
             "description": "Information about the Gramps Web API version.",
-            "additionalProperties": {}
-          },
-          "gramps_ql": {
-            "type": "object",
-            "description": "Information about the Gramps QL library.",
             "additionalProperties": {}
           },
           "gramps_object_query_language": {
@@ -3013,11 +3210,6 @@
             "description": "Information about the Gramps Web API version.",
             "additionalProperties": {}
           },
-          "gramps_ql": {
-            "type": "object",
-            "description": "Information about the Gramps QL library.",
-            "additionalProperties": {}
-          },
           "gramps_object_query_language": {
             "type": "object",
             "description": "Information about the Gramps Object Query Language library.",
@@ -3047,6 +3239,10 @@
       "UserOIDCAccount": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "integer",
+            "description": "ID of the link, used to unlink the account."
+          },
           "provider_id": {
             "type": "string",
             "description": "ID of the OIDC provider."
@@ -3167,8 +3363,81 @@
           "tree": {
             "type": "string",
             "description": "Tree ID the user belongs to."
+          },
+          "password": {
+            "type": "string",
+            "description": "A new password for another user, set without their old one. Only for a user with a strictly lower role than yours, and not for your own user (use the password change endpoint). Ends all of the user's sessions."
           }
         },
+        "additionalProperties": false
+      },
+      "PushSubscriptionConfig": {
+        "type": "object",
+        "properties": {
+          "public_key": {
+            "type": "string",
+            "description": "VAPID public key, or null when Web Push is not configured.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "public_key"
+        ],
+        "additionalProperties": false
+      },
+      "PushSubscriptionKeys": {
+        "type": "object",
+        "properties": {
+          "p256dh": {
+            "type": "string",
+            "description": "P-256 ECDH public key for payload encryption."
+          },
+          "auth": {
+            "type": "string",
+            "description": "Authentication secret for payload encryption."
+          }
+        },
+        "required": [
+          "auth",
+          "p256dh"
+        ],
+        "additionalProperties": false
+      },
+      "PushSubscriptionBody": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "description": "HTTPS endpoint assigned by the push service."
+          },
+          "keys": {
+            "description": "Encryption keys assigned to this subscription.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PushSubscriptionKeys"
+              }
+            ]
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "additionalProperties": false
+      },
+      "PushSubscriptionDelete": {
+        "type": "object",
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "description": "Endpoint of the subscription to delete."
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
         "additionalProperties": false
       },
       "AccessTokenStatus": {
@@ -3282,6 +3551,20 @@
         ],
         "additionalProperties": false
       },
+      "UserMerge": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Name of the user to merge into the user in the path. This user is deleted."
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "additionalProperties": true
+      },
       "UserRegisterBodyArgs": {
         "type": "object",
         "properties": {
@@ -3308,6 +3591,16 @@
           "password"
         ],
         "additionalProperties": false
+      },
+      "RegistrationConfig": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether new users can register."
+          }
+        },
+        "additionalProperties": true
       },
       "UserCreateOwnerBodyArgs": {
         "type": "object",
@@ -3354,6 +3647,20 @@
         ],
         "additionalProperties": false
       },
+      "UserChangePasswordResponse": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "A new JWT access token. Only present when users change their own password."
+          },
+          "refresh_token": {
+            "type": "string",
+            "description": "A new JWT refresh token. Only present when users change their own password."
+          }
+        },
+        "additionalProperties": false
+      },
       "UserResetPasswordBodyArgs": {
         "type": "object",
         "properties": {
@@ -3366,6 +3673,18 @@
           "new_password"
         ],
         "additionalProperties": false
+      },
+      "UserOIDCUnlink": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "default": null,
+            "description": "The user's current password. Required to unlink their last OIDC account.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": true
       },
       "SearchResult": {
         "type": "object",
@@ -3426,12 +3745,54 @@
             "maxLength": 1000000,
             "description": "Serialized message history from a previous response's message_history_raw field. Preserves full tool call context across turns. Takes precedence over history when both are provided.",
             "nullable": true
+          },
+          "previous_proposal": {
+            "type": "string",
+            "default": null,
+            "enum": [
+              "applied",
+              "not_applied",
+              null
+            ],
+            "description": "'applied' if, since the last prompt, the user applied changes the assistant proposed in any earlier response. 'not_applied' if nothing was applied since the last prompt and the assistant's immediately preceding response had a proposal. Omit it otherwise.",
+            "nullable": true
+          },
+          "images": {
+            "type": "array",
+            "default": null,
+            "maxItems": 4,
+            "description": "Up to 4 JPEG, PNG, WebP or GIF images attached to the query, base64 encoded, optionally as data URLs. Only allowed if the server metadata reports chat_vision. Images are not kept in the returned message_history_raw.",
+            "items": {
+              "type": "string",
+              "maxLength": 13981113
+            },
+            "nullable": true
           }
         },
         "required": [
           "query"
         ],
         "additionalProperties": false
+      },
+      "ChatProposal": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "array",
+            "description": "Plain-language description of each change.",
+            "items": {
+              "type": "string"
+            }
+          },
+          "transaction": {
+            "type": "array",
+            "description": "Dry run of all changes. Nothing has been written; to apply the changes, POST this to /transactions/, which rejects them if any object has been modified in the meantime.",
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            }
+          }
+        },
+        "additionalProperties": true
       },
       "ChatResponse": {
         "type": "object",
@@ -3448,6 +3809,14 @@
           "message_history_raw": {
             "type": "string",
             "description": "Serialized full message history for multi-turn conversations. Pass back in subsequent requests as message_history_raw to preserve tool call context."
+          },
+          "proposal": {
+            "description": "Changes the assistant proposes, if any. Only present if the server allows write proposals and the user may add, edit and delete objects.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatProposal"
+              }
+            ]
           }
         },
         "additionalProperties": true
@@ -3475,6 +3844,10 @@
           "name": {
             "type": "string",
             "description": "Celery task function name, e.g. 'import_file'."
+          },
+          "status": {
+            "type": "string",
+            "description": "Lifecycle status: 'queued', 'running', 'succeeded', 'failed', 'lost' (abandoned after it stopped responding), or 'unknown' for tasks recorded before the status was tracked."
           },
           "created_at": {
             "type": "string",
@@ -3521,6 +3894,10 @@
           "name": {
             "type": "string",
             "description": "Celery task function name, e.g. 'import_file'."
+          },
+          "status": {
+            "type": "string",
+            "description": "Lifecycle status: 'queued', 'running', 'succeeded', 'failed', 'lost' (abandoned after it stopped responding), or 'unknown' for tasks recorded before the status was tracked."
           },
           "created_at": {
             "type": "string",
@@ -4772,6 +5149,18 @@
     },
     "/api/objects/delete-by-handle/": {
       "post": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "background",
+            "description": "If true and Celery is configured, delete the objects in the background and return HTTP 202. Use this for anything but a few objects.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          }
+        ],
         "responses": {
           "422": {
             "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
@@ -4808,6 +5197,59 @@
           "Transactions"
         ],
         "operationId": "post_delete_objects_by_handle"
+      }
+    },
+    "/api/objects/edit-by-handle/": {
+      "post": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "background",
+            "description": "If true and Celery is configured, edit the objects in the background and return HTTP 202. Use this for anything but a few objects.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Transaction"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditObjectsByHandleArgs"
+              }
+            }
+          }
+        },
+        "summary": "Edit the objects.",
+        "description": "Only objects that actually change are committed, so the returned\ntransaction lists the changed objects only.",
+        "tags": [
+          "Transactions"
+        ],
+        "operationId": "post_edit_objects_by_handle"
       }
     },
     "/api/transactions/": {
@@ -5435,9 +5877,46 @@
           {
             "in": "query",
             "name": "tree",
-            "description": "ID of the tree to associate with the OIDC login. Required for multi-tree installations, optional in single-tree ones.",
+            "description": "ID of the tree to associate with the OIDC login. In multi-tree installations, required to create a new account, but not to log into an existing one. Optional in single-tree ones. Ignored when linking.",
             "schema": {
               "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "link",
+            "description": "Ticket from /oidc/link/. If given, the callback returns a code for linking the identity instead of logging in.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "redirect_uri",
+            "description": "For native apps: an https URI (claimed link) where to send the login result instead of the frontend. Must exactly match an entry of OIDC_ALLOWED_REDIRECT_URIS and requires code_challenge. Ignored when linking.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "code_challenge",
+            "description": "PKCE code challenge (RFC 7636) of the app. The exchange code is then only redeemed with the matching code_verifier.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "code_challenge_method",
+            "description": "PKCE code challenge method; only S256.",
+            "schema": {
+              "type": "string",
+              "default": "S256"
             },
             "required": false
           }
@@ -5752,9 +6231,97 @@
         "operationId": "get_oidclogoutresource"
       }
     },
+    "/api/oidc/link/": {
+      "post": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OIDCLinkTicket"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OIDCLink"
+              }
+            }
+          }
+        },
+        "summary": "Return a ticket for linking a provider identity to the current user.",
+        "description": "Requires a fresh login. The client then navigates to\n/oidc/login/?provider=...&link=<ticket>. After the provider, the\ncallback redirects to the frontend's /oidc/complete page with\n`link_code=<code>` in the fragment, or `error=link_failed`; the client\npasses the code to /oidc/link/complete/ to make the link.",
+        "tags": [
+          "OIDC"
+        ],
+        "operationId": "post_oidclinkresource"
+      }
+    },
+    "/api/oidc/link/complete/": {
+      "post": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OIDCLinked"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OIDCLinkComplete"
+              }
+            }
+          }
+        },
+        "summary": "Link the identity from the callback to the current user.",
+        "description": "Only the user the link ticket was issued to can complete it, so a ticket\nused in someone else's browser links nothing.",
+        "tags": [
+          "OIDC"
+        ],
+        "operationId": "post_oidclinkcompleteresource"
+      }
+    },
     "/api/people/{handle}/timeline": {
       "get": {
         "parameters": [
+          {
+            "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "ancestors",
@@ -6088,6 +6655,18 @@
     "/api/people/{handle}": {
       "get": {
         "parameters": [
+          {
+            "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "backlinks",
@@ -6486,6 +7065,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -6570,16 +7161,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -6953,6 +7534,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "dates",
             "description": "Date range filter. Formats: '-y/m/d' (before), 'y/m/d-' (after), 'y/m/d-y/m/d' (range). Components may use '*' as wildcard.",
             "schema": {
@@ -7151,6 +7744,18 @@
     "/api/families/{handle}": {
       "get": {
         "parameters": [
+          {
+            "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "backlinks",
@@ -7419,6 +8024,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -7503,16 +8120,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -7958,6 +8565,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -8224,6 +8843,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -8308,16 +8939,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -8678,6 +9299,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "anchor",
             "description": "Handle of the central person; all other timeline persons are treated as their relatives.",
             "schema": {
@@ -8946,6 +9579,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "dates",
             "description": "Date range filter. Formats: '-y/m/d' (before), 'y/m/d-' (after), 'y/m/d-y/m/d' (range). Components may use '*' as wildcard.",
             "schema": {
@@ -9160,6 +9805,18 @@
     "/api/places/{handle}": {
       "get": {
         "parameters": [
+          {
+            "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "backlinks",
@@ -9428,6 +10085,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -9512,16 +10181,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -9909,6 +10568,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -10175,6 +10846,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -10259,16 +10942,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -10629,6 +11302,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -10895,6 +11580,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -10979,16 +11676,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -11349,6 +12036,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -11615,6 +12314,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -11699,16 +12410,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -12069,6 +12770,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -12335,6 +13048,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -12419,16 +13144,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -12765,6 +13480,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -13031,6 +13758,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -13115,16 +13854,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -13485,6 +14214,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -13751,6 +14492,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "backlinks",
             "description": "If true, include handles of objects referring to this object, grouped by object type.",
             "schema": {
@@ -13835,16 +14588,6 @@
             "in": "query",
             "name": "format_options",
             "description": "Options for media format processing.",
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "gql",
-            "description": "A Gramps QL (GQL) query string used to filter the objects (e.g. 'media_list.length >= 10'). Full syntax reference: https://github.com/DavidMStraub/gramps-ql/blob/main/README.md",
             "schema": {
               "type": "string",
               "minLength": 1
@@ -15086,6 +15829,19 @@
             "required": false,
             "explode": false,
             "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "description": "Language code of the locale to use for the names, descriptions, categories, labels and option labels of rules. Unknown or omitted codes fall back to English.",
+            "schema": {
+              "type": "string",
+              "default": null,
+              "minLength": 1,
+              "maxLength": 5,
+              "nullable": true
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -15176,7 +15932,21 @@
     },
     "/api/filters/": {
       "get": {
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "description": "Language code of the locale to use for the names, descriptions, categories, labels and option labels of rules. Unknown or omitted codes fall back to English.",
+            "schema": {
+              "type": "string",
+              "default": null,
+              "minLength": 1,
+              "maxLength": 5,
+              "nullable": true
+            },
+            "required": false
+          }
+        ],
         "responses": {
           "422": {
             "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
@@ -15541,9 +16311,121 @@
         }
       ]
     },
+    "/api/relations/{handle1}/{handle2}/paths": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "depth",
+            "description": "Maximum number of links in a path (default 10, at most 15).",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 15
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "max",
+            "description": "Maximum number of paths to return (default 5, at most 50).",
+            "schema": {
+              "type": "integer",
+              "default": 5,
+              "minimum": 1,
+              "maximum": 50
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "blood_only",
+            "description": "Only return paths that go up to a common ancestor and down again (default false).",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "description": "Language code of the locale to use where applicable. Must be a valid code from the available translations.",
+            "schema": {
+              "type": "string",
+              "default": null,
+              "minLength": 1,
+              "maxLength": 5,
+              "nullable": true
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RelationshipPath"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Get the chains of family links between two people, shortest first.",
+        "description": "Each step of a path is a person, how they are linked to the person\nbefore them, and their relationship to the first person, which is\nnull when it has no name, for example through two marriages.",
+        "tags": [
+          "Relations"
+        ],
+        "operationId": "get_relation_paths"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "handle1",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "in": "path",
+          "name": "handle2",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
     "/api/living/{handle}/dates": {
       "get": {
         "parameters": [
+          {
+            "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "average_generation_gap",
@@ -16867,6 +17749,268 @@
         "operationId": "get_importers"
       }
     },
+    "/api/backups/": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Backup"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "List the tree's stored backups, newest first.",
+        "tags": [
+          "Backups"
+        ],
+        "operationId": "get_backups"
+      },
+      "post": {
+        "parameters": [],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Backup"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Create a stored backup of the tree.",
+        "description": "The oldest backups beyond the number the server keeps per tree are\ndeleted.",
+        "tags": [
+          "Backups"
+        ],
+        "operationId": "post_backups"
+      }
+    },
+    "/api/backups/restore": {
+      "post": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "jwt",
+            "description": "JWT token for upload authentication.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "dry_run",
+            "description": "If true, return what the restore would change without changing anything.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "data",
+            "description": "If true (default), reset the family tree data to the backup's.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tree_settings",
+            "description": "If true (default), replace the tree settings with the backup's.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "users",
+            "description": "If true (default), add the backup's users that don't exist yet.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRestoreResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Restore the selected parts of the tree from an uploaded backup archive.",
+        "tags": [
+          "Backups"
+        ],
+        "operationId": "post_backup_upload_restore"
+      }
+    },
+    "/api/backups/{backup_id}": {
+      "get": {
+        "responses": {
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Download a stored backup archive.",
+        "tags": [
+          "Backups"
+        ],
+        "operationId": "get_backup"
+      },
+      "delete": {
+        "responses": {
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Delete a stored backup.",
+        "tags": [
+          "Backups"
+        ],
+        "operationId": "delete_backup"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "backup_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
+    "/api/backups/{backup_id}/restore": {
+      "post": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "jwt",
+            "description": "JWT token for upload authentication.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "dry_run",
+            "description": "If true, return what the restore would change without changing anything.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "data",
+            "description": "If true (default), reset the family tree data to the backup's.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "tree_settings",
+            "description": "If true (default), replace the tree settings with the backup's.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "users",
+            "description": "If true (default), add the backup's users that don't exist yet.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupRestoreResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Restore the selected parts of the tree from a stored backup.",
+        "tags": [
+          "Backups"
+        ],
+        "operationId": "post_backup_restore"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "backup_id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
     "/api/holidays/{country}/{year}/{month}/{day}": {
       "get": {
         "parameters": [],
@@ -17095,6 +18239,18 @@
         "parameters": [
           {
             "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "token",
             "description": "Persistent access token value.",
             "schema": {
@@ -17106,9 +18262,10 @@
           {
             "in": "query",
             "name": "event_types",
-            "description": "Comma-delimited event type names to include.",
+            "description": "Comma-delimited event type names, matched case-insensitively against Gramps names and translations for the requested locale. Use 'all' by itself to include every event type.",
             "schema": {
               "type": "array",
+              "minItems": 1,
               "items": {
                 "type": "string",
                 "minLength": 1
@@ -17117,6 +18274,26 @@
             "required": false,
             "explode": false,
             "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "living_only",
+            "description": "Exclude death events and include non-death personal events only for living people; personal marriage events are excluded. Include non-death family events only when both spouses are known and living.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "primary_participants_only",
+            "description": "Exclude secondary participant roles.",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "required": false
           },
           {
             "in": "query",
@@ -17138,17 +18315,86 @@
               "maximum": 9
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "description": "Saved Gramps Event filter name.",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "rules",
+            "description": "Gramps Event filter rules as JSON.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16384
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "person_filter",
+            "description": "Saved Gramps Person filter name.",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "person_rules",
+            "description": "Gramps Person filter rules as JSON.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16384
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "description": "Language code used for calendar names and event text.",
+            "schema": {
+              "type": "string",
+              "default": null,
+              "minLength": 1,
+              "maxLength": 5,
+              "nullable": true
+            },
+            "required": false
           }
         ],
         "responses": {
           "422": {
             "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
           },
+          "304": {
+            "description": "Calendar unchanged"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "default": {
             "$ref": "#/components/responses/DEFAULT_ERROR"
           }
         },
-        "summary": "Return anniversaries in ICS format.",
+        "summary": "Return exact anniversaries recurring from last year onward.",
+        "description": "A yearless date uses the recurrence start year only as DTSTART and is\nomitted from the localized event description.",
         "tags": [
           "Anniversaries"
         ],
@@ -17324,6 +18570,7 @@
           }
         },
         "summary": "Update a user's details.",
+        "description": "With `password`, sets another user's password without their old one,\nfor example a service account's, and ends all of their sessions. The\nresponse never carries the password.",
         "tags": [
           "Users"
         ],
@@ -17352,6 +18599,86 @@
           }
         }
       ]
+    },
+    "/api/users/-/push-subscriptions/": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushSubscriptionConfig"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Get the VAPID public key without exposing subscription endpoints.",
+        "tags": [
+          "Users"
+        ],
+        "operationId": "get_user_push_subscriptions"
+      },
+      "post": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "201": {
+            "description": "Created"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionBody"
+              }
+            }
+          }
+        },
+        "summary": "Create or update the current browser's Web Push subscription.",
+        "tags": [
+          "Users"
+        ],
+        "operationId": "post_user_push_subscriptions"
+      },
+      "delete": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionDelete"
+              }
+            }
+          }
+        },
+        "summary": "Delete the current browser's Web Push subscription.",
+        "tags": [
+          "Users"
+        ],
+        "operationId": "delete_user_push_subscriptions"
+      }
     },
     "/api/users/-/access-tokens/{scope}/": {
       "get": {
@@ -17542,6 +18869,55 @@
         }
       ]
     },
+    "/api/users/{user_name}/merge/": {
+      "post": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserMerge"
+              }
+            }
+          }
+        },
+        "summary": "Merge another user into this one and delete the other user.",
+        "description": "The OIDC accounts, persistent access tokens, push subscriptions, tasks\nand edit history of the other user move to this one, which keeps its\nown name, password, e-mail address and role. Site admins only.",
+        "tags": [
+          "Users"
+        ],
+        "operationId": "post_user_merge"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "user_name",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ]
+    },
     "/api/users/{user_name}/register/": {
       "post": {
         "responses": {
@@ -17579,6 +18955,45 @@
           }
         }
       ]
+    },
+    "/api/register/config/": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tree",
+            "description": "Tree ID the user would register for.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationConfig"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "Get whether new users can register.",
+        "description": "Gives the same answer as a registration attempt would: an unknown\ntree is reported as disabled rather than as an error, so that the\nendpoint does not reveal which trees exist.",
+        "tags": [
+          "Users"
+        ],
+        "operationId": "get_register_config"
+      }
     },
     "/api/users/{user_name}/create_owner/": {
       "post": {
@@ -17638,6 +19053,16 @@
           "422": {
             "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
           },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserChangePasswordResponse"
+                }
+              }
+            }
+          },
           "default": {
             "$ref": "#/components/responses/DEFAULT_ERROR"
           }
@@ -17653,6 +19078,7 @@
           }
         },
         "summary": "Post new password.",
+        "description": "A new password ends every existing session of the user. When users\nchange their own password, the response carries a new access and\nrefresh token so that this session continues; otherwise it is empty.",
         "tags": [
           "Users"
         ],
@@ -17734,9 +19160,90 @@
         }
       ]
     },
+    "/api/users/-/oidc-accounts/": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserOIDCAccount"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "summary": "List the current user's OIDC accounts.",
+        "tags": [
+          "Users"
+        ],
+        "operationId": "get_user_oidc_accounts"
+      }
+    },
+    "/api/users/-/oidc-accounts/{account_id}/": {
+      "delete": {
+        "responses": {
+          "422": {
+            "$ref": "#/components/responses/UNPROCESSABLE_CONTENT"
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "$ref": "#/components/responses/DEFAULT_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserOIDCUnlink"
+              }
+            }
+          }
+        },
+        "summary": "Unlink one of the current user's OIDC accounts.",
+        "description": "Unlinking the last one needs the user's current password, so that they\ncan still log in, and is refused if local authentication is disabled.",
+        "tags": [
+          "Users"
+        ],
+        "operationId": "delete_user_oidc_account"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "account_id",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      ]
+    },
     "/api/search/": {
       "get": {
         "parameters": [
+          {
+            "in": "query",
+            "name": "date_format",
+            "description": "Gramps date format index. If omitted, the server's default date format is used. 0 is ISO YYYY-MM-DD; higher values select locale-specific formats.",
+            "schema": {
+              "type": "integer",
+              "default": null,
+              "minimum": 0,
+              "nullable": true
+            },
+            "required": false
+          },
           {
             "in": "query",
             "name": "locale",
@@ -17763,7 +19270,7 @@
           {
             "in": "query",
             "name": "semantic",
-            "description": "If true, use semantic (vector) search rather than full-text search.",
+            "description": "Ignored. Semantic search was removed in version 3.25.0; the parameter is accepted for backward compatibility.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -17934,7 +19441,7 @@
           {
             "in": "query",
             "name": "semantic",
-            "description": "If true, use semantic (vector) search rather than full-text search.",
+            "description": "Ignored. Semantic search was removed in version 3.25.0; the parameter is accepted for backward compatibility.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -18311,7 +19818,7 @@
           {
             "in": "query",
             "name": "include_state",
-            "description": "Fetch live state from Celery backend for each task. Adds one backend call per task.",
+            "description": "Include the task state in Celery's spelling (see 'status' for the lifecycle status).",
             "schema": {
               "type": "boolean",
               "default": false
@@ -18552,6 +20059,7 @@
           }
         },
         "summary": "Create an archive of media files.",
+        "description": "If an archive of the same media exists and can still be downloaded for\na while, it is returned instead. Only creating a new archive counts\ntowards the rate limit.",
         "tags": [
           "Media"
         ],

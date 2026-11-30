@@ -3,12 +3,11 @@ package resource
 import (
 	"context"
 	"errors"
+	"github.com/Loufe/grmps/internal/output"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
-	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
 func HandleValues(record Object, key string) []string {
@@ -52,7 +51,7 @@ func NameText(name Object) string {
 }
 
 func GenderCode(name string) (int, error) {
-	if code := slices.Index(schema.GenderNames, strings.ToLower(strings.TrimSpace(name))); code >= 0 {
+	if code := slices.Index(output.GenderNames, strings.ToLower(strings.TrimSpace(name))); code >= 0 {
 		return code, nil
 	}
 	return 0, fault.InvalidInput(errors.New("gender must be female, male, unknown or other"))
@@ -60,10 +59,7 @@ func GenderCode(name string) (int, error) {
 
 // GenderName returns "" for an unrecognized native code.
 func GenderName(code string) string {
-	if n, err := strconv.Atoi(code); err == nil && n >= 0 && n < len(schema.GenderNames) {
-		return schema.GenderNames[n]
-	}
-	return ""
+	return output.Gender(code)
 }
 
 func PersonSummary(person Object) Object {
@@ -112,4 +108,15 @@ func PlaceName(place Object) string {
 		return title
 	}
 	return place.Obj("name").Str("value")
+}
+
+// SummarizeSearch reports a search result's identity and matching record type.
+func SummarizeSearch(result Object) Object {
+	kind := result.Str("object_type")
+	item := Object{"handle": result["handle"]}
+	if t, ok := Find(kind); ok && result.Obj("object") != nil {
+		item = t.Summary().Of(result.Obj("object"))
+	}
+	item["type"] = kind
+	return item
 }

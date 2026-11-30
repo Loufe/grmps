@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Loufe/grmps/internal/atomicfile"
+	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
 func TestOpenInputDoesNotBlockStatePublication(t *testing.T) {
@@ -17,7 +18,7 @@ func TestOpenInputDoesNotBlockStatePublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer reader.Close()
+	defer func() { testcheck.Check(t).Error(reader.Close()) }()
 	if err := atomicfile.Replace(path, atomicfile.Bytes([]byte("checkpoint"))); err != nil {
 		t.Fatal("input reader blocked publication", err)
 	}

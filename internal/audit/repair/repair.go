@@ -243,12 +243,12 @@ func planFindingTask(ctx context.Context, lookup *resource.Lookup, client *gramp
 	targets = slices.DeleteFunc(targets, func(subject write.Subject) bool {
 		return subject.Kind == resource.Sources && subject.Record.Str("handle") == task.Str("handle")
 	})
-	links, linked, err := write.NoteLinkSteps(description.Str("handle"), targets)
+	links, err := write.NoteLinkSteps(description.Str("handle"), targets)
 	if err != nil {
 		return write.MutationPlan{}, err
 	}
 	plan.Steps = append(plan.Steps, links...)
-	plan.Result.Linked = linked
+	plan.Result.Linked = targets
 	return plan, nil
 }
 

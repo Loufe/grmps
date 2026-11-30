@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -286,6 +287,12 @@ func TestNativeImportRequiresReviewForCompetingUnflaggedBirths(t *testing.T) {
 	preview := importReview(t, base, "import", "prepare", branch, "--mapping", mapping, "--dry-run")
 	if preview["ready"] != false || !strings.Contains(fmt.Sprint(preview["issues"]), "primary_birth") {
 		t.Fatal("competing births did not require review", preview)
+	}
+	text, _, err := execute(t, "", append(slices.Clone(base), "import", "prepare", branch, "--mapping", mapping, "--dry-run", "--format", "text")...)
+	for _, line := range []string{"Issues (", "primary_birth:person:1", "--accept-omission CODE:SOURCE", preview.Str("review_hash")} {
+		if err == nil || !strings.Contains(text, line) {
+			t.Fatalf("import preview lost an issue or its review command: %v\n%s", err, text)
+		}
 	}
 	if _, _, err := execute(t, "", append(base, "import", "prepare", branch, "--mapping", mapping, "--output", planPath)...); err == nil {
 		t.Fatal("unreviewed competing birth was saved")
@@ -608,6 +615,9 @@ func TestImportPreparePublishesExclusivePrivatePlanAndFullResult(t *testing.T) {
 	if err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0600 {
 		t.Fatal("saved plan is not private", info, err)
 	}
+	textPlan := filepath.Join(t.TempDir(), "text-plan.json")
+	commandText(t, base, []string{"import", "prepare", branch, "--mapping", mapping, "--output", textPlan},
+		"Reconciliation plan", textPlan, "Source format:", "Mappings:", "Planned steps (1)")
 	if len(mutations(fake.Requests())) != 0 {
 		t.Fatal("preparation wrote Gramps records")
 	}

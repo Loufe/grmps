@@ -56,7 +56,7 @@ func DownloadJob(ctx context.Context, client *gramps.Client, options DownloadJob
 			return err
 		}
 		if status.State() != Success {
-			return fmt.Errorf("job %s is %s: %s; inspect server-job get or wait before downloading", options.ID, status.State(), shorten(status.Info(), 300))
+			return fmt.Errorf("job %s is %s: %s; inspect server-job get or wait before downloading", options.ID, status.State(), shorten(status.Info()))
 		}
 		download, err := runtime.DownloadResult(ctx, status.Record["result_object"], writer)
 		if err != nil {

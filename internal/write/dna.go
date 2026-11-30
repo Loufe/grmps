@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -35,7 +37,7 @@ func (p DNAProvenance) validate() error {
 // DNAResult adds input validation and the native Y-DNA view to a mutation.
 type DNAResult struct {
 	MutationResult
-	Validation any
+	Validation output.Text
 	Native     resource.Object
 	// NativeError reports a failed read of an analysis the write only
 	// reports; the stored write stays verified.
@@ -105,6 +107,24 @@ type DNAMatchReport struct {
 	Notes            []DNAMatchNote        `json:"notes"`
 }
 
+func (r DNAMatchReport) WriteText(w io.Writer) error {
+	p := output.NewText(w)
+	if r.AssociationIndex >= 0 {
+		p.Fields(output.Field("DNA association index", r.AssociationIndex))
+	}
+	if r.Segments != nil {
+		p.Document(*r.Segments)
+	}
+	if len(r.Notes) > 0 {
+		p.Section("Notes read for segments", len(r.Notes), func(p *output.Layout) {
+			for _, note := range r.Notes {
+				p.Linef("%s: %d segments", note.GrampsID, note.Segments)
+			}
+		})
+	}
+	return p.Err()
+}
+
 // DNAMatchNote is a note native match analysis reads, directly or through
 // a citation, with the number of segments it parses from it.
 type DNAMatchNote struct {
@@ -128,7 +148,7 @@ type dnaMatchPlan struct {
 func (runtime Runtime) DNAMatch(ctx context.Context, o DNAMatchOptions) (DNAResult, error) {
 	if o.Segments != nil {
 		// Headerless side detection reads each row's sixth value unstripped
-		// (gramps-web-api 3.23.1 api/dna.py:146-150), so a CRLF row's "M\r"
+		// (gramps-web-api 3.26.1 api/dna.py:146-150), so a CRLF row's "M\r"
 		// would hide the side column; store LF line endings.
 		text := strings.ReplaceAll(*o.Segments, "\r\n", "\n")
 		o.Segments = &text
@@ -142,7 +162,16 @@ func (runtime Runtime) DNAMatch(ctx context.Context, o DNAMatchOptions) (DNAResu
 		plan, err = prepareDNAMatch(ctx, client, o)
 		return plan.Mutation, plan.Hash, err
 	})
-	return DNAResult{MutationResult: result, Validation: DNAMatchReport{AssociationIndex: plan.Index, Segments: plan.Segments, Notes: plan.Notes}}, err
+	notes := slices.Clone(plan.Notes)
+	if result.Preview != nil {
+		names := createdNames(plan.Mutation.Steps)
+		for i, note := range notes {
+			if name, found := names[note.Handle]; found {
+				notes[i].Handle = name
+			}
+		}
+	}
+	return DNAResult{MutationResult: result, Validation: DNAMatchReport{AssociationIndex: plan.Index, Segments: plan.Segments, Notes: notes}}, err
 }
 
 func prepareDNAMatch(ctx context.Context, client *gramps.Client, o DNAMatchOptions) (dnaMatchPlan, error) {

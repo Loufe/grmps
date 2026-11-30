@@ -3,9 +3,10 @@ package cli
 import (
 	"context"
 	"net/url"
-	"strconv"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/write"
@@ -28,7 +29,7 @@ func (a *app) historyCommand() *cobra.Command {
 		Use:   "history",
 		Short: "Show the tree's change history and undo a change",
 	}
-	var page, size, limit int
+	var paging pageFlags
 	var beforeID, afterID string
 	list := &cobra.Command{
 		Use:     "list",
@@ -36,7 +37,7 @@ func (a *app) historyCommand() *cobra.Command {
 		Example: historyListExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			q := url.Values{"page": {strconv.Itoa(page)}, "pagesize": {strconv.Itoa(size)}, "sort": {"-id"}}
+			q := url.Values{"sort": {"-id"}}
 			for key, value := range map[string]string{"before_id": beforeID, "after_id": afterID} {
 				if value != "" {
 					if err := endpoint.ValidateTransactionID(value); err != nil {
@@ -45,29 +46,27 @@ func (a *app) historyCommand() *cobra.Command {
 					q.Set(key, value)
 				}
 			}
+			read := collectionOptions{paging: paging.Paging, transform: resource.RecordChanges}
 			if a.raw {
 				q.Set("old", "true")
 				q.Set("new", "true")
+				read.transform = nil
 			}
-			return a.collection(cmd, "transactions/history/", q, collectionOptions{limit: limit})
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+				page, err := readCollection(ctx, client, "transactions/history/", q, read)
+				return endpoint.HistoryPage{Page: page}, err
+			})
 		},
 	}
-	positiveIntFlag(list, &page, "page", 1, "Page number")
-	positiveIntFlag(list, &size, "page-size", defaultPageSize, "Transactions per page")
+	paging.attach(list, "transactions", true)
 	list.Flags().StringVar(&beforeID, "before-id", "", "Read IDs strictly below this exact ID")
 	list.Flags().StringVar(&afterID, "after-id", "", "Read IDs strictly above this exact ID")
-	countLimitFlag(list, &limit, 0, "Maximum returned changes; 0 is unbounded, requested page offsets and totals are retained")
 	get := &cobra.Command{
 		Use:     "get ID",
 		Short:   "Show one change with the records before and after",
 		Example: historyGetExample,
 		Args:    cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := endpoint.ValidateTransactionID(args[0]); err != nil {
-				return err
-			}
-			return a.get(cmd, "transactions/history/"+args[0], url.Values{"old": {"true"}, "new": {"true"}})
-		},
+		RunE:    a.historyGet,
 	}
 	object := &cobra.Command{
 		Use:     "object TYPE:ID",
@@ -86,7 +85,7 @@ func (a *app) historyCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.output(cmd, resp.Body)
+			return a.outputValue(cmd, output.NativeDocument{Data: resp.Body, View: endpoint.ObjectHistoryView{Body: resp.Body}})
 		},
 	}
 	var options native.UndoOptions
@@ -98,7 +97,7 @@ func (a *app) historyCommand() *cobra.Command {
 		Example:     historyUndoExample,
 		Args:        cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			options.ID = args[0]
+			options.ID, options.Stored = args[0], a.raw
 			if err := options.Validate(); err != nil {
 				return err
 			}
@@ -112,4 +111,21 @@ func (a *app) historyCommand() *cobra.Command {
 	jobFlags(undo, &options.Job, phasedJobHelp(true))
 	root.AddCommand(list, get, object, undo)
 	return root
+}
+
+func (a *app) historyGet(cmd *cobra.Command, args []string) error {
+	if err := endpoint.ValidateTransactionID(args[0]); err != nil {
+		return err
+	}
+	path, query := "transactions/history/"+args[0], url.Values{"old": {"true"}, "new": {"true"}}
+	if a.raw {
+		return a.get(cmd, path, query)
+	}
+	return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+		transaction, err := resource.ReadJSON[resource.Object](ctx, client, path, query, "invalid history transaction")
+		if err != nil {
+			return nil, err
+		}
+		return endpoint.Transaction{Object: resource.RecordChanges(transaction)}, nil
+	})
 }

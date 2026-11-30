@@ -42,28 +42,31 @@ func inputFlag(cmd *cobra.Command, p *string, name, usage string) {
 	completedString(cmd, cmd.Flags(), p, name, usage, completeAtFile)
 }
 
-// pathFlag declares a local path on flags, completed on cmd, which a remote
-// run refuses.
-func pathFlag(cmd *cobra.Command, flags *pflag.FlagSet, p *string, name, usage string, complete cobra.CompletionFunc) {
+// pathFlag declares a local path on flags, completed on cmd. use is pathRead,
+// pathSave or pathOutput; a remote run names the path only inside its folder.
+func pathFlag(cmd *cobra.Command, flags *pflag.FlagSet, p *string, name, usage string, complete cobra.CompletionFunc, use string) {
 	completedString(cmd, flags, p, name, usage, complete)
-	localFlag(flags, name, false)
+	annotate(flags, name, pathAnnotation, use)
 }
 
-// fileFlag declares a file path.
+// fileFlag declares a file the command reads.
 func fileFlag(cmd *cobra.Command, p *string, name, usage string) {
-	pathFlag(cmd, cmd.Flags(), p, name, usage, completeFile)
+	pathFlag(cmd, cmd.Flags(), p, name, usage, completeFile, pathRead)
 }
 
-// directoryFlag declares a directory path.
+// directoryFlag declares a directory the command reads.
 func directoryFlag(cmd *cobra.Command, p *string, name, usage string) {
-	pathFlag(cmd, cmd.Flags(), p, name, usage, completeDirectory)
+	pathFlag(cmd, cmd.Flags(), p, name, usage, completeDirectory, pathRead)
 }
 
-// outputFlag declares a new file path, or - for standard output, which a
-// remote run still allows.
+// savedFileFlag declares a file the command creates or changes.
+func savedFileFlag(cmd *cobra.Command, p *string, name, usage string) {
+	pathFlag(cmd, cmd.Flags(), p, name, usage, completeFile, pathSave)
+}
+
+// outputFlag declares a new file path, or - for standard output.
 func outputFlag(cmd *cobra.Command, p *string, usage string) {
-	completedString(cmd, cmd.Flags(), p, "output", usage, completeFile)
-	localFlag(cmd.Flags(), "output", true)
+	pathFlag(cmd, cmd.Flags(), p, "output", usage, completeFile, pathOutput)
 }
 
 // enumFlag declares a string flag restricted to choices. The usage gains the
@@ -242,8 +245,8 @@ func positiveIntFlag(cmd *cobra.Command, p *int, name string, value int, usage s
 }
 
 // countLimitFlag declares a nonnegative --limit where 0 means unbounded.
-func countLimitFlag(cmd *cobra.Command, p *int, value int, usage string) {
-	intRangeFlag(cmd.Flags(), p, "limit", value, 0, math.MaxInt, "must be nonnegative (0 means unbounded)", usage)
+func countLimitFlag(cmd *cobra.Command, p *int, usage string) {
+	intRangeFlag(cmd.Flags(), p, "limit", 0, 0, math.MaxInt, "must be nonnegative (0 means unbounded)", usage)
 }
 
 // batchSizeFlag declares the records grouped per transaction.

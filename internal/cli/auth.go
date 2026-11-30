@@ -333,15 +333,9 @@ func (input terminalPasswordInput) Close() error {
 	return errors.Join(input.restore(), input.File.Close())
 }
 
-// Gramps Web user roles from least to most privileged; each role's ID is its
-// index minus two.
-var roles = []string{"unconfirmed", "disabled", "guest", "member", "contributor", "editor", "owner", "admin"}
-
 func roleName(code string) string {
-	for i, name := range roles {
-		if code == strconv.Itoa(i-2) {
-			return name
-		}
+	if name := endpoint.RoleName(code); name != "" {
+		return name
 	}
 	return "role " + code
 }
@@ -350,13 +344,13 @@ func roleName(code string) string {
 // case. IDs pass unchanged: administration writes check their range (see the
 // administration server gap) and a list filter outside it matches nobody.
 func roleID(flag, text string) (string, error) {
-	for i, name := range roles {
+	for i, name := range endpoint.RoleNames {
 		if strings.EqualFold(text, name) {
 			return strconv.Itoa(i - 2), nil
 		}
 	}
 	if _, err := strconv.Atoi(text); err != nil {
-		return "", fault.InvalidInput(fmt.Errorf("--%s takes a role ID or one of %s", flag, strings.Join(roles, ", ")))
+		return "", fault.InvalidInput(fmt.Errorf("--%s takes a role ID or one of %s", flag, strings.Join(endpoint.RoleNames, ", ")))
 	}
 	return text, nil
 }

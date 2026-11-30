@@ -2,7 +2,6 @@ package endpoint
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -13,15 +12,16 @@ import (
 )
 
 // SearchIndexState is the search index's native status beside the active
-// database and its object counts, whether semantic search is available and,
-// when the command observes one, a rebuild job.
+// database and its object counts, whether the server is building an index it
+// found unbuilt (api/resources/metadata.py:293,327) and, when the command
+// observes one, a rebuild job.
 type SearchIndexState struct {
-	Database          any             `json:"database"`
-	ObjectCounts      any             `json:"object_counts"`
-	Index             resource.Object `json:"index"`
-	SemanticAvailable any             `json:"semantic_available"`
-	APIVersion        string          `json:"api_version"`
-	ObservedJob       resource.Object `json:"observed_job,omitzero"`
+	Database     any             `json:"database"`
+	ObjectCounts any             `json:"object_counts"`
+	Index        resource.Object `json:"index"`
+	Building     any             `json:"building"`
+	APIVersion   string          `json:"api_version"`
+	ObservedJob  resource.Object `json:"observed_job,omitzero"`
 }
 
 func SearchIndexStatus(ctx context.Context, client *gramps.Client) (SearchIndexState, error) {
@@ -33,60 +33,39 @@ func SearchIndexStatus(ctx context.Context, client *gramps.Client) (SearchIndexS
 	if index == nil || index["count"] == nil {
 		return SearchIndexState{}, fmt.Errorf("server does not report search-index status (API %s)", metadata.Obj("gramps_webapi").Str("version"))
 	}
-	return SearchIndexState{Database: metadata["database"], ObjectCounts: metadata["object_counts"], Index: index, SemanticAvailable: metadata.Obj("server")["semantic_search"], APIVersion: metadata.Obj("gramps_webapi").Str("version")}, nil
+	return SearchIndexState{Database: metadata["database"], ObjectCounts: metadata["object_counts"], Index: index, Building: metadata.Obj("search")["building"], APIVersion: metadata.Obj("gramps_webapi").Str("version")}, nil
 }
 
-func checkSemanticSearch(ctx context.Context, client *gramps.Client) error {
-	metadata, err := resource.ReadJSON[resource.Object](ctx, client, "metadata/server/", nil, "server returned invalid server metadata")
-	if err != nil {
-		return err
-	}
-	available, ok := metadata.Obj("server")["semantic_search"].(bool)
-	if !ok {
-		return errors.New("server does not advertise semantic search capability")
-	}
-	if !available {
-		return fmt.Errorf("semantic search is unavailable on this server (API %s)", metadata.Obj("gramps_webapi").Str("version"))
-	}
-	return nil
-}
-
-// SearchIndexRebuildOptions selects the index, rebuild mode and how long to
-// observe the rebuild job.
+// SearchIndexRebuildOptions selects the rebuild mode and how long to observe
+// the rebuild job.
 type SearchIndexRebuildOptions struct {
-	Full, Semantic bool
+	Full bool
 	job.NativeOptions
 }
 
-// SearchIndexRebuild reports a rebuild job: the selected index and mode, the job's report and, once the job completes, whether the index status was read again and that status.
+// SearchIndexRebuild reports a rebuild job: the selected mode, the job's report and, once the job completes, whether the index status was read again and that status.
 type SearchIndexRebuild struct {
-	Full     bool `json:"full"`
-	Semantic bool `json:"semantic"`
+	Full bool `json:"full"`
 	*job.Report
 	StatusVerified *bool             `json:"status_verified,omitempty"`
 	Status         *SearchIndexState `json:"status,omitempty"`
 }
 
-// RebuildSearchIndex checks semantic search when selected, dispatches the
-// rebuild once and rereads the index status after it completes. It retains
-// the report, even on error, once the rebuild was dispatched.
+// RebuildSearchIndex dispatches the rebuild once and rereads the index status
+// after it completes. It retains the report, even on error, once the rebuild
+// was dispatched.
 func RebuildSearchIndex(ctx context.Context, client *gramps.Client, options SearchIndexRebuildOptions) (*SearchIndexRebuild, error) {
 	if err := job.ValidateMaxWait(options.MaxWait); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, options.MaxWait)
 	defer cancel()
-	if options.Semantic {
-		if err := checkSemanticSearch(ctx, client); err != nil {
-			return nil, err
-		}
-	}
-	query := url.Values{"full": {strconv.FormatBool(options.Full)}, "semantic": {strconv.FormatBool(options.Semantic)}}
+	query := url.Values{"full": {strconv.FormatBool(options.Full)}}
 	operation, err := job.NativeOperation(ctx, client, client.Do, "search/index/", query, options.NativeOptions, true)
 	if operation == nil {
 		return nil, err
 	}
-	result := &SearchIndexRebuild{Full: options.Full, Semantic: options.Semantic, Report: operation.Report()}
+	result := &SearchIndexRebuild{Full: options.Full, Report: operation.Report()}
 	if err != nil || !operation.Complete {
 		return result, err
 	}

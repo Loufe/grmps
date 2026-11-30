@@ -69,7 +69,6 @@ func (a *app) peopleTimelineCommand() *cobra.Command {
 	var families bool
 	var view research.Options
 	var limit int
-	var fields []string
 	var filter resource.TimelineFilter
 	cmd := &cobra.Command{
 		Use:     "timeline GRAMPS_ID|HANDLE",
@@ -85,17 +84,12 @@ func (a *app) peopleTimelineCommand() *cobra.Command {
 				return err
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
-				result, err := research.PersonTimeline(ctx, resource.NewLookup(client), view, args[0], families, filter, limit)
-				if err != nil {
-					return nil, err
-				}
-				return projectDocument(result, fields)
+				return research.PersonTimeline(ctx, resource.NewLookup(client), view, args[0], families, filter, limit)
 			})
 		},
 	}
 	enumFlag(cmd, &view.Evidence, "evidence", "repositories", "Evidence expansion", research.EvidenceLevels())
-	countLimitFlag(cmd, &limit, 0, "Maximum timeline events to expand after chronological sorting; 0 is unbounded")
-	keysFlag(cmd, &fields)
+	countLimitFlag(cmd, &limit, "Maximum timeline events to expand after chronological sorting; 0 is unbounded")
 	cmd.Flags().BoolVar(&families, "families", true, "Include spouse-family events")
 	cmd.Flags().BoolVar(&view.NativeDates, "native-dates", false, nativeDatesHelp)
 	attachTimelineFilter(cmd, &filter)

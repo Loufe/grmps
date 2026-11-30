@@ -9,7 +9,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const mergeHelp = "The first record survives and the second is removed, with its references moved to the survivor. Preview with --dry-run to see what would be lost, then confirm with --expect REVIEW_HASH; differing fields that the merge would discard need --accept-discard FIELD."
+const mergeHelp = "The first record survives and the second is removed, with its references moved to the survivor; its notes, citations and other lists join the survivor. Preview with --dry-run to see what would be lost, then confirm with --expect REVIEW_HASH; differing fields that the merge would discard need --accept-discard FIELD."
 
 func mergeExample(kind resource.Type) string {
 	first := exampleID(kind)
@@ -34,7 +34,7 @@ func (a *app) mergeCommand(kind resource.Type) *cobra.Command {
 			})
 		},
 	}
-	attachReviewFlags(cmd, expectRequired, &options.DryRun, &options.Expect, "Preview both records, references, discarded fields and blockers without writing")
+	attachReviewFlags(cmd, expectRequired, &options.DryRun, &options.Expect, "Preview the records it changes, what joins the survivor, survivor values it replaces, discarded values and blockers without writing")
 	cmd.Flags().StringArrayVar(&options.Accepted, "accept-discard", nil, "Explicitly accept a listed nonempty field lost from the removed record (repeatable)")
 	return cmd
 }
