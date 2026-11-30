@@ -68,7 +68,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-github.com/gen2brain/gav1d v0.2.5
+github.com/gen2brain/gav1d v0.2.10
 
 --- COPYING ---
 
@@ -442,7 +442,7 @@ github.com/inconshreveable/mousetrap v1.1.0
    limitations under the License.
 
 ================================================================================
-github.com/itchyny/gojq v0.12.19
+github.com/itchyny/gojq v0.12.20
 
 --- LICENSE ---
 
@@ -469,13 +469,13 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-github.com/itchyny/timefmt-go v0.1.8
+github.com/itchyny/timefmt-go v0.1.9
 
 --- LICENSE ---
 
 The MIT License (MIT)
 
-Copyright (c) 2020-2025 itchyny
+Copyright (c) 2020-2026 itchyny
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -718,7 +718,7 @@ CC-BY-4.0. See https://creativecommons.org/licenses/by/4.0/legalcode for
 the full license text.
 
 ================================================================================
-github.com/ncruces/go-sqlite3 v0.35.6
+github.com/ncruces/go-sqlite3 v0.38.0
 
 --- LICENSE ---
 
@@ -745,7 +745,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-github.com/ncruces/go-sqlite3-wasm/v6 v6.3.35304
+github.com/ncruces/go-sqlite3-wasm/v6 v6.7.35401
 Contains a machine translation of SQLite, which is in the public domain: https://sqlite.org/copyright.html
 
 --- LICENSE ---
@@ -1031,7 +1031,7 @@ github.com/spf13/cobra v1.10.2
       of your accepting any such warranty or additional liability.
 
 ================================================================================
-github.com/spf13/pflag v1.0.9
+github.com/spf13/pflag v1.1.0
 
 --- LICENSE ---
 
@@ -1129,7 +1129,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-golang.org/x/sync v0.24.0
+golang.org/x/sync v0.25.0
 
 --- LICENSE ---
 
@@ -1187,7 +1187,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-golang.org/x/sys v0.49.0
+golang.org/x/sys v0.50.0
 
 --- LICENSE ---
 
@@ -1245,7 +1245,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-golang.org/x/term v0.46.0
+golang.org/x/term v0.48.0
 
 --- LICENSE ---
 
@@ -1303,7 +1303,7 @@ rights granted to you under this License for this implementation of Go
 shall terminate as of the date such litigation is filed.
 
 ================================================================================
-golang.org/x/text v0.42.0
+golang.org/x/text v0.44.0
 
 --- LICENSE ---
 

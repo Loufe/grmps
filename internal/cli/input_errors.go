@@ -28,7 +28,7 @@ func requestedErrorFormat(cmd *cobra.Command, args []string) string {
 func ignoredFlags(cmd *cobra.Command, except string) *pflag.FlagSet {
 	flags := pflag.NewFlagSet(cmd.Name(), pflag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	flags.ParseErrorsWhitelist.UnknownFlags = true
+	flags.ParseErrorsAllowlist.UnknownFlagsHandling = pflag.IgnoreUnknownFlag
 	add := func(flag *pflag.Flag) {
 		if flag.Name == except || flags.Lookup(flag.Name) != nil {
 			return
