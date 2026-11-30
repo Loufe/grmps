@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("\xef\xbb\xbf0 HEAD\n1 GEDC\n2 VERS 7.0\n0 TRLR\n")

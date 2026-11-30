@@ -1,0 +1,81 @@
+name: Draft release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+    with:
+      full: true
+
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build standalone archives
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          # Keep in step with GORELEASER in the Makefile.
+          version: v2.18.3
+          args: release --clean
+      - name: Pack the Claude and Codex desktop bundles
+        run: make bundle
+      - name: Verify archives, desktop bundles and the packaged command
+        run: |
+          cd dist
+          sha256sum --check checksums.txt
+          tar -xzf "grmps_${RELEASE_TAG}_linux_amd64.tar.gz" -C "$RUNNER_TEMP"
+          test "$("$RUNNER_TEMP/grmps/grmps" --version)" = "grmps version $RELEASE_TAG"
+          "$RUNNER_TEMP/grmps/grmps" audit rules
+          unzip -q "grmps_${RELEASE_TAG}.mcpb" -d "$RUNNER_TEMP/mcpb"
+          test "$(jq -r .version "$RUNNER_TEMP/mcpb/manifest.json")" = "${RELEASE_TAG#v}"
+          test -x "$RUNNER_TEMP/mcpb/server/grmps"
+          test -f "$RUNNER_TEMP/mcpb/server/grmps.exe"
+          codex_bundle="$RUNNER_TEMP/codex-bundle"
+          unzip -q "grmps_${RELEASE_TAG}_codex_windows_amd64.zip" -d "$codex_bundle"
+          manifest="$codex_bundle/.codex-plugin/plugin.json"
+          test "$(jq -r .version "$manifest")" = "${RELEASE_TAG#v}"
+          test -f "$codex_bundle/$(jq -r .mcpServers "$manifest")"
+          test -f "$codex_bundle/$(jq -r .onboardingSkill "$manifest")"
+          test -s "$codex_bundle/bin/grmps-codex.exe"
+          unzip -p "grmps_${RELEASE_TAG}_windows_amd64.zip" grmps/grmps.exe | cmp "$codex_bundle/bin/grmps.exe" -
+      - name: Attest release archives and desktop bundles
+        if: ${{ github.event.repository.private == false }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
+      - name: Create a draft for owner review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$RELEASE_TAG" dist/*.tar.gz dist/*.zip dist/*.mcpb dist/checksums.txt \
+            --verify-tag --draft --generate-notes \
+            --title "grmps $RELEASE_TAG" "${flags[@]}"

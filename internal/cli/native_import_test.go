@@ -1,0 +1,126 @@
+package cli
+
+import (
+	"net/http"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/Loufe/grmps/internal/config"
+	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
+	"github.com/Loufe/grmps/internal/testutil/nativeimportfixture"
+	"github.com/Loufe/grmps/internal/write/native"
+)
+
+func nativeImportServer(t *testing.T) ([]string, *nativeimportfixture.Fixture, string) {
+	t.Helper()
+	cleanEnvironment(t)
+	fixture := nativeimportfixture.New(t)
+	path := filepath.Join(t.TempDir(), "session.json")
+	if err := config.Save(path, config.Config{URL: fixture.URL, Username: "Alice", Tokens: gramps.Tokens{Access: fixture.Token}}); err != nil {
+		t.Fatal(err)
+	}
+	return []string{"--url", fixture.URL, "--config", path}, fixture, fixture.File
+}
+
+func TestNativeImportReceiptCommands(t *testing.T) {
+	t.Parallel()
+	for _, mode := range []string{"queued", "uncertain"} {
+		t.Run(mode, func(t *testing.T) {
+			base, fixture, file := nativeImportServer(t)
+			review := executeImport(t, base, "tree", "restore", file, "--target-tree", "one", "--dry-run")
+			fixture.Mu.Lock()
+			if mode == "uncertain" {
+				fixture.Reject = http.StatusInternalServerError
+			}
+			fixture.Mu.Unlock()
+			path := filepath.Join(t.TempDir(), "restore.json")
+			out, _, err := execute(t, "", append(base, "tree", "restore", file, "--target-tree", "one", "--expect", review.Str("review_hash"), "--receipt", path, "--wait=false")...)
+			var result resource.Object
+			if decodeErr := jsoninput.Decode([]byte(out), &result); decodeErr != nil {
+				t.Fatal(decodeErr)
+			}
+			outcome := "started"
+			if mode == "uncertain" {
+				outcome = "uncertain"
+			}
+			if (err != nil) != (mode == "uncertain") || result.Str("outcome") != outcome || result["verified"] != false {
+				t.Fatal("native dispatch output", result, err)
+			}
+			shown := executeImport(t, base, "receipt", "show", path)
+			if shown.Str("state") != map[string]string{"queued": "running", "uncertain": "uncertain"}[mode] || shown["live_checked"] != false {
+				t.Fatal("offline receipt output", shown)
+			}
+			fixture.Mu.Lock()
+			fixture.State, fixture.Restored = "SUCCESS", true
+			fixture.Mu.Unlock()
+			args := append(slices.Clone(base), "receipt", "verify", path)
+			if mode == "uncertain" {
+				args = append(args, "--no-active-job")
+			}
+			verified := executeImport(t, args)
+			if verified["verified"] != true || verified.Obj("result").Obj("verification")["records_match_backup"] != true {
+				t.Fatal("native recovery output", verified)
+			}
+		})
+	}
+}
+
+func TestNativeReceiptOfflineInspectionPreservesTerminalDetails(t *testing.T) {
+	t.Parallel()
+	cleanEnvironment(t)
+	server := grampsfake.New(t)
+	defer func() {
+		if requests := server.Requests(); len(requests) != 0 {
+			t.Error("offline inspection contacted the server", requests)
+		}
+	}()
+	var status resource.Object
+	if err := jsoninput.DecodeStrict([]byte(`{"task_id":"failed-job","state":"FAILURE","info":{"reason":"old-state conflict","exact":9007199254740993},"result_object":[9007199254740993]}`), &status); err != nil {
+		t.Fatal(err)
+	}
+	plan := native.ImportPlan{Input: native.ImportInput{Operation: "restore", Extension: "gramps", TargetTree: "one"}}
+	path := filepath.Join(t.TempDir(), "receipt.json")
+	receipt, err := native.NewImportReceipt(path, plan, native.ReceiptFailed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	receipt.JobID, receipt.JobStatus, receipt.JobObserved, receipt.ObservationError = "failed-job", status, time.Now().UTC(), "job failed"
+	if err := receipt.Save(); err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []bool{false, true} {
+		args := []string{"--url", server.URL, "receipt", "show", path}
+		if raw {
+			args = append(args, "--result", "record")
+		}
+		out, _, err := execute(t, "", args...)
+		var value resource.Object
+		if err != nil || jsoninput.DecodeStrict([]byte(out), &value) != nil || value.Obj("native").Obj("job_status").Obj("info").Str("exact") != "9007199254740993" || value.Obj("native").Str("observation_error") != "job failed" || value.Obj("native").Str("job_observed") == "" || value.Str("state") != "failed" {
+			t.Fatal("offline inspection lost terminal job evidence", value, err)
+		}
+		if !raw {
+			assertInspectionJSON(t, receipt, path, out)
+		}
+	}
+}
+
+// inspectReceipt used to produce the entire saved receipt as a sorted map,
+// then drop its plan and add the inspection fields. Keep those bytes for JSON.
+func assertInspectionJSON(t *testing.T, receipt native.ImportReceipt, path, got string) {
+	t.Helper()
+	legacy, err := resource.ObjectOf(receipt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(legacy, "intent")
+	legacy["receipt"], legacy["live_checked"] = path, false
+	want, err := resource.Encode(legacy)
+	if err != nil || got != string(want) {
+		t.Fatalf("receipt inspection JSON changed: got %s, want %s (%v)", got, want, err)
+	}
+}

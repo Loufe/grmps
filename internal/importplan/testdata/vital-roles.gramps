@@ -1,0 +1,12 @@
+<database xmlns="http://gramps-project.org/xml/1.7.2/">
+<events>
+  <event handle="_birth"><type>Birth</type><dateval val="1880"/></event>
+  <event handle="_death"><type>Death</type><dateval val="1950"/></event>
+  <event handle="_own"><type>Birth</type><dateval val="1840"/></event>
+</events>
+<people>
+  <person handle="_subject"><name><first>Alice</first><surname>Example</surname></name><eventref hlink="_birth"/><eventref hlink="_death" role="Primary"/></person>
+  <person handle="_witness"><name><first>Pat</first><surname>Example</surname></name><eventref hlink="_birth" role="Witness"/><eventref hlink="_death" role="Informant"/></person>
+  <person handle="_parent"><name><first>Jo</first><surname>Example</surname></name><eventref hlink="_own" role="Primary"/><eventref hlink="_birth" role="Godparent"/><eventref hlink="_death" role="Registrar"/></person>
+</people>
+</database>

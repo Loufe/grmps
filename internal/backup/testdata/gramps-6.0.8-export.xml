@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE database PUBLIC "-//Gramps//DTD Gramps XML 1.7.2//EN"
+"http://gramps-project.org/xml/1.7.2/grampsxml.dtd">
+<database xmlns="http://gramps-project.org/xml/1.7.2/">
+  <header>
+    <created date="2026-10-16" version="6.0.8"/>
+    <researcher>
+    </researcher>
+    <mediapath>/srv/gramps/media</mediapath>
+  </header>
+  <objects>
+    <object handle="_104cc0e182a77846acf024e0c574" change="1792183956" id="O0001">
+      <file src="/srv/gramps/media/scans/register-1901.jpg" mime="image/jpeg" description="Synthetic fixture O0001"/>
+    </object>
+    <object handle="_104cc0e182ab2e942662c878dc2e" change="1792183956" id="O0002">
+      <file src="scans/register-1901.jpg" mime="image/jpeg" description="Synthetic fixture O0002"/>
+    </object>
+    <object handle="_104cc0e182ad5d875926b4b4645" change="1792183956" id="O0003">
+      <file src="letters/example-letter.pdf" mime="application/pdf" description="Synthetic fixture O0003"/>
+    </object>
+    <object handle="_104cc0e182ae43c5ed7d027b112" change="1792183956" id="O0004">
+      <file src="/var/outside/portrait.png" mime="image/png" description="Synthetic fixture O0004"/>
+    </object>
+  </objects>
+</database>

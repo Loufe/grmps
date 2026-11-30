@@ -1,0 +1,2 @@
+go test fuzz v1
+string("text:printemps \xc3\xa9t\xc3\xa9")

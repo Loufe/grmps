@@ -1,0 +1,12 @@
+{
+  "name": "grmps",
+  "description": "Connect Codex to your Gramps Web tree on Windows x64.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "onboardingSkill": "./skills/setup/SKILL.md",
+  "requires_local_executor": true,
+  "interface": {
+    "displayName": "Gramps Web",
+    "shortDescription": "Connect to your Gramps Web tree"
+  }
+}

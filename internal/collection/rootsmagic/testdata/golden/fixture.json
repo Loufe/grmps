@@ -1,0 +1,1061 @@
+{
+  "version": 5,
+  "origin": {
+    "format": "rootsmagic",
+    "path": "",
+    "sha256": "",
+    "bytes": 0
+  },
+  "schema": [
+    {
+      "type": "table",
+      "name": "AncestryTable",
+      "table": "AncestryTable",
+      "sql": "CREATE TABLE AncestryTable(LinkID INTEGER PRIMARY KEY, LinkType INTEGER, rmID INTEGER, anID TEXT, TreeID TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "ChildTable",
+      "table": "ChildTable",
+      "sql": "CREATE TABLE ChildTable(RecID INTEGER PRIMARY KEY, ChildID INTEGER, FamilyID INTEGER, RelFather INTEGER, RelMother INTEGER, ChildOrder INTEGER)"
+    },
+    {
+      "type": "table",
+      "name": "CitationLinkTable",
+      "table": "CitationLinkTable",
+      "sql": "CREATE TABLE CitationLinkTable(LinkID INTEGER PRIMARY KEY, CitationID INTEGER, OwnerType INTEGER, OwnerID INTEGER, Quality INTEGER)"
+    },
+    {
+      "type": "table",
+      "name": "CitationTable",
+      "table": "CitationTable",
+      "sql": "CREATE TABLE CitationTable(CitationID INTEGER PRIMARY KEY, SourceID INTEGER, Fields TEXT, CitationName TEXT, ActualText TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "EventTable",
+      "table": "EventTable",
+      "sql": "CREATE TABLE EventTable(EventID INTEGER PRIMARY KEY, EventType INTEGER, OwnerType INTEGER, OwnerID INTEGER, PlaceID INTEGER, SiteID INTEGER, Date TEXT, IsPrimary INTEGER, Details TEXT, Note TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "FactTypeTable",
+      "table": "FactTypeTable",
+      "sql": "CREATE TABLE FactTypeTable(FactTypeID INTEGER PRIMARY KEY, Name TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "FamilyTable",
+      "table": "FamilyTable",
+      "sql": "CREATE TABLE FamilyTable(FamilyID INTEGER PRIMARY KEY, FatherID INTEGER, MotherID INTEGER, Note TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "MediaLinkTable",
+      "table": "MediaLinkTable",
+      "sql": "CREATE TABLE MediaLinkTable(LinkID INTEGER PRIMARY KEY, MediaID INTEGER, OwnerType INTEGER, OwnerID INTEGER, SortOrder INTEGER, RectLeft INTEGER, RectRight INTEGER)"
+    },
+    {
+      "type": "table",
+      "name": "MultimediaTable",
+      "table": "MultimediaTable",
+      "sql": "CREATE TABLE MultimediaTable(MediaID INTEGER PRIMARY KEY, MediaPath TEXT, MediaFile TEXT, Caption TEXT, Thumbnail BLOB, Date TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "NameTable",
+      "table": "NameTable",
+      "sql": "CREATE TABLE NameTable(NameID INTEGER PRIMARY KEY, OwnerID INTEGER, Given TEXT COLLATE BINARY, Surname TEXT, Prefix TEXT, Suffix TEXT, Nickname TEXT, NameType INTEGER, IsPrimary INTEGER, BirthYear INTEGER, DeathYear INTEGER, Note TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "PersonTable",
+      "table": "PersonTable",
+      "sql": "CREATE TABLE PersonTable(PersonID INTEGER PRIMARY KEY, Sex INTEGER, UniqueID TEXT, Note TEXT)"
+    },
+    {
+      "type": "table",
+      "name": "PlaceTable",
+      "table": "PlaceTable",
+      "sql": "CREATE TABLE PlaceTable(PlaceID INTEGER PRIMARY KEY, Name TEXT, MasterID INTEGER)"
+    },
+    {
+      "type": "table",
+      "name": "SourceTable",
+      "table": "SourceTable",
+      "sql": "CREATE TABLE SourceTable(SourceID INTEGER PRIMARY KEY, Name TEXT, Fields BLOB, TemplateID INTEGER)"
+    },
+    {
+      "type": "table",
+      "name": "URLTable",
+      "table": "URLTable",
+      "sql": "CREATE TABLE URLTable(LinkID INTEGER PRIMARY KEY, OwnerType INTEGER, OwnerID INTEGER, Name TEXT, URL TEXT)"
+    },
+    {
+      "type": "index",
+      "name": "idxNames",
+      "table": "NameTable",
+      "sql": "CREATE INDEX idxNames ON NameTable(Given COLLATE BINARY)"
+    }
+  ],
+  "tables": [
+    {
+      "name": "AncestryTable",
+      "columns": [
+        "LinkID",
+        "LinkType",
+        "rmID",
+        "anID",
+        "TreeID"
+      ],
+      "rows": [
+        {
+          "LinkID": 1,
+          "LinkType": 0,
+          "TreeID": "200",
+          "anID": "100:1030:200",
+          "rmID": 1
+        }
+      ]
+    },
+    {
+      "name": "ChildTable",
+      "columns": [
+        "RecID",
+        "ChildID",
+        "FamilyID",
+        "RelFather",
+        "RelMother",
+        "ChildOrder"
+      ],
+      "rows": [
+        {
+          "ChildID": 1,
+          "ChildOrder": 0,
+          "FamilyID": 5,
+          "RecID": 1,
+          "RelFather": 0,
+          "RelMother": 1
+        }
+      ]
+    },
+    {
+      "name": "CitationLinkTable",
+      "columns": [
+        "LinkID",
+        "CitationID",
+        "OwnerType",
+        "OwnerID",
+        "Quality"
+      ],
+      "rows": [
+        {
+          "CitationID": 30,
+          "LinkID": 1,
+          "OwnerID": 7,
+          "OwnerType": 2,
+          "Quality": 3
+        },
+        {
+          "CitationID": 30,
+          "LinkID": 2,
+          "OwnerID": 11,
+          "OwnerType": 7,
+          "Quality": 2
+        },
+        {
+          "CitationID": 30,
+          "LinkID": 3,
+          "OwnerID": 5,
+          "OwnerType": 1,
+          "Quality": 1
+        }
+      ]
+    },
+    {
+      "name": "CitationTable",
+      "columns": [
+        "CitationID",
+        "SourceID",
+        "Fields",
+        "CitationName",
+        "ActualText"
+      ],
+      "rows": [
+        {
+          "ActualText": "Transcription",
+          "CitationID": 30,
+          "CitationName": "Birth entry",
+          "Fields": "\u003cRoot\u003e\u003cFields\u003e\u003cField\u003e\u003cName\u003ePage\u003c/Name\u003e\u003cValue\u003e42\u003c/Value\u003e\u003c/Field\u003e\u003c/Fields\u003e\u003c/Root\u003e",
+          "SourceID": 20
+        }
+      ]
+    },
+    {
+      "name": "EventTable",
+      "columns": [
+        "EventID",
+        "EventType",
+        "OwnerType",
+        "OwnerID",
+        "PlaceID",
+        "SiteID",
+        "Date",
+        "IsPrimary",
+        "Details",
+        "Note"
+      ],
+      "rows": [
+        {
+          "Date": "D.+18800000..+00000000..",
+          "Details": "Birth details",
+          "EventID": 7,
+          "EventType": 1,
+          "IsPrimary": 0,
+          "Note": "Event note",
+          "OwnerID": 1,
+          "OwnerType": 0,
+          "PlaceID": 8,
+          "SiteID": 0
+        },
+        {
+          "Date": "Tabout 1879",
+          "Details": "Marriage details",
+          "EventID": 9,
+          "EventType": 2,
+          "IsPrimary": 0,
+          "Note": "",
+          "OwnerID": 5,
+          "OwnerType": 1,
+          "PlaceID": 8,
+          "SiteID": 0
+        }
+      ]
+    },
+    {
+      "name": "FactTypeTable",
+      "columns": [
+        "FactTypeID",
+        "Name"
+      ],
+      "rows": [
+        {
+          "FactTypeID": 1,
+          "Name": "Birth"
+        },
+        {
+          "FactTypeID": 2,
+          "Name": "Marriage"
+        }
+      ]
+    },
+    {
+      "name": "FamilyTable",
+      "columns": [
+        "FamilyID",
+        "FatherID",
+        "MotherID",
+        "Note"
+      ],
+      "rows": [
+        {
+          "FamilyID": 5,
+          "FatherID": 2,
+          "MotherID": 3,
+          "Note": "Family note"
+        }
+      ]
+    },
+    {
+      "name": "MediaLinkTable",
+      "columns": [
+        "LinkID",
+        "MediaID",
+        "OwnerType",
+        "OwnerID",
+        "SortOrder",
+        "RectLeft",
+        "RectRight"
+      ],
+      "rows": [
+        {
+          "LinkID": 1,
+          "MediaID": 40,
+          "OwnerID": 30,
+          "OwnerType": 4,
+          "RectLeft": 10,
+          "RectRight": 90,
+          "SortOrder": 0
+        },
+        {
+          "LinkID": 2,
+          "MediaID": 41,
+          "OwnerID": 1,
+          "OwnerType": 0,
+          "RectLeft": 0,
+          "RectRight": 100,
+          "SortOrder": 1
+        }
+      ]
+    },
+    {
+      "name": "MultimediaTable",
+      "columns": [
+        "MediaID",
+        "MediaPath",
+        "MediaFile",
+        "Caption",
+        "Thumbnail",
+        "Date"
+      ],
+      "rows": [
+        {
+          "Caption": "Register scan",
+          "Date": ".",
+          "MediaFile": "page.jpg",
+          "MediaID": 40,
+          "MediaPath": "scans",
+          "Thumbnail": {
+            "blob_base64": "AID/"
+          }
+        },
+        {
+          "Caption": "Different metadata",
+          "Date": ".",
+          "MediaFile": "page.jpg",
+          "MediaID": 41,
+          "MediaPath": "other",
+          "Thumbnail": null
+        }
+      ]
+    },
+    {
+      "name": "NameTable",
+      "columns": [
+        "NameID",
+        "OwnerID",
+        "Given",
+        "Surname",
+        "Prefix",
+        "Suffix",
+        "Nickname",
+        "NameType",
+        "IsPrimary",
+        "BirthYear",
+        "DeathYear",
+        "Note"
+      ],
+      "rows": [
+        {
+          "BirthYear": 1880,
+          "DeathYear": 1950,
+          "Given": "Alice",
+          "IsPrimary": 1,
+          "NameID": 11,
+          "NameType": 0,
+          "Nickname": "Ally",
+          "Note": "Name note",
+          "OwnerID": 1,
+          "Prefix": "",
+          "Suffix": "",
+          "Surname": "Example"
+        },
+        {
+          "BirthYear": 1880,
+          "DeathYear": 1950,
+          "Given": "Alice",
+          "IsPrimary": 0,
+          "NameID": 12,
+          "NameType": 5,
+          "Nickname": "",
+          "Note": "",
+          "OwnerID": 1,
+          "Prefix": "",
+          "Suffix": "",
+          "Surname": "Alternate"
+        },
+        {
+          "BirthYear": 1850,
+          "DeathYear": 1920,
+          "Given": "Pat",
+          "IsPrimary": 1,
+          "NameID": 21,
+          "NameType": 0,
+          "Nickname": "",
+          "Note": "",
+          "OwnerID": 2,
+          "Prefix": "",
+          "Suffix": "",
+          "Surname": "Example"
+        },
+        {
+          "BirthYear": 1855,
+          "DeathYear": 1925,
+          "Given": "Jo",
+          "IsPrimary": 1,
+          "NameID": 31,
+          "NameType": 0,
+          "Nickname": "",
+          "Note": "",
+          "OwnerID": 3,
+          "Prefix": "",
+          "Suffix": "",
+          "Surname": "Example"
+        }
+      ]
+    },
+    {
+      "name": "PersonTable",
+      "columns": [
+        "PersonID",
+        "Sex",
+        "UniqueID",
+        "Note"
+      ],
+      "rows": [
+        {
+          "Note": "Person note",
+          "PersonID": 1,
+          "Sex": 1,
+          "UniqueID": "snapshot-uuid-1"
+        },
+        {
+          "Note": "",
+          "PersonID": 2,
+          "Sex": 0,
+          "UniqueID": "snapshot-uuid-2"
+        },
+        {
+          "Note": "",
+          "PersonID": 3,
+          "Sex": 1,
+          "UniqueID": "snapshot-uuid-3"
+        }
+      ]
+    },
+    {
+      "name": "PlaceTable",
+      "columns": [
+        "PlaceID",
+        "Name",
+        "MasterID"
+      ],
+      "rows": [
+        {
+          "MasterID": 0,
+          "Name": "Example town",
+          "PlaceID": 8
+        }
+      ]
+    },
+    {
+      "name": "SourceTable",
+      "columns": [
+        "SourceID",
+        "Name",
+        "Fields",
+        "TemplateID"
+      ],
+      "rows": [
+        {
+          "Fields": {
+            "blob_base64": "PFJvb3Q+PEZpZWxkcz48RmllbGQ+PE5hbWU+QXV0aG9yPC9OYW1lPjxWYWx1ZT5FeGFtcGxlIGFyY2hpdmU8L1ZhbHVlPjwvRmllbGQ+PC9GaWVsZHM+PC9Sb290Pg=="
+          },
+          "Name": "Example register",
+          "SourceID": 20,
+          "TemplateID": 0
+        }
+      ]
+    },
+    {
+      "name": "URLTable",
+      "columns": [
+        "LinkID",
+        "OwnerType",
+        "OwnerID",
+        "Name",
+        "URL"
+      ],
+      "rows": [
+        {
+          "LinkID": 1,
+          "Name": "Original",
+          "OwnerID": 30,
+          "OwnerType": 4,
+          "URL": "https://example.invalid/entry"
+        }
+      ]
+    }
+  ],
+  "records": [
+    {
+      "ref": "person:1",
+      "kind": "person",
+      "label": "Alice Example",
+      "raw": {
+        "Note": "Person note",
+        "PersonID": 1,
+        "Sex": 1,
+        "UniqueID": "snapshot-uuid-1"
+      },
+      "person": {
+        "gender": "female"
+      },
+      "evidence": [
+        {
+          "label": "Note",
+          "text": "Person note"
+        }
+      ],
+      "identities": [
+        {
+          "provider": "ancestry",
+          "tree": "200",
+          "id": "100:1030:200",
+          "raw": {
+            "LinkID": 1,
+            "LinkType": 0,
+            "TreeID": "200",
+            "anID": "100:1030:200",
+            "rmID": 1
+          }
+        }
+      ]
+    },
+    {
+      "ref": "person:2",
+      "kind": "person",
+      "label": "Pat Example",
+      "raw": {
+        "Note": "",
+        "PersonID": 2,
+        "Sex": 0,
+        "UniqueID": "snapshot-uuid-2"
+      },
+      "person": {
+        "gender": "male"
+      }
+    },
+    {
+      "ref": "person:3",
+      "kind": "person",
+      "label": "Jo Example",
+      "raw": {
+        "Note": "",
+        "PersonID": 3,
+        "Sex": 1,
+        "UniqueID": "snapshot-uuid-3"
+      },
+      "person": {
+        "gender": "female"
+      }
+    },
+    {
+      "ref": "name:11",
+      "kind": "name",
+      "label": "Alice Example",
+      "raw": {
+        "BirthYear": 1880,
+        "DeathYear": 1950,
+        "Given": "Alice",
+        "IsPrimary": 1,
+        "NameID": 11,
+        "NameType": 0,
+        "Nickname": "Ally",
+        "Note": "Name note",
+        "OwnerID": 1,
+        "Prefix": "",
+        "Suffix": "",
+        "Surname": "Example"
+      },
+      "name": {
+        "given": "Alice",
+        "surname": "Example",
+        "nickname": "Ally",
+        "note": "Name note",
+        "primary": true
+      }
+    },
+    {
+      "ref": "name:12",
+      "kind": "name",
+      "label": "Alice Alternate",
+      "raw": {
+        "BirthYear": 1880,
+        "DeathYear": 1950,
+        "Given": "Alice",
+        "IsPrimary": 0,
+        "NameID": 12,
+        "NameType": 5,
+        "Nickname": "",
+        "Note": "",
+        "OwnerID": 1,
+        "Prefix": "",
+        "Suffix": "",
+        "Surname": "Alternate"
+      },
+      "name": {
+        "given": "Alice",
+        "surname": "Alternate",
+        "type": "Married Name"
+      }
+    },
+    {
+      "ref": "name:21",
+      "kind": "name",
+      "label": "Pat Example",
+      "raw": {
+        "BirthYear": 1850,
+        "DeathYear": 1920,
+        "Given": "Pat",
+        "IsPrimary": 1,
+        "NameID": 21,
+        "NameType": 0,
+        "Nickname": "",
+        "Note": "",
+        "OwnerID": 2,
+        "Prefix": "",
+        "Suffix": "",
+        "Surname": "Example"
+      },
+      "name": {
+        "given": "Pat",
+        "surname": "Example",
+        "primary": true
+      }
+    },
+    {
+      "ref": "name:31",
+      "kind": "name",
+      "label": "Jo Example",
+      "raw": {
+        "BirthYear": 1855,
+        "DeathYear": 1925,
+        "Given": "Jo",
+        "IsPrimary": 1,
+        "NameID": 31,
+        "NameType": 0,
+        "Nickname": "",
+        "Note": "",
+        "OwnerID": 3,
+        "Prefix": "",
+        "Suffix": "",
+        "Surname": "Example"
+      },
+      "name": {
+        "given": "Jo",
+        "surname": "Example",
+        "primary": true
+      }
+    },
+    {
+      "ref": "family:5",
+      "kind": "family",
+      "label": "",
+      "raw": {
+        "FamilyID": 5,
+        "FatherID": 2,
+        "MotherID": 3,
+        "Note": "Family note"
+      },
+      "evidence": [
+        {
+          "label": "Note",
+          "text": "Family note"
+        }
+      ]
+    },
+    {
+      "ref": "event:7",
+      "kind": "event",
+      "label": "Birth",
+      "raw": {
+        "Date": "D.+18800000..+00000000..",
+        "Details": "Birth details",
+        "EventID": 7,
+        "EventType": 1,
+        "IsPrimary": 0,
+        "Note": "Event note",
+        "OwnerID": 1,
+        "OwnerType": 0,
+        "PlaceID": 8,
+        "SiteID": 0
+      },
+      "event": {
+        "description": "Birth details"
+      },
+      "date": {
+        "raw": "D.+18800000..+00000000..",
+        "kind": "components",
+        "format_code": "D",
+        "modifier_code": ".",
+        "first": {
+          "sign_code": "+",
+          "year": 1880,
+          "month": null,
+          "day": null,
+          "flags_raw": ".."
+        },
+        "second": {
+          "sign_code": "+",
+          "year": null,
+          "month": null,
+          "day": null,
+          "flags_raw": ".."
+        }
+      },
+      "evidence": [
+        {
+          "label": "Note",
+          "text": "Event note"
+        }
+      ]
+    },
+    {
+      "ref": "event:9",
+      "kind": "event",
+      "label": "Marriage",
+      "raw": {
+        "Date": "Tabout 1879",
+        "Details": "Marriage details",
+        "EventID": 9,
+        "EventType": 2,
+        "IsPrimary": 0,
+        "Note": "",
+        "OwnerID": 5,
+        "OwnerType": 1,
+        "PlaceID": 8,
+        "SiteID": 0
+      },
+      "event": {
+        "description": "Marriage details"
+      },
+      "date": {
+        "raw": "Tabout 1879",
+        "kind": "text",
+        "text": "about 1879"
+      }
+    },
+    {
+      "ref": "place:8",
+      "kind": "place",
+      "label": "Example town",
+      "raw": {
+        "MasterID": 0,
+        "Name": "Example town",
+        "PlaceID": 8
+      },
+      "place": {
+        "name": "Example town"
+      }
+    },
+    {
+      "ref": "source:20",
+      "kind": "source",
+      "label": "Example register",
+      "raw": {
+        "Fields": {
+          "blob_base64": "PFJvb3Q+PEZpZWxkcz48RmllbGQ+PE5hbWU+QXV0aG9yPC9OYW1lPjxWYWx1ZT5FeGFtcGxlIGFyY2hpdmU8L1ZhbHVlPjwvRmllbGQ+PC9GaWVsZHM+PC9Sb290Pg=="
+        },
+        "Name": "Example register",
+        "SourceID": 20,
+        "TemplateID": 0
+      },
+      "fields": [
+        {
+          "name": "Author",
+          "value": "Example archive"
+        }
+      ]
+    },
+    {
+      "ref": "citation:30",
+      "kind": "citation",
+      "label": "Birth entry",
+      "raw": {
+        "ActualText": "Transcription",
+        "CitationID": 30,
+        "CitationName": "Birth entry",
+        "Fields": "\u003cRoot\u003e\u003cFields\u003e\u003cField\u003e\u003cName\u003ePage\u003c/Name\u003e\u003cValue\u003e42\u003c/Value\u003e\u003c/Field\u003e\u003c/Fields\u003e\u003c/Root\u003e",
+        "SourceID": 20
+      },
+      "citation": {},
+      "fields": [
+        {
+          "name": "Page",
+          "value": "42"
+        }
+      ],
+      "evidence": [
+        {
+          "label": "ActualText",
+          "text": "Transcription"
+        }
+      ]
+    },
+    {
+      "ref": "media:40",
+      "kind": "media",
+      "label": "Register scan",
+      "raw": {
+        "Caption": "Register scan",
+        "Date": ".",
+        "MediaFile": "page.jpg",
+        "MediaID": 40,
+        "MediaPath": "scans",
+        "Thumbnail": {
+          "blob_base64": "AID/"
+        }
+      },
+      "media": {
+        "file": "page.jpg",
+        "folder": "scans"
+      },
+      "date": {
+        "raw": ".",
+        "kind": "empty"
+      }
+    },
+    {
+      "ref": "media:41",
+      "kind": "media",
+      "label": "Different metadata",
+      "raw": {
+        "Caption": "Different metadata",
+        "Date": ".",
+        "MediaFile": "page.jpg",
+        "MediaID": 41,
+        "MediaPath": "other",
+        "Thumbnail": null
+      },
+      "media": {
+        "file": "page.jpg",
+        "folder": "other"
+      },
+      "date": {
+        "raw": ".",
+        "kind": "empty"
+      }
+    },
+    {
+      "ref": "url:1",
+      "kind": "url",
+      "label": "Original",
+      "raw": {
+        "LinkID": 1,
+        "Name": "Original",
+        "OwnerID": 30,
+        "OwnerType": 4,
+        "URL": "https://example.invalid/entry"
+      },
+      "url": {
+        "path": "https://example.invalid/entry"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "person:1",
+      "to": "name:11",
+      "kind": "name"
+    },
+    {
+      "from": "person:1",
+      "to": "name:12",
+      "kind": "name"
+    },
+    {
+      "from": "person:2",
+      "to": "name:21",
+      "kind": "name"
+    },
+    {
+      "from": "person:3",
+      "to": "name:31",
+      "kind": "name"
+    },
+    {
+      "from": "family:5",
+      "to": "person:2",
+      "kind": "father"
+    },
+    {
+      "from": "family:5",
+      "to": "person:3",
+      "kind": "mother"
+    },
+    {
+      "from": "family:5",
+      "to": "person:1",
+      "kind": "child",
+      "raw": {
+        "ChildID": 1,
+        "ChildOrder": 0,
+        "FamilyID": 5,
+        "RecID": 1,
+        "RelFather": 0,
+        "RelMother": 1
+      },
+      "child": {
+        "father": {
+          "type": "Birth"
+        },
+        "mother": {
+          "type": "RootsMagic relationship 1",
+          "unmapped": true
+        }
+      }
+    },
+    {
+      "from": "person:1",
+      "to": "event:7",
+      "kind": "event",
+      "event": {
+        "role": "Primary"
+      }
+    },
+    {
+      "from": "event:7",
+      "to": "place:8",
+      "kind": "place"
+    },
+    {
+      "from": "family:5",
+      "to": "event:9",
+      "kind": "event",
+      "event": {
+        "role": "Family"
+      }
+    },
+    {
+      "from": "event:9",
+      "to": "place:8",
+      "kind": "place"
+    },
+    {
+      "from": "citation:30",
+      "to": "source:20",
+      "kind": "source"
+    },
+    {
+      "from": "event:7",
+      "to": "citation:30",
+      "kind": "citation",
+      "raw": {
+        "CitationID": 30,
+        "LinkID": 1,
+        "OwnerID": 7,
+        "OwnerType": 2,
+        "Quality": 3
+      },
+      "citation": {
+        "quality": 3,
+        "quality_label": "RootsMagic citation association quality code"
+      }
+    },
+    {
+      "from": "name:11",
+      "to": "citation:30",
+      "kind": "citation",
+      "raw": {
+        "CitationID": 30,
+        "LinkID": 2,
+        "OwnerID": 11,
+        "OwnerType": 7,
+        "Quality": 2
+      },
+      "citation": {
+        "quality": 2,
+        "quality_label": "RootsMagic citation association quality code"
+      }
+    },
+    {
+      "from": "family:5",
+      "to": "citation:30",
+      "kind": "citation",
+      "raw": {
+        "CitationID": 30,
+        "LinkID": 3,
+        "OwnerID": 5,
+        "OwnerType": 1,
+        "Quality": 1
+      },
+      "citation": {
+        "quality": 1,
+        "quality_label": "RootsMagic citation association quality code"
+      }
+    },
+    {
+      "from": "citation:30",
+      "to": "media:40",
+      "kind": "media",
+      "raw": {
+        "LinkID": 1,
+        "MediaID": 40,
+        "OwnerID": 30,
+        "OwnerType": 4,
+        "RectLeft": 10,
+        "RectRight": 90,
+        "SortOrder": 0
+      },
+      "media": {
+        "region": {
+          "left": 10,
+          "top": 0,
+          "right": 90,
+          "bottom": 100
+        }
+      }
+    },
+    {
+      "from": "person:1",
+      "to": "media:41",
+      "kind": "media",
+      "raw": {
+        "LinkID": 2,
+        "MediaID": 41,
+        "OwnerID": 1,
+        "OwnerType": 0,
+        "RectLeft": 0,
+        "RectRight": 100,
+        "SortOrder": 1
+      },
+      "media": {
+        "region": {
+          "left": 0,
+          "top": 0,
+          "right": 100,
+          "bottom": 100
+        }
+      }
+    },
+    {
+      "from": "citation:30",
+      "to": "url:1",
+      "kind": "url",
+      "raw": {
+        "LinkID": 1,
+        "Name": "Original",
+        "OwnerID": 30,
+        "OwnerType": 4,
+        "URL": "https://example.invalid/entry"
+      }
+    }
+  ],
+  "media": [
+    {
+      "ref": "media:40",
+      "stored_path": "scans/page.jpg",
+      "status": "not_checked",
+      "candidates": []
+    },
+    {
+      "ref": "media:41",
+      "stored_path": "other/page.jpg",
+      "status": "not_checked",
+      "candidates": []
+    }
+  ],
+  "diagnostics": [],
+  "complete": true
+}

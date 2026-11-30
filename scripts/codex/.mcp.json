@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "grmps": {
+      "command": "cmd.exe",
+      "args": ["/d", "/c", ".\\bin\\grmps-codex.exe", "mcp"],
+      "cwd": "."
+    }
+  }
+}
