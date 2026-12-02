@@ -151,7 +151,7 @@ func TestImporterPermissionsComeFromServerPreview(t *testing.T) {
 			if action == "restore" {
 				path += "/restore"
 			}
-			server, base := nativeRefusalServer(t, map[string]string{"/api/importers/": `[{"extension":"gramps"}]`}, "POST", path, 403)
+			server, base := nativeRefusalServer(t, nil, "POST", path, 403)
 			file := filepath.Join(t.TempDir(), "input.gramps")
 			testcheck.Require(t).Error(os.WriteFile(file, []byte("synthetic upload"), 0600))
 			args := []string{"import", "file", file, "--extension", "gramps"}
