@@ -88,11 +88,12 @@ func (o Outcome) Add(parts ...Outcome) Outcome {
 	for _, r := range o.Affected {
 		record(r)
 	}
+	recovery := [][]string{o.Recovery}
 	for _, next := range parts {
 		for _, r := range next.Affected {
 			record(r)
 		}
-		o.Recovery = append(o.Recovery, next.Recovery...)
+		recovery = append(recovery, next.Recovery)
 		if next.DiffComplete != nil && (o.DiffComplete == nil || !*next.DiffComplete) {
 			o.DiffComplete = next.DiffComplete
 		}
@@ -108,7 +109,7 @@ func (o Outcome) Add(parts ...Outcome) Outcome {
 			o.Outcome = next.Outcome
 		}
 	}
-	o.Affected = affected
+	o.Affected, o.Recovery = affected, slices.Concat(recovery...)
 	return o
 }
 
