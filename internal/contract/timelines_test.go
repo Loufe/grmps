@@ -1,8 +1,11 @@
 package contract_test
 
 import (
+	"net/url"
 	"testing"
 
+	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
@@ -18,6 +21,31 @@ func TestNativeRelativeFamilyAndPlaceTimelineContract(t *testing.T) {
 	s.command(t, "", "events", "create", "--type", "Birth", "--date", "1880", "--place", place.Str("handle"), "--to", "person:"+child.Str("handle"), "--primary", "birth")
 	s.command(t, "", "events", "create", "--type", "Occupation", "--date", "1890", "--place", place.Str("handle"), "--to", "person:"+father.Str("handle"))
 	s.command(t, "", "events", "create", "--type", "Naturalization", "--date", "1900", "--place", place.Str("handle"), "--to", "person:"+child.Str("handle"))
+	// The timelines server gap: the native timeline adds Birth and Death to
+	// any selection and honours only the first category in menu order, so a
+	// travel selection returns the child's own Birth and vocational,travel
+	// drops the child's travel event. A failure means upstream fixed it; review
+	// endpoint.NativeTimeline and the gap.
+	for _, tc := range []struct {
+		classes               string
+		birth, naturalization int
+	}{{"travel", 1, 1}, {"vocational,travel", 1, 0}} {
+		response, err := s.client.Do(t.Context(), gramps.Request{Method: "GET", Path: "people/" + child.Str("handle") + "/timeline", Query: url.Values{"event_classes": {tc.classes}, "first": {"false"}, "last": {"false"}}})
+		var entries []resource.Object
+		if err != nil || jsoninput.Decode(response.Body, &entries) != nil {
+			t.Fatal("native timeline read failed", tc.classes, err)
+		}
+		types := map[string]int{}
+		for _, entry := range entries {
+			// Anchor entries omit the person unless omit_anchor=false.
+			if handle := entry.Obj("person").Str("handle"); handle == "" || handle == child.Str("handle") {
+				types[entry.Str("type")]++
+			}
+		}
+		if types["Birth"] != tc.birth || types["Naturalization"] != tc.naturalization {
+			t.Fatal("pinned API no longer adds Birth or honours only the first category", tc.classes, entries)
+		}
+	}
 	result := s.command(t, "", "people", "relative-timeline", child.Str("handle"), "--first=false", "--last=false", "--relatives", "father", "--relative-event-classes", "vocational", "--event-classes", "travel", "--locale", "en", "--native-dates")
 	counts := map[string]int{}
 	for _, event := range resource.List(result["records"]) {

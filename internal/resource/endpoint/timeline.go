@@ -83,7 +83,8 @@ func expandEventClasses(ctx context.Context, client *gramps.Client, filter resou
 // NativeTimeline keeps native relative/age profiles and date filtering, while
 // expanding category unions explicitly and enforcing exact type selections.
 // This avoids the native API's implicit Birth/Death additions and first-category
-// menu limitation silently changing a requested category filter.
+// menu limitation silently changing a requested category filter (server gap:
+// timelines).
 func NativeTimeline(ctx context.Context, client *gramps.Client, kind resource.Type, ref string, options NativeTimelineOptions) (*NativeTimelineView, error) {
 	if err := options.Validate(kind); err != nil {
 		return nil, err
