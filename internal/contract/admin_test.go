@@ -11,7 +11,6 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -117,12 +116,8 @@ func TestNativeAdministrationInputGaps(t *testing.T) {
 	if err := send("POST", "users/SyntheticRole/", `{"email":"role@example.invalid","full_name":"Synthetic Role","password":"synthetic-role-password","role":9}`); err != nil {
 		t.Fatal("pinned API no longer accepts a role outside the permission table", err)
 	}
-	anonymous, _, err := gramps.New(gramps.Config{URL: s.client.BaseURL(), Timeout: 30 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
-	if err != nil {
-		t.Fatal(err)
-	}
 	var refused *gramps.APIError
-	if _, err := anonymous.Login(t.Context(), "SyntheticRole", "synthetic-role-password"); !errors.As(err, &refused) || refused.StatusCode != http.StatusInternalServerError {
+	if _, err := signIn(t, s.client.BaseURL(), 30*time.Second, "SyntheticRole", "synthetic-role-password"); !errors.As(err, &refused) || refused.StatusCode != http.StatusInternalServerError {
 		t.Fatal("pinned API no longer fails the sign-in of a role outside the permission table", err)
 	}
 }
