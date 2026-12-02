@@ -145,7 +145,7 @@ func uploadMediaPlan(ctx context.Context, session *write.Session, change write.C
 	if err != nil {
 		return fail("metadata or attachments", err)
 	}
-	summary := UploadSummary{Linked: o.To, targets: links.subjects(), FileVerification: verification}
+	summary := UploadSummary{Linked: write.SubjectReferences(links.subjects()), FileVerification: verification}
 	return completedMediaUpload(ctx, summary, before, creation, steps, execution, outcome), nil
 }
 
@@ -408,13 +408,12 @@ type UploadSummary struct {
 	FileVerification resource.FileVerification `json:"file_verification"`
 	Linked           []string                  `json:"linked"`
 	Detail           resource.Object           `json:",embed"`
-	targets          []write.Subject
 }
 
 func (r UploadSummary) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	renderMediaFile(p, r.RecordRef, r.Detail, r.FileVerification)
-	write.RenderLinkedSubjects(p, "Linked records", r.targets)
+	write.RenderLinkedSubjects(p, "Linked records", r.Linked)
 	return p.Err()
 }
 

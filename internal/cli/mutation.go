@@ -33,9 +33,7 @@ type mutationSummary struct {
 	Linked   []string `json:"linked,omitzero"`
 	Detached []string `json:"detached,omitzero"`
 	// URLs holds original_url, or original_urls when there are several.
-	URLs            resource.Object `json:",embed"`
-	linkedRecords   []write.Subject
-	detachedRecords []write.Subject
+	URLs resource.Object `json:",embed"`
 }
 
 func (r mutationSummary) WriteText(w io.Writer) error {
@@ -48,8 +46,8 @@ func (r mutationSummary) WriteText(w io.Writer) error {
 	if urls, ok := r.URLs["original_urls"].([]string); ok {
 		renderMutationLinks(p, "Original URLs", urls)
 	}
-	write.RenderLinkedSubjects(p, "Linked records", r.linkedRecords)
-	write.RenderLinkedSubjects(p, "Detached records", r.detachedRecords)
+	write.RenderLinkedSubjects(p, "Linked records", r.Linked)
+	write.RenderLinkedSubjects(p, "Detached records", r.Detached)
 	return p.Err()
 }
 
@@ -85,7 +83,7 @@ func changedFields(r write.MutationResult) mutationSummary {
 
 // linkedSummary identifies a typed record and the subjects linked to it.
 func linkedSummary(r write.MutationResult) output.Text {
-	return mutationSummary{Name: r.Kind.Title(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Type: r.Record["type"], Linked: write.SubjectReferences(r.Linked), linkedRecords: r.Linked}
+	return mutationSummary{Name: r.Kind.Title(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Type: r.Record["type"], Linked: write.SubjectReferences(r.Linked)}
 }
 
 func (a *app) mutationCommand(kind resource.Type, create bool) *cobra.Command {
@@ -220,7 +218,7 @@ func checkMutation(options write.MutationInput) error {
 // recordSummary lists the changed fields and any subjects linked to the record.
 func recordSummary(r write.MutationResult) output.Text {
 	value := changedFields(r)
-	value.Linked, value.linkedRecords = write.SubjectReferences(r.Linked), r.Linked
+	value.Linked = write.SubjectReferences(r.Linked)
 	return value
 }
 
