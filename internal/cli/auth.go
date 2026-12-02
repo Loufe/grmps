@@ -127,17 +127,21 @@ func (a *app) runLogin(ctx context.Context, stdin io.Reader, diagnostics io.Writ
 		}
 		login.Tree = actual
 	}
-	release, err := login.Lock(ctx)
-	if err != nil {
-		return err
-	}
-	defer release()
-	if err := login.Save(); err != nil {
+	if err := saveLogin(ctx, login); err != nil {
 		return err
 	}
 	// The saved session remains successful if its informational notice cannot be written.
 	_, _ = fmt.Fprintf(diagnostics, "Logged in as %s. Session saved to %s.\n", user, login.Path)
 	return nil
+}
+
+func saveLogin(ctx context.Context, login *connect.Login) error {
+	release, err := login.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return login.Save()
 }
 
 func (a *app) loginPassword(ctx context.Context, stdin io.Reader, diagnostics io.Writer, argument string) ([]byte, error) {

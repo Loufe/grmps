@@ -1,6 +1,5 @@
-// Package mcpserver serves grmps over the Model Context Protocol. Each tool
-// call runs one ordinary grmps command through the caller's runner, so the
-// package knows command lines but none of the commands' code.
+// Package mcpserver serves grmps over the Model Context Protocol through the
+// caller's command runner and optional browser setup handler.
 package mcpserver
 
 import (
@@ -28,6 +27,8 @@ type Options struct {
 	// words follows them with the reachable commands.
 	Instructions string
 	Run          Runner
+	// Setup opens a local sign-in page and returns its URL when enabled.
+	Setup func() (string, error)
 }
 
 // callFlags come first in every call, so a later flag from the assistant
@@ -45,6 +46,20 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, options Options) er
 				return options.Run(ctx, t.class, slices.Concat(callFlags, args), input)
 			}
 			return t.handle(call{run: run, instructions: options.Instructions}, a), nil, nil
+		})
+	}
+	if options.Setup != nil {
+		setup := &mcp.Tool{
+			Name:        "gramps_setup",
+			Description: "Open a local browser sign-in link for the configured Gramps Web account.",
+			InputSchema: schema(nil),
+		}
+		mcp.AddTool(server, setup, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
+			url, err := options.Setup()
+			if err != nil {
+				return nil, nil, err
+			}
+			return textResult(Output{Stdout: []byte("Open this sign-in link in your browser.\n" + url)}), nil, nil
 		})
 	}
 	return server.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(in), Writer: writeCloser{out}})

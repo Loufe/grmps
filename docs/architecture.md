@@ -15,7 +15,7 @@ A row covers the packages under its path unless they have their own row: `intern
 | Package | Responsibility |
 | --- | --- |
 | `cmd/grmps` | Executable entry point and signal handling |
-| `cmd/grmps-codex` | Windows launcher for Codex plugin sign-in and MCP |
+| `cmd/grmps-codex` | Windows launcher for the Codex plugin’s MCP server |
 | `internal/cli` | Command parsing, options, authentication setup and presentation |
 | `internal/mcpserver` | The Model Context Protocol server: tool definitions, each tool's command line and the shape of its result |
 | `internal/gramps` | Gramps Web HTTP transport, authentication, API errors and the table of read-only non-GET operations |

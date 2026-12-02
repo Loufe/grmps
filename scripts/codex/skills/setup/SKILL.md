@@ -1,10 +1,8 @@
 ---
 name: setup
-description: Sign in to Gramps Web on Windows and check the bundled grmps connection.
+description: Connect the Gramps Web plugin on the local computer through browser sign-in.
 ---
 
-Run this setup on a local Windows x64 computer. The user's Gramps Web password belongs in the local sign-in window. Never ask for the password in chat or read the saved login file.
+Call the bundled server's `gramps_setup` tool and show its link as **Sign in to Gramps Web**. Ask the user to open it in their browser and return when the page says **Connected**. The browser form handles all credentials.
 
-1. Find `bin/grmps-codex.exe` in this skill's installed plugin directory, two levels above the directory containing this file. Open it in a separate, visible Windows console with PowerShell `Start-Process -FilePath` using the absolute executable path. Open it as the signed-in Windows desktop user. If the shell is sandboxed, use the app's approval flow to open the window. If you cannot open it as that user, show the executable's location so they can open it in File Explorer.
-2. Tell the user to enter their Gramps Web address, username, and password in that window. When the sign-in completes, they can press Enter to close it.
-3. Once the user confirms sign-in, use the bundled grmps MCP server's read tool to run `status`. Report whether it connected. If it fails, report the specific error and let the user retry sign-in with this setup.
+After the user confirms sign-in, run `status` through the bundled server's `gramps_read` tool and report the connection result. If the link has expired, call `gramps_setup` again. If the setup tool is unavailable, report that browser sign-in is unavailable in the current session.

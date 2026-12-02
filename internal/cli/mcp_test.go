@@ -10,12 +10,14 @@ import (
 	"io"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
@@ -37,6 +39,11 @@ func connectMCP(t *testing.T, settings ...string) (*grampsfake.Server, *mcp.Clie
 // waits for the server to end and returns what it wrote to standard error.
 func serveMCP(t *testing.T, settings ...string) (*grampsfake.Server, *mcp.ClientSession, func() string) {
 	t.Helper()
+	return serveMCPWithArgs(t, []string{"mcp"}, settings...)
+}
+
+func serveMCPWithArgs(t *testing.T, args []string, settings ...string) (*grampsfake.Server, *mcp.ClientSession, func() string) {
+	t.Helper()
 	fake, _ := recordServer(t)
 	setEnv(t, "GRAMPS_URL", fake.URL)
 	for _, setting := range settings {
@@ -50,7 +57,7 @@ func serveMCP(t *testing.T, settings ...string) (*grampsfake.Server, *mcp.Client
 	done := make(chan error, 1)
 	var diagnostics bytes.Buffer
 	go func() {
-		err := Run(ctx, "test", []string{"mcp"}, Streams{In: serverIn, Out: serverOut, Err: &diagnostics}, environment(t))
+		err := Run(ctx, "test", args, Streams{In: serverIn, Out: serverOut, Err: &diagnostics}, environment(t))
 		testcheck.Check(t).Error(serverOut.Close())
 		done <- err
 	}()
@@ -123,6 +130,92 @@ func TestMCPConnectSendsOrientationAndElevenAnnotatedTools(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestMCPBrowserSetupSavesNamedSession(t *testing.T) {
+	t.Parallel()
+	fake, session, _ := serveMCPWithArgs(t, []string{"mcp", "--browser-setup"}, "GRAMPS_ACCOUNT=codex", "GRAMPS_ACCOUNT_LOCKED=1")
+	const user, password = "Test Assistant", "local-test-password"
+	fake.AddUser(user, password)
+	if _, failed := callTool(t, session, "gramps_read", map[string]any{"args": []string{"status"}}); !failed {
+		t.Fatal("a connection should require sign-in")
+	}
+	result, failed := callTool(t, session, "gramps_setup", nil)
+	_, link, found := strings.Cut(result, "\n")
+	if failed || !found {
+		t.Fatalf("setup failed: %s", result)
+	}
+	parsed, err := url.Parse(link)
+	if err != nil || parsed.Hostname() != "127.0.0.1" || parsed.Scheme != "http" || parsed.Path == "/" {
+		t.Fatal("setup must return a private loopback link")
+	}
+	if repeated, failed := callTool(t, session, "gramps_setup", nil); failed || repeated != result {
+		t.Fatal("a pending sign-in link should be reused")
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	form := url.Values{"server": {fake.URL}, "username": {user}, "password": {password}}
+	origin := "http://" + parsed.Host
+	page := browserResponse(t, client, http.MethodGet, link, "", "")
+	if page.status != http.StatusOK || !strings.Contains(page.body, `type="password"`) {
+		t.Fatal("missing browser sign-in form")
+	}
+	for _, request := range []struct {
+		link, origin string
+		want         int
+	}{
+		{origin + "/wrong-path", origin, http.StatusNotFound},
+		{link, "https://other.example.com", http.StatusForbidden},
+	} {
+		if response := browserResponse(t, client, http.MethodPost, request.link, request.origin, form.Encode()); response.status != request.want {
+			t.Errorf("unexpected response status %d, want %d", response.status, request.want)
+		}
+	}
+	form.Set("password", "incorrect-password")
+	page = browserResponse(t, client, http.MethodPost, link, origin, form.Encode())
+	if page.status != http.StatusBadRequest || !strings.Contains(page.body, `role="alert"`) || strings.Contains(page.body, "incorrect-password") {
+		t.Fatal("a failed sign-in should show an error without echoing the password")
+	}
+	form.Set("password", password)
+	page = browserResponse(t, client, http.MethodPost, link, origin, form.Encode())
+	if page.status != http.StatusOK || !strings.Contains(page.body, "Connected.") || strings.Contains(page.body, password) {
+		t.Fatal("browser sign-in did not complete")
+	}
+	newResult, failed := callTool(t, session, "gramps_setup", nil)
+	if failed || newResult == result {
+		t.Fatal("a completed sign-in link should not be reused")
+	}
+	text, failed := callTool(t, session, "gramps_read", map[string]any{"args": []string{"status"}})
+	if failed || !strings.Contains(text, "Fake tree") {
+		t.Fatalf("MCP could not reuse the saved session: %s", text)
+	}
+}
+
+type signInResponse struct {
+	status int
+	body   string
+}
+
+func browserResponse(t *testing.T, client *http.Client, method, link, origin, form string) signInResponse {
+	t.Helper()
+	request, err := http.NewRequestWithContext(t.Context(), method, link, strings.NewReader(form))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if method == http.MethodPost {
+		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		request.Header.Set("Origin", origin)
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { testcheck.Check(t).Error(response.Body.Close()) }()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return signInResponse{status: response.StatusCode, body: string(body)}
 }
 
 func TestMCPHelpListsReachableCommandsWithoutGlobalFlags(t *testing.T) {

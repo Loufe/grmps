@@ -30,7 +30,8 @@ const mcpExample = `  grmps mcp
   {"mcpServers": {"gramps": {"command": "grmps", "args": ["mcp"], "env": {"GRAMPS_URL": "https://gramps.example.com", "GRAMPS_USERNAME": "assistant", "GRAMPS_PASSWORD": "PASSWORD"}}}}`
 
 func (a *app) mcpCommand() *cobra.Command {
-	return &cobra.Command{
+	var browserSetup bool
+	command := &cobra.Command{
 		Use:     "mcp",
 		Short:   "Serve the tree to an AI assistant over the Model Context Protocol",
 		Long:    mcpHelp,
@@ -58,9 +59,19 @@ func (a *app) mcpCommand() *cobra.Command {
 				return mcpserver.Output{Stdout: out.Bytes(), Stderr: diagnostics.Bytes(), Exit: ExitCode(err)}
 			}
 			options := mcpserver.Options{Version: a.version, Instructions: assistantTopic, Run: run}
-			return mcpserver.Serve(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout(), options)
+			ctx, cancel := context.WithCancel(cmd.Context())
+			defer cancel()
+			if browserSetup {
+				options.Setup, err = a.mcpBrowserSetup(ctx)
+				if err != nil {
+					return err
+				}
+			}
+			return mcpserver.Serve(ctx, cmd.InOrStdin(), cmd.OutOrStdout(), options)
 		},
 	}
+	command.Flags().BoolVar(&browserSetup, "browser-setup", false, "Offer local browser sign-in for the named GRAMPS_ACCOUNT")
+	return command
 }
 
 // toolWrites is how far each tool class may change the tree; an unknown
