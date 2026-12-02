@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"io"
 	"strconv"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -97,9 +96,7 @@ func (a *app) syncTokenMutationCommand(action string) *cobra.Command {
 	return cmd
 }
 
-func (r syncTokenList) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r syncTokenList) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Scope", r.Scope))
 	p.Document(endpoint.SyncTokenList(r.Tokens))
-	return p.Err()
 }

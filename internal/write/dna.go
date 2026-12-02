@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 
@@ -107,8 +106,7 @@ type DNAMatchReport struct {
 	Notes            []DNAMatchNote        `json:"notes"`
 }
 
-func (r DNAMatchReport) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r DNAMatchReport) RenderText(p *output.Layout) {
 	if r.AssociationIndex >= 0 {
 		p.Fields(output.Field("DNA association index", r.AssociationIndex))
 	}
@@ -122,7 +120,6 @@ func (r DNAMatchReport) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	return p.Err()
 }
 
 // DNAMatchNote is a note native match analysis reads, directly or through

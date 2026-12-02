@@ -1,7 +1,6 @@
 package research
 
 import (
-	"io"
 	"strconv"
 	"strings"
 
@@ -10,12 +9,10 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (v RecordView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v RecordView) RenderText(p *output.Layout) {
 	v.writeIdentity(p)
 	v.writeRelationships(p)
 	v.writeEvidence(p)
-	return p.Err()
 }
 
 func (v RecordView) writeIdentity(p *output.Layout) {
@@ -66,7 +63,7 @@ func mediaFields(p *output.Layout, s resource.Object) {
 
 func (v RecordView) writeRelationships(p *output.Layout) {
 	if v.Parents != nil {
-		v.Parents.RenderText(p, "Parents", moreLinks, []string{"ID", "Name", "Role"}, func(parent FamilyParent) []string {
+		v.Parents.Table(p, "Parents", moreLinks, []string{"ID", "Name", "Role"}, func(parent FamilyParent) []string {
 			return []string{parent.Person.Str("gramps_id"), parent.Person.Str("name"), parent.Role}
 		})
 	}
@@ -105,7 +102,7 @@ func (v RecordView) writeEvidence(p *output.Layout) {
 }
 
 func attributes(p *output.Layout, listing resource.Listing[AttributeView]) {
-	listing.RenderText(p, "Attributes", moreLinks, []string{"Type", "Value"}, func(attr AttributeView) []string {
+	listing.Table(p, "Attributes", moreLinks, []string{"Type", "Value"}, func(attr AttributeView) []string {
 		return []string{resource.AttributeType(attr.Attribute), attr.Attribute.Str("value")}
 	})
 	for _, attr := range listing.Records {
@@ -114,7 +111,7 @@ func attributes(p *output.Layout, listing resource.Listing[AttributeView]) {
 }
 
 func mediaLinks(p *output.Layout, listing resource.Listing[MediaLink]) {
-	listing.RenderText(p, "Media", moreLinks, []string{"ID", "Title", "Date", "Path"}, func(link MediaLink) []string {
+	listing.Table(p, "Media", moreLinks, []string{"ID", "Title", "Date", "Path"}, func(link MediaLink) []string {
 		return []string{link.Media.Str("gramps_id"), link.Media.Str("desc"), link.Media.Str("date"), link.Media.Str("path")}
 	})
 	for _, link := range listing.Records {
@@ -137,7 +134,7 @@ func referrers(p *output.Layout, label string, listing *resource.Listing[Referre
 	if listing == nil {
 		return
 	}
-	listing.RenderText(p, label, moreLinks, []string{"ID", "Record", "Type", "References", "Event roles"}, referrerRow)
+	listing.Table(p, label, moreLinks, []string{"ID", "Record", "Type", "References", "Event roles"}, referrerRow)
 	for _, owner := range listing.Records {
 		if owner.hasDetails() {
 			p.Indent(func(p *output.Layout) {

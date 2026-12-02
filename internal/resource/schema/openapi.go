@@ -1,7 +1,7 @@
 // Package schema owns the pinned Gramps Web API contract: the embedded OpenAPI
-// document and native query model, resolved record schemas, input validation,
-// native field adjustments and offline field discovery. It is a leaf below
-// resource and works on decoded JSON values.
+// document, native query model and field titles, resolved record schemas,
+// input validation, native field adjustments and offline field discovery. It
+// is a leaf below resource and works on decoded JSON values.
 package schema
 
 import (

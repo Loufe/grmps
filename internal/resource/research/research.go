@@ -108,6 +108,12 @@ func (l *Reader) readsParticipants(kind resource.Type) bool {
 	return kind == resource.Events && l.view.Has("participants")
 }
 
+// participates reports whether a referrer belongs in the view's participants,
+// which then leave the other referrers.
+func (l *Reader) participates(kind resource.Type, ref resource.Reference) bool {
+	return l.readsParticipants(kind) && (ref.Type == resource.People || ref.Type == resource.Families)
+}
+
 // expandsCitationSource reports whether citation provenance includes the
 // citation's source.
 func (l *Reader) expandsCitationSource() bool {
@@ -233,14 +239,16 @@ func referenceContainer(record resource.Object, path string) (any, error) {
 	return value, nil
 }
 
-func (l *Reader) selectedResearchReferences(ctx context.Context, kind resource.Type, record resource.Object, onlyParticipants bool) ([]resource.Reference, int, error) {
+// selectedResearchReferences selects the record's participants or its other
+// referrers, so no referrer is listed in both.
+func (l *Reader) selectedResearchReferences(ctx context.Context, kind resource.Type, record resource.Object, participants bool) ([]resource.Reference, int, error) {
 	refs, err := l.researchIncoming(ctx, kind, record.Str("handle"))
 	if err != nil {
 		return nil, 0, err
 	}
 	selected := []resource.Reference{}
 	for _, ref := range refs {
-		if !onlyParticipants || ref.Type == resource.People || ref.Type == resource.Families {
+		if l.participates(kind, ref) == participants {
 			selected = append(selected, ref)
 		}
 	}
@@ -265,8 +273,8 @@ type ReferenceLink struct {
 	Annotations
 }
 
-func (l *Reader) incomingResearch(ctx context.Context, kind resource.Type, record resource.Object, onlyParticipants bool) (*resource.Listing[Referrer], error) {
-	selected, total, err := l.selectedResearchReferences(ctx, kind, record, onlyParticipants)
+func (l *Reader) incomingResearch(ctx context.Context, kind resource.Type, record resource.Object, participants bool) (*resource.Listing[Referrer], error) {
+	selected, total, err := l.selectedResearchReferences(ctx, kind, record, participants)
 	if err != nil {
 		return nil, err
 	}

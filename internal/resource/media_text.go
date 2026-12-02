@@ -3,13 +3,11 @@ package resource
 import (
 	"cmp"
 	"fmt"
-	"io"
 
 	"github.com/Loufe/grmps/internal/output"
 )
 
-func (m MediaDownload) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (m MediaDownload) RenderText(p *output.Layout) {
 	p.Line(m.GrampsID)
 	p.Fields(output.Field("Variant", m.Variant), output.Field("Content type", m.MIME), output.Field("Bytes", m.Bytes))
 	if len(m.Region) > 0 {
@@ -24,17 +22,13 @@ func (m MediaDownload) WriteText(w io.Writer) error {
 	if m.MediaTile != nil {
 		p.Linef("Tile: zoom %d, x %d, y %d", m.Z, m.X, m.Y)
 	}
-	return p.Err()
 }
 
-func (r FileVerification) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r FileVerification) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Verified", r.Verified), output.Field("Bytes", r.Bytes), output.Field("SHA256", r.SHA256))
-	return p.Err()
 }
 
-func (r MissingMediaReport) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r MissingMediaReport) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Unique paths", r.UniquePaths))
 	p.Section("Missing originals", r.Count, func(p *output.Layout) {
 		for _, record := range r.Records {
@@ -51,5 +45,4 @@ func (r MissingMediaReport) WriteText(w io.Writer) error {
 		}
 		r.Completeness(p)
 	})
-	return p.Err()
 }

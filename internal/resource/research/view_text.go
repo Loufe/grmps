@@ -1,26 +1,20 @@
 package research
 
 import (
-	"io"
-
 	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (v NoteView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v NoteView) RenderText(p *output.Layout) {
 	p.Line(nativecode.TypeName(v.GrampsID), nativecode.TypeName(v.Type))
 	p.Fields(output.Field("Private", privateLabel(v.Private)))
 	p.Block(v.Text)
-	return p.Err()
 }
 
-func (v TagView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v TagView) RenderText(p *output.Layout) {
 	p.Line(nativecode.TypeName(v.Name))
 	p.Fields(output.Field("Color", nativecode.TypeName(v.Color)), output.Field("Priority", v.Priority))
-	return p.Err()
 }
 
 func privateLabel(value any) string {
@@ -32,7 +26,7 @@ func privateLabel(value any) string {
 
 func rowsOf[T any](p *output.Layout, label string, items []T, cols []string, row func(T) []string) {
 	list := resource.CompleteListing(items)
-	list.RenderText(p, label, "", cols, row)
+	list.Table(p, label, "", cols, row)
 }
 
 func writeOriginalURLs(p *output.Layout, values []string) {

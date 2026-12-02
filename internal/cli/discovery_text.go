@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"io"
 	"net/url"
 	"strconv"
 
@@ -20,8 +19,7 @@ func (a *app) serverStatus(cmd *cobra.Command, query url.Values) error {
 	})
 }
 
-func (f filterList) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (f filterList) RenderText(p *output.Layout) {
 	p.Line(f.Namespace)
 	p.Section("Saved filters", len(f.Filters), func(p *output.Layout) {
 		rows := make([][]string, 0, len(f.Filters))
@@ -31,21 +29,17 @@ func (f filterList) WriteText(w io.Writer) error {
 		}
 		p.Table([]string{"Name", "Description", "Match", "Invert", "Rules"}, rows)
 	})
-	return p.Err()
 }
 
-func (f filterNamespaces) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (f filterNamespaces) RenderText(p *output.Layout) {
 	p.Section("Namespaces", len(f.Namespaces), func(p *output.Layout) {
 		for _, filters := range f.Namespaces {
 			p.Document(filters)
 		}
 	})
-	return p.Err()
 }
 
-func (f filterRules) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (f filterRules) RenderText(p *output.Layout) {
 	p.Line(f.Namespace)
 	rules := resource.List(f.Rules)
 	p.Section("Rules", len(rules), func(p *output.Layout) {
@@ -62,5 +56,4 @@ func (f filterRules) WriteText(w io.Writer) error {
 			}
 		}
 	})
-	return p.Err()
 }

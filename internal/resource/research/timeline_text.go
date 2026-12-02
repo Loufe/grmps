@@ -2,7 +2,6 @@ package research
 
 import (
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 
@@ -11,16 +10,13 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (v PersonTimelineView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v PersonTimelineView) RenderText(p *output.Layout) {
 	p.Line(resource.PersonLabel(v.Person))
 	p.Fields(output.Field("Includes family events", v.IncludeFamilies))
 	v.writeText(p)
-	return p.Err()
 }
 
-func (v PlaceTimelineView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v PlaceTimelineView) RenderText(p *output.Layout) {
 	p.Line(v.Place.Str("gramps_id"), resource.PlaceName(v.Place))
 	if v.IncludeDescendants {
 		p.Fields(output.Field("Places read", v.PlacesRead))
@@ -29,7 +25,6 @@ func (v PlaceTimelineView) WriteText(w io.Writer) error {
 		v.Total = nil // A partial place walk cannot report a total for the whole timeline.
 	}
 	v.writeText(p)
-	return p.Err()
 }
 
 func (v Timeline) writeText(p *output.Layout) {
@@ -40,7 +35,7 @@ func (v Timeline) writeText(p *output.Layout) {
 	p.Fields(output.Field("Dates", v.Dates), output.Field("Event categories", strings.Join(v.EventClasses, ", ")),
 		output.Field("Event types", strings.Join(v.EventTypes, ", ")), output.Field("Matching events", matching))
 	headers := append(slices.Clone(eventColumns), "Category")
-	v.RenderText(p, "Events", "", headers, func(event TimelineEvent) []string {
+	v.Table(p, "Events", "", headers, func(event TimelineEvent) []string {
 		return append(eventTextRow(event.LinkedEvent), event.Category)
 	})
 	for _, event := range v.Records {

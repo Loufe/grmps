@@ -1,7 +1,6 @@
 package importplan
 
 import (
-	"io"
 	"maps"
 	"slices"
 	"strconv"
@@ -12,11 +11,10 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-// WriteText shows the full mapping --result record selects as data.
-func (m Mapping) WriteText(w io.Writer) error { return output.WriteData(w, m) }
+// RenderText shows the full mapping --result record selects as data.
+func (m Mapping) RenderText(p *output.Layout) { output.WriteData(p, m) }
 
-func (m MatchSummary) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (m MatchSummary) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Mapping", m.Mapping), output.Field("Server", m.Server), output.Field("Tree", m.Tree),
 		output.Field("Source SHA256", m.SourceSHA256), output.Field("Ready to prepare", m.Ready))
 	if m.Complete != nil {
@@ -31,11 +29,9 @@ func (m MatchSummary) WriteText(w io.Writer) error {
 	if m.Comparison != nil {
 		p.Document(*m.Comparison)
 	}
-	return p.Err()
 }
 
-func (r PreparationReport) WriteText(w io.Writer) error {
-	text := output.NewText(w)
+func (r PreparationReport) RenderText(text *output.Layout) {
 	if r.DryRun {
 		text.Line("Dry run")
 	}
@@ -54,7 +50,6 @@ func (r PreparationReport) WriteText(w io.Writer) error {
 	if r.Comparison != nil {
 		text.Document(*r.Comparison)
 	}
-	return text.Err()
 }
 
 func (r PreparationReport) renderReviewHints(p *output.Layout) {
@@ -117,11 +112,9 @@ func renderCandidates[T any](p *output.Layout, label string, candidates map[stri
 	})
 }
 
-func (r PreparationReviews) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r PreparationReviews) RenderText(p *output.Layout) {
 	renderReviewGroups(p, "Omissions to review", r.Omissions)
 	renderReviewGroups(p, "Changes to review", r.Changes)
-	return p.Err()
 }
 
 func renderReviewGroups(p *output.Layout, label string, groups []ReviewGroup) {
@@ -137,23 +130,18 @@ func renderReviewGroups(p *output.Layout, label string, groups []ReviewGroup) {
 	})
 }
 
-func (i Issue) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (i Issue) RenderText(p *output.Layout) {
 	p.Line(i.Key(), i.Message)
-	return p.Err()
 }
 
-func (e CorrectionEffect) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (e CorrectionEffect) RenderText(p *output.Layout) {
 	p.Document(planmodel.RecordDiff{Action: e.Key, Changes: e.Changes})
 	if len(e.Memberships) > 0 {
 		p.Fields(output.Field("Reciprocal memberships", len(e.Memberships)))
 	}
-	return p.Err()
 }
 
-func (c Comparison) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (c Comparison) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Comparison complete", c.Complete))
 	output.Counts(p, "Source changes by state", c.Counts)
 	p.Section("Source changes", len(c.Changes), func(p *output.Layout) {
@@ -168,7 +156,6 @@ func (c Comparison) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	return p.Err()
 }
 
 func (c SourceChange) renderText(p *output.Layout) {

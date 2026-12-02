@@ -133,6 +133,8 @@ func (f *additiveImportServer) ServeHTTP(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		testcheck.Check(f.t).Result(fmt.Fprint(w, `[{"id":7}]`))
+	case "/api/importers/":
+		testcheck.Check(f.t).Result(fmt.Fprint(w, `[{"extension":"gramps"},{"extension":"ged"}]`))
 	case "/api/importers/gramps/file":
 		if f.mode == "raced" {
 			// Another client commits while the server computes the preview.

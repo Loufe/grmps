@@ -96,20 +96,23 @@ func assertReviewParticipationEvidence(t *testing.T, events []resource.Object) {
 	}
 }
 
-func TestPeopleReviewCountsUniqueCitationsAcrossReviewedLinks(t *testing.T) {
+// Each group counts distinct handles once; a citation supporting several
+// groups counts in each, and a sibling's child link counts in none.
+func TestPeopleReviewCountsCitationsByWhatTheySupport(t *testing.T) {
 	t.Parallel()
 	fake, base := auditServer(t, false)
-	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Example","citation_list":["name"]},"event_ref_list":[{"ref":"e1","citation_list":["event","participation"]},{"ref":"e1"}],"parent_family_list":["f1"]}`)
+	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Example","citation_list":["name"]},"attribute_list":[{"type":"Occupation","value":"Miller","citation_list":["attribute","name"]}],"event_ref_list":[{"ref":"e1","citation_list":["event","participation"]},{"ref":"e1"}],"parent_family_list":["f1"],"family_list":["f2"]}`)
 	fake.SeedJSON(t, "families", `{"handle":"f1","gramps_id":"F1","citation_list":["family"],"event_ref_list":[{"ref":"e2","citation_list":["family","family-participation"]}],"child_ref_list":[{"ref":"p1","citation_list":["child-link"]},{"ref":"sibling","citation_list":["excluded"]}]}`)
+	fake.SeedJSON(t, "families", `{"handle":"f2","gramps_id":"F2","father_handle":"p1","citation_list":["partnership"]}`)
 	fake.SeedJSON(t, "events", `{"handle":"e1","gramps_id":"E1","type":"Birth","citation_list":["event","event"]}`)
 	fake.SeedJSON(t, "events", `{"handle":"e2","gramps_id":"E2","type":"Marriage","citation_list":["family-event"]}`)
 	args := []string{"people", "review", "I1", "--audit=false"}
 	result := executeImport(t, base, args...)
 	profile := resource.List(result["records"])[0]
-	if profile.Str("citations") != "7" || profile.Str("uncited_events") != "0" {
+	if counts := profile.Obj("citations"); counts.Str("person") != "2" || counts.Str("events") != "5" || counts.Str("parentage") != "2" || counts.Str("families") != "1" || profile.Str("uncited_events") != "0" {
 		t.Fatal("review citation counts", profile)
 	}
-	commandText(t, base, args, "Unique citations: 7", "Uncited events:   0")
+	commandText(t, base, args, "person 2, events 5, parentage 2, families 1", "Uncited events: 0")
 	for _, request := range fake.Requests() {
 		if strings.HasPrefix(request.Path, "/api/citations/") {
 			t.Fatal("counting citations fetched citation records", request)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"slices"
 	"strconv"
@@ -90,14 +89,12 @@ type bookmarkPreview struct {
 	Record    resource.Object `json:"record"`
 }
 
-func (v bookmarkPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v bookmarkPreview) RenderText(p *output.Layout) {
 	kind, _ := resource.Find(v.Namespace)
 	p.Line(v.Record.Str("gramps_id"), kind.Title(v.Record))
 	p.Fields(output.Field("Bookmark action", v.Action), output.Field("Namespace", v.Namespace), output.Field("Changes planned", v.Changed))
 	renderBookmarkCounts(p, v.Before, v.After)
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func renderBookmarkCounts(p *output.Layout, before, after any) {
@@ -121,11 +118,9 @@ type bookmarkValue struct {
 	Bookmarks any    `json:"bookmarks"`
 }
 
-func (r bookmarkValue) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r bookmarkValue) RenderText(p *output.Layout) {
 	p.Line("Bookmarks", r.Namespace, r.GrampsID)
 	renderBookmarkCounts(p, r.Before, r.Bookmarks)
-	return p.Err()
 }
 
 func bookmarkWrite(input BookmarkInput) write.Reviewed[BookmarkPlan] {
@@ -289,13 +284,11 @@ type bookmarkImportPreview struct {
 	Changed    bool                `json:"changed"`
 }
 
-func (v bookmarkImportPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v bookmarkImportPreview) RenderText(p *output.Layout) {
 	p.Line("Import bookmarks", v.Tree)
 	p.Fields(output.Field("Source", v.Source), output.Field("Additions", v.Additions))
 	renderBookmarkNamespaces(p, v.Namespaces)
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func renderBookmarkNamespaces(p *output.Layout, namespaces []BookmarkNamespace) {
@@ -321,11 +314,9 @@ type bookmarkImportValue struct {
 	Namespaces []BookmarkNamespace `json:"namespaces"`
 }
 
-func (r bookmarkImportValue) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r bookmarkImportValue) RenderText(p *output.Layout) {
 	p.Line("Imported bookmarks", r.Tree)
 	renderBookmarkNamespaces(p, r.Namespaces)
-	return p.Err()
 }
 
 func bookmarkImportWrite(input BookmarkImportInput) write.Reviewed[BookmarkImportPlan] {

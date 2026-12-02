@@ -3,7 +3,6 @@ package settings
 import (
 	"context"
 	"errors"
-	"io"
 	"net/url"
 	"slices"
 	"strings"
@@ -117,12 +116,10 @@ type nameGroupPreview struct {
 	CatalogAfter  []resource.Object `json:"catalog_after"`
 }
 
-func (v nameGroupPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v nameGroupPreview) RenderText(p *output.Layout) {
 	p.Document(v.nameGroupValue)
 	p.Fields(output.Field("Changes planned", v.Changed))
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func (plan NameGroupPlan) Preview(hash string) output.Text {
@@ -136,15 +133,13 @@ type nameGroupValue struct {
 	Before  resource.Object `json:"before"`
 }
 
-func (r nameGroupValue) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r nameGroupValue) RenderText(p *output.Layout) {
 	p.Line("Surname group for", r.Surname)
 	group := r.Group
 	if group == "" {
 		group = "(none)"
 	}
 	p.Fields(output.Field("Group", group), output.Field("Previous group", r.Before.Str("group")))
-	return p.Err()
 }
 
 func (plan NameGroupPlan) value() nameGroupValue {
@@ -232,15 +227,13 @@ type nameSettingsPreview struct {
 	Formats []resource.Object `json:"formats"`
 }
 
-func (v nameSettingsPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v nameSettingsPreview) RenderText(p *output.Layout) {
 	p.Document(v.namedFormats())
 	p.Section("Name formats", len(v.Formats), func(p *output.Layout) {
 		for _, format := range v.Formats {
 			p.Line(format.Str("name"), format.Str("format"))
 		}
 	})
-	return p.Err()
 }
 
 func (v nameSettingsPreview) namedFormats() write.StepsPreview {

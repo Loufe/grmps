@@ -60,6 +60,13 @@ func TestRecordWriteTextViews(t *testing.T) {
 		t.Errorf("preview exposed a handle or kept its dry-run flag\n%s", out)
 	}
 	commandText(t, base, []string{"sources", "edit", "S1", "--title", "Revised register"}, "outcome:", "S1 Revised register")
+	edited := commandText(t, base, []string{"people", "edit", "I1", "--given", "Alexis"}, "(Name › Given name)", "Name › Given name: Alex → Alexis", "Changed fields: Name › Given name")
+	if strings.Contains(edited, "first_name") {
+		t.Errorf("write text named a native field\n%s", edited)
+	}
+	if changed := executeImport(t, base, "people", "edit", "I1", "--given", "Alex").Obj("result")["changed"]; fmt.Sprint(changed) != "[primary_name.first_name]" {
+		t.Errorf("JSON receipt does not keep the native field name: %v", changed)
+	}
 	commandText(t, base, []string{"notes", "normalize", "N1", "--decode-entities", "--dry-run"}, "Normalize notes", "Changes (1)", "N1", "&amp;")
 	remove := []string{"sources", "delete", "S1"}
 	commandText(t, base, append(slices.Clone(remove), "--dry-run"), "Delete source", "Records (1)", "Revised register")

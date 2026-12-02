@@ -1,20 +1,16 @@
 package research
 
 import (
-	"io"
-
 	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (v RepositoryView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v RepositoryView) RenderText(p *output.Layout) {
 	p.Line(nativecode.TypeName(v.GrampsID), nativecode.TypeName(v.Name))
 	p.Fields(output.Field("Type", nativecode.TypeName(v.Type)))
 	repositoryURLs(p, resource.List(v.URLs))
 	locationRows(p, "Addresses", resource.List(v.Addresses))
-	return p.Err()
 }
 
 func locationRows(p *output.Layout, label string, records []resource.Object) {
@@ -31,15 +27,13 @@ func repositoryURLs(p *output.Layout, links []resource.Object) {
 	}
 }
 
-func (v SourceView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v SourceView) RenderText(p *output.Layout) {
 	p.Block(output.Join(" ", nativecode.TypeName(v.GrampsID), nativecode.TypeName(v.Title)))
 	p.Fields(output.Field("Author", v.Author), output.Field("Publication", v.Publication), output.Field("Abbreviation", v.Abbreviation))
 	if len(v.Repositories) > 0 {
 		repositoryLocations(p, v.Repositories)
 	}
 	writeOriginalURLs(p, originalURLs(v.URLs))
-	return p.Err()
 }
 
 func repositoryLocations(p *output.Layout, locations []RepositoryLocation) {
@@ -63,7 +57,7 @@ func hasAnnotations(v Annotations) bool {
 }
 
 func evidenceText(p *output.Layout, listing resource.Listing[resource.Object], label string) {
-	listing.RenderText(p, label, "Use --evidence citations or higher, or increase --linked-limit.", []string{"ID", "Page", "Date", "Confidence", "Source"}, citationRow)
+	listing.Table(p, label, "Use --evidence citations or higher, or increase --linked-limit.", []string{"ID", "Page", "Date", "Confidence", "Source"}, citationRow)
 	for _, citation := range listing.Records {
 		citationLocations(p, citation)
 	}

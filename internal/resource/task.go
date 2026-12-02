@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"slices"
 	"strings"
@@ -308,12 +307,6 @@ type TaskSummaryText struct {
 	Summary Object `json:",embed"`
 }
 
-func (s TaskSummaryText) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	s.RenderText(p)
-	return p.Err()
-}
-
 func (s TaskSummaryText) RenderText(p *output.Layout) {
 	task := s.Summary
 	p.Line(task.Str("gramps_id"), task.Str("title"))
@@ -321,7 +314,7 @@ func (s TaskSummaryText) RenderText(p *output.Layout) {
 }
 
 func TaskRows(p *output.Layout, tasks Listing[Object], label string) {
-	tasks.RenderText(p, label, "", []string{"ID", "Title", "Status", "Priority"}, func(task Object) []string {
+	tasks.Table(p, label, "", []string{"ID", "Title", "Status", "Priority"}, func(task Object) []string {
 		return []string{task.Str("gramps_id"), task.Str("title"), task.Str("status"), task.Str("priority")}
 	})
 }

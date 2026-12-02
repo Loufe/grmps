@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"io"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
@@ -129,13 +128,11 @@ type verifyOptions struct {
 	APIVersion string            `json:"api_version"`
 }
 
-func (r verifyOptions) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r verifyOptions) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Gramps Web API", r.APIVersion))
 	p.Section("Verification options", len(r.Options), func(p *output.Layout) {
 		for _, option := range r.Options {
 			p.Line(option.Str("name"), option.Str("description"))
 		}
 	})
-	return p.Err()
 }

@@ -38,7 +38,7 @@ test-contract:
 test-contract-queued:
 	GRMPS_CONTRACT=1 GRMPS_CONTRACT_QUEUED=1 $(GO) test -count=1 -timeout=30m -parallel=$(CONTRACT_PARALLEL) -v ./internal/contract -run '^TestQueued'
 
-# Rewrites the embedded OpenAPI document and query model from the pinned image.
+# Rewrites the embedded OpenAPI document, query model and field titles from the pinned image.
 schemas:
 	GRMPS_CONTRACT=1 GRMPS_CONTRACT_REGENERATE=1 $(GO) test -count=1 -timeout=30m ./internal/contract -run '^TestPinnedNative.*Regeneration$$'
 

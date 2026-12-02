@@ -19,7 +19,8 @@ type collectionOptions struct {
 
 func (a *app) collection(cmd *cobra.Command, path string, query url.Values, options collectionOptions) error {
 	return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
-		return readCollection(ctx, client, path, query, options)
+		page, err := readCollection(ctx, client, path, query, options)
+		return resource.DocumentPage[resource.Object]{Page: page}, err
 	})
 }
 

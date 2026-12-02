@@ -3,7 +3,6 @@ package reconcile
 import (
 	"context"
 	"fmt"
-	"io"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
@@ -46,8 +45,7 @@ type CheckReport struct {
 	Work      planmodel.Work                       `json:"work"`
 }
 
-func (r CheckReport) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r CheckReport) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Plan", r.Plan), output.Field("Ready", r.Ready),
 		output.Field("Complete", r.Complete), output.Field("Records completed", progressCount(r.Completed, r.Total)))
 	renderCheckEntries(p, "Record steps", r.Steps)
@@ -56,7 +54,6 @@ func (r CheckReport) WriteText(w io.Writer) error {
 	renderCheckEntries(p, "Merges", r.Merges)
 	renderResults(p, r.Results)
 	renderWork(p, r.Work, r.Limits)
-	return p.Err()
 }
 
 func renderCheckEntries(p *output.Layout, label string, entries []CheckEntry) {

@@ -81,27 +81,25 @@ func (f *Formatter) UsesText() bool {
 // RawData is a native response whose text mode keeps the JSON data layout.
 type RawData []byte
 
-func (d RawData) WriteText(w io.Writer) error {
+func (d RawData) RenderText(p *Layout) {
 	selected := Formatter{options: Options{Format: "text", TextStyle: DataText}}
-	return selected.writeData(context.Background(), w, d)
+	p.Raw(func(w io.Writer) error { return selected.writeData(context.Background(), w, d) })
 }
 
 // WriteData prints a document in the data layout, the text view of a full
 // document that --result record selects.
-func WriteData(w io.Writer, value Text) error {
+func WriteData(p *Layout, value Text) {
 	data, err := JSON(value)
-	if err != nil {
-		return err
-	}
-	return RawData(data).WriteText(w)
+	p.Fail(err)
+	RawData(data).RenderText(p)
 }
 
 // NativeData is an unchanged server response whose text mode uses the server renderer.
 type NativeData []byte
 
-func (d NativeData) WriteText(w io.Writer) error {
+func (d NativeData) RenderText(p *Layout) {
 	selected := Formatter{options: Options{Format: "text"}}
-	return selected.writeData(context.Background(), w, d)
+	p.Raw(func(w io.Writer) error { return selected.writeData(context.Background(), w, d) })
 }
 
 // NativeDocument pairs an unchanged server response with the view of its endpoint.
@@ -110,11 +108,13 @@ type NativeDocument struct {
 	View Text
 }
 
-func (d NativeDocument) WriteText(w io.Writer) error { return d.View.WriteText(w) }
+func (d NativeDocument) RenderText(p *Layout) { d.View.RenderText(p) }
 
 func (f *Formatter) Write(ctx context.Context, writer io.Writer, value Text) error {
 	if f.UsesText() {
-		return value.WriteText(writer)
+		p := NewText(writer)
+		value.RenderText(p)
+		return p.Err()
 	}
 	data, err := JSON(value)
 	if err != nil {
@@ -210,14 +210,14 @@ func (f *Formatter) writeJSON(writer io.Writer, data []byte) error {
 		if err := jsoninput.Decode(data, &value); err != nil {
 			return err
 		}
-		if f.UsesText() {
-			return WriteServer(writer, value)
-		}
 		switch value.(type) {
 		case map[string]any, []any:
-			pretty = true
-		default:
-			return WriteServer(writer, value)
+			pretty = !f.UsesText()
+		}
+		if !pretty {
+			p := NewText(writer)
+			RenderServer(p, value)
+			return p.Err()
 		}
 	}
 	var out bytes.Buffer

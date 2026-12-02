@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"io"
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/output"
@@ -71,7 +70,7 @@ func (a *app) showCommand(kind resource.Type) *cobra.Command {
 					return value.Records[0], nil
 				}
 				if kind == resource.Notes && !a.raw {
-					return noteSelection{Listing: value}, nil
+					return noteSelection{Listing: value.Listing}, nil
 				}
 				return value, nil
 			})
@@ -87,8 +86,7 @@ func (a *app) showCommand(kind resource.Type) *cobra.Command {
 // noteSelection preserves each note's full text and paragraph structure in a batch.
 type noteSelection struct{ resource.Listing[output.Text] }
 
-func (v noteSelection) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v noteSelection) RenderText(p *output.Layout) {
 	for i, record := range v.Records {
 		if i > 0 {
 			p.Line()
@@ -96,5 +94,4 @@ func (v noteSelection) WriteText(w io.Writer) error {
 		p.Document(record)
 	}
 	v.Completeness(p)
-	return p.Err()
 }

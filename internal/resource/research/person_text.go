@@ -1,7 +1,6 @@
 package research
 
 import (
-	"io"
 	"slices"
 
 	"github.com/Loufe/grmps/internal/nativecode"
@@ -9,8 +8,7 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (v PersonView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v PersonView) RenderText(p *output.Layout) {
 	p.Line(resource.PersonLabel(v.Summary))
 	p.Fields(output.Field("Gender", v.Summary.Str("gender")),
 		output.Field("Birth", v.vitalDate("birth")), output.Field("Death", v.vitalDate("death")))
@@ -34,7 +32,6 @@ func (v PersonView) WriteText(w io.Writer) error {
 	if v.Notes != nil {
 		resource.NoteExcerpts(p, *v.Notes, moreLinks)
 	}
-	return p.Err()
 }
 
 func (v PersonView) vitalDate(which string) string {
@@ -72,7 +69,7 @@ const moreLinks = "Increase --linked-limit or use --linked-limit 0."
 
 func eventReferences(p *output.Layout, listing resource.Listing[LinkedReference]) {
 	headers := append(slices.Clone(eventColumns), "Role", "Primary vital")
-	listing.RenderText(p, "Events", moreLinks, headers, func(ref LinkedReference) []string {
+	listing.Table(p, "Events", moreLinks, headers, func(ref LinkedReference) []string {
 		return append(eventTextRow(ref.Event), nativecode.EventRole(ref.Reference["role"]), ref.Primary)
 	})
 	for _, ref := range listing.Records {
@@ -84,7 +81,7 @@ func eventReferences(p *output.Layout, listing resource.Listing[LinkedReference]
 }
 
 func childReferences(p *output.Layout, listing resource.Listing[LinkedReference]) {
-	listing.RenderText(p, "Children", moreLinks, []string{"ID", "Name", "Father relationship", "Mother relationship"}, func(ref LinkedReference) []string {
+	listing.Table(p, "Children", moreLinks, []string{"ID", "Name", "Father relationship", "Mother relationship"}, func(ref LinkedReference) []string {
 		return []string{ref.Person.Str("gramps_id"), ref.Person.Str("name"), nativecode.TypeName(ref.Reference["frel"]), nativecode.TypeName(ref.Reference["mrel"])}
 	})
 	for _, ref := range listing.Records {
@@ -93,7 +90,7 @@ func childReferences(p *output.Layout, listing resource.Listing[LinkedReference]
 }
 
 func personFamilies(p *output.Layout, listing resource.Listing[PersonFamily]) {
-	listing.RenderText(p, "Families", moreLinks, []string{"ID", "Role in family", "Relationship", "Marriage", "Father", "Mother"}, personFamilyRow)
+	listing.Table(p, "Families", moreLinks, []string{"ID", "Role in family", "Relationship", "Marriage", "Father", "Mother"}, personFamilyRow)
 	for _, family := range listing.Records {
 		if len(family.Children) == 0 && len(family.Events) == 0 && !hasAnnotations(family.Annotations) {
 			continue

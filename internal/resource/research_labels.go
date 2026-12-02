@@ -20,7 +20,7 @@ func AddressLabel(record Object) string {
 
 // NoteExcerpts presents the shared note excerpt list.
 func NoteExcerpts(p *output.Layout, notes Listing[NoteExcerpt], more string) {
-	notes.RenderText(p, "Notes", more, []string{"ID", "Type", "Excerpt"}, func(note NoteExcerpt) []string {
+	notes.Table(p, "Notes", more, []string{"ID", "Type", "Excerpt"}, func(note NoteExcerpt) []string {
 		text := note.Text
 		if note.Truncated && !strings.HasSuffix(text, "…") {
 			text += "…"

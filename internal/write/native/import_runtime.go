@@ -3,7 +3,6 @@ package native
 import (
 	"context"
 	"errors"
-	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -78,15 +77,13 @@ type ImportSummary struct {
 	Fence            string          `json:"fence,omitempty"`
 }
 
-func (r ImportSummary) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r ImportSummary) RenderText(p *output.Layout) {
 	p.Line(nativeOperationLabel(r.Operation), r.TargetTree)
 	p.Fields(output.Field("Receipt", r.Receipt), output.Field("State", r.State),
 		output.Field("Data verified", r.DataVerified), output.Field("Observation error", r.ObservationError))
 	renderImportJob(p, r.JobID, r.JobStatus, r.JobComplete)
 	renderReceiptNext(p, r.Receipt, r.JobID, r.State)
 	renderImportVerification(p, r.Verification)
-	return p.Err()
 }
 
 func renderImportJob(p *output.Layout, id string, status resource.Object, complete bool) {
@@ -249,14 +246,12 @@ type ImportPreview struct {
 
 func (v ImportPreview) ApplyFlags() []string { return []string{"receipt"} }
 
-func (v ImportPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v ImportPreview) RenderText(p *output.Layout) {
 	v.renderText(p)
 	if v.Original.SHA256 != "" {
 		p.Fields(output.Field("Input bytes", v.Original.Bytes), output.Field("Input SHA256", v.Original.SHA256))
 	}
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func (r ImportChanges) renderText(p *output.Layout) {
@@ -287,13 +282,13 @@ func (r ImportChanges) renderText(p *output.Layout) {
 func renderArchiveTargets(p *output.Layout, changes resource.Object) {
 	restorable := resource.List(changes["targets"])
 	if len(restorable) > 0 {
-		resource.CompleteListing(restorable).RenderText(p, "Restorable originals", "", []string{"ID", "Archive member"}, func(record resource.Object) []string {
+		resource.CompleteListing(restorable).Table(p, "Restorable originals", "", []string{"ID", "Archive member"}, func(record resource.Object) []string {
 			return []string{record.Str("gramps_id"), record.Str("member")}
 		})
 	}
 	unresolved := resource.List(changes["unresolved_records"])
 	if len(unresolved) > 0 {
-		resource.CompleteListing(unresolved).RenderText(p, "Unresolved originals", "", []string{"ID", "Path"}, func(record resource.Object) []string {
+		resource.CompleteListing(unresolved).Table(p, "Unresolved originals", "", []string{"ID", "Path"}, func(record resource.Object) []string {
 			return []string{record.Str("gramps_id"), record.Str("path")}
 		})
 	}
@@ -315,11 +310,9 @@ type ImportUnchanged struct {
 	NoDispatch bool `json:"no_dispatch"`
 }
 
-func (r ImportUnchanged) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r ImportUnchanged) RenderText(p *output.Layout) {
 	r.renderText(p)
 	p.Line("No changes to dispatch")
-	return p.Err()
 }
 
 // review binds the operation to its dry run; every execution needs the

@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"mime"
 	"path/filepath"
 	"strings"
@@ -364,13 +363,11 @@ type UploadPreview struct {
 	Upload UploadFile `json:"upload"`
 }
 
-func (v UploadPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v UploadPreview) RenderText(p *output.Layout) {
 	p.Line("Upload media")
 	p.Fields(output.Field("File", v.Upload.File), output.Field("MIME type", v.Upload.MIME),
 		output.Field("Bytes", v.Upload.Bytes), output.Field("SHA256", v.Upload.SHA256))
 	p.Document(v.StepsPreview)
-	return p.Err()
 }
 
 // UploadFile is the local file an upload sends and the media record it resumes, if any.
@@ -410,11 +407,9 @@ type UploadSummary struct {
 	Detail           resource.Object           `json:",embed"`
 }
 
-func (r UploadSummary) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r UploadSummary) RenderText(p *output.Layout) {
 	renderMediaFile(p, r.RecordRef, r.Detail, r.FileVerification)
 	write.RenderLinkedSubjects(p, "Linked records", r.Linked)
-	return p.Err()
 }
 
 func renderMediaFile(p *output.Layout, ref resource.RecordRef, detail resource.Object, file resource.FileVerification) {

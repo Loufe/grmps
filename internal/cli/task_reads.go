@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"io"
 
 	"github.com/spf13/cobra"
 
@@ -45,7 +44,7 @@ func (a *app) taskListCommand() *cobra.Command {
 				result, err := resource.ListTasks(ctx, client, options)
 				page := collectionEnvelope(result, options.Paging.All)
 				if options.Records {
-					return page, err
+					return resource.DocumentPage[resource.Object]{Page: page}, err
 				}
 				return taskPage{Page: page}, err
 			})
@@ -85,8 +84,6 @@ func (a *app) taskReadCommand(show bool) *cobra.Command {
 // taskPage lists the rendered task headers rather than the stored source records.
 type taskPage struct{ resource.Page[resource.Object] }
 
-func (v taskPage) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v taskPage) RenderText(p *output.Layout) {
 	resource.TaskRows(p, v.Listing, "Tasks")
-	return p.Err()
 }

@@ -3,7 +3,6 @@ package native
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 
 	"github.com/Loufe/grmps/internal/atomicfile"
@@ -35,11 +34,9 @@ type MaintenancePreview struct {
 	Tree      resource.Object `json:"tree"`
 }
 
-func (v MaintenancePreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v MaintenancePreview) RenderText(p *output.Layout) {
 	p.Line(nativeOperationLabel(v.Operation), v.Tree.Str("id"), v.Tree.Str("name"))
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func (plan maintenancePlan) ReviewHash() (string, error) { return plan.fence.ReviewHash, nil }
@@ -98,14 +95,12 @@ type MaintenanceResult struct {
 	CompletionVerified bool            `json:"completion_verified,omitempty"`
 }
 
-func (r MaintenanceResult) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r MaintenanceResult) RenderText(p *output.Layout) {
 	p.Line(nativeOperationLabel(r.Operation), r.Tree, r.TreeMetadata.Str("name"))
 	if r.Report != nil {
 		p.Document(*r.Report)
 	}
 	p.Fields(output.Field("Completion verified", r.CompletionVerified))
-	return p.Err()
 }
 
 func dispatchTreeMaintenance(ctx context.Context, session *write.Session, fence Fence, options job.NativeOptions) (write.Result, error) {
@@ -178,14 +173,12 @@ type PendingStatus struct {
 	*FenceStatus
 }
 
-func (r PendingStatus) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r PendingStatus) RenderText(p *output.Layout) {
 	if r.FenceStatus != nil {
 		p.Document(*r.FenceStatus)
 	} else {
 		p.Line("No pending tree operation")
 	}
-	return p.Err()
 }
 
 func PendingMutation(ctx context.Context, runtime write.Runtime, action, expect string, noActive bool) (PendingStatus, error) {

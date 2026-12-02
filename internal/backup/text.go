@@ -3,15 +3,13 @@ package backup
 import (
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/output"
 )
 
-func (r TreeBackup) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r TreeBackup) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Tree export", r.Tree), output.Field("Bytes", r.TreeBytes),
 		output.Field("Media records", r.MediaRecords), output.Field("Complete", r.Complete))
 	if check := r.TransactionCheck; check != nil {
@@ -29,7 +27,6 @@ func (r TreeBackup) WriteText(w io.Writer) error {
 	if r.MediaBackup != nil {
 		r.renderText(p)
 	}
-	return p.Err()
 }
 
 func (r MediaBackup) renderText(p *output.Layout) {
@@ -60,8 +57,7 @@ func (r MediaBackup) renderText(p *output.Layout) {
 	}
 }
 
-func (r MirrorResult) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r MirrorResult) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Media mirror", r.Directory), output.Field("Media records", r.MediaRecords),
 		output.Field("Files", r.Files), output.Field("Unchanged", r.Unchanged),
 		output.Field("Renamed", len(r.NamedByHandle)), output.Field("Complete", r.Complete))
@@ -76,7 +72,6 @@ func (r MirrorResult) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	return p.Err()
 }
 
 func (r MirrorResult) renderDownloads(p *output.Layout) {

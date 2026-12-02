@@ -3,7 +3,6 @@ package endpoint
 import (
 	"cmp"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"strconv"
@@ -18,8 +17,7 @@ import (
 
 type HistoryPage struct{ resource.Page[resource.Object] }
 
-func (h HistoryPage) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (h HistoryPage) RenderText(p *output.Layout) {
 	rows := make([][]string, len(h.Records))
 	for i, entry := range h.Records {
 		rows[i] = []string{entry.Str("id"), transactionTime(entry), transactionUser(entry),
@@ -27,7 +25,6 @@ func (h HistoryPage) WriteText(w io.Writer) error {
 	}
 	p.Table([]string{"Transaction", "Time (UTC)", "User", "Description", "Changes"}, rows)
 	h.Completeness(p)
-	return p.Err()
 }
 
 // Transaction preserves the server's transaction fields and renders its record changes.
@@ -35,9 +32,8 @@ type Transaction struct {
 	Object resource.Object `json:",embed"`
 }
 
-func (h Transaction) WriteText(w io.Writer) error {
+func (h Transaction) RenderText(p *output.Layout) {
 	entry := h.Object
-	p := output.NewText(w)
 	p.Line("Transaction", entry.Str("id"), entry.Str("description"))
 	p.Fields(output.Field("Time (UTC)", transactionTime(entry)), output.Field("User", transactionUser(entry)))
 	if entry["undo"] == true {
@@ -49,24 +45,22 @@ func (h Transaction) WriteText(w io.Writer) error {
 			p.Document(transactionDiff(row))
 		}
 	})
-	return p.Err()
 }
 
 type ObjectHistoryView struct{ Body []byte }
 
-func (h ObjectHistoryView) WriteText(w io.Writer) error {
+func (h ObjectHistoryView) RenderText(p *output.Layout) {
 	var rows []resource.Object
 	if err := jsoninput.Decode(h.Body, &rows); err != nil {
-		return err
+		p.Fail(err)
+		return
 	}
-	p := output.NewText(w)
 	p.Section("Record history", len(rows), func(p *output.Layout) {
 		for _, row := range rows {
 			p.Line("Transaction", row.Str("transaction_id"), transactionTime(row), transactionUser(row))
 			p.Indent(func(p *output.Layout) { p.Document(transactionDiff(row)) })
 		}
 	})
-	return p.Err()
 }
 
 func transactionDiff(row resource.Object) planmodel.RecordDiff {

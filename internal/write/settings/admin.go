@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -356,13 +355,11 @@ type adminPreview struct {
 	After   resource.Object `json:"after"`
 }
 
-func (v adminPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v adminPreview) RenderText(p *output.Layout) {
 	p.Line(v.Action, v.Kind, v.Target)
 	p.Fields(output.Field("Changes planned", v.Changed))
 	p.Document(planmodel.RecordDiff{Changes: resource.Changes(adminTextValues(v.Before), adminTextValues(v.After))})
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func adminTextValues(record resource.Object) resource.Object {
@@ -386,8 +383,7 @@ type adminValue struct {
 	PasswordVerified *bool           `json:"password_verified,omitempty"`
 }
 
-func (r adminValue) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r adminValue) RenderText(p *output.Layout) {
 	p.Line(r.Kind, r.Target)
 	switch r.Kind {
 	case "user":
@@ -403,7 +399,6 @@ func (r adminValue) WriteText(w io.Writer) error {
 	case "server-config":
 		p.Fields(output.Field("Value", r.Record["value"]))
 	}
-	return p.Err()
 }
 
 func adminWrite(input AdminInput, reviewKey []byte) write.Reviewed[AdminPlan] {

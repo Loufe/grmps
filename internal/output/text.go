@@ -3,7 +3,6 @@ package output
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"strconv"
@@ -14,20 +13,14 @@ import (
 	"github.com/Loufe/grmps/internal/nativecode"
 )
 
-// WriteServer prints native objects and arrays whose fields are chosen by the server.
-func WriteServer(w io.Writer, value any) error {
-	p := NewText(w)
-	renderServer(p, value)
-	return p.Err()
-}
-
-func renderServer(p *Layout, value any) {
+// RenderServer prints native objects and arrays whose fields are chosen by the server.
+func RenderServer(p *Layout, value any) {
 	switch value := value.(type) {
 	case map[string]any:
 		renderRecord(p, value)
 	case []any:
 		for _, item := range value {
-			renderServer(p, item)
+			RenderServer(p, item)
 		}
 	default:
 		if text := textScalar(value); text != "" {
@@ -63,10 +56,10 @@ func renderRecord(p *Layout, record map[string]any) {
 	for _, key := range blocks {
 		label, value := ServerLabel(key), record[key]
 		if items, ok := value.([]any); ok {
-			p.Section(label, len(items), func(p *Layout) { renderServer(p, items) })
+			p.Section(label, len(items), func(p *Layout) { RenderServer(p, items) })
 		} else {
 			p.Line(label + ":")
-			p.Indent(func(p *Layout) { renderServer(p, value) })
+			p.Indent(func(p *Layout) { RenderServer(p, value) })
 		}
 	}
 }

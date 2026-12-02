@@ -2,7 +2,6 @@ package review
 
 import (
 	"fmt"
-	"io"
 	"strconv"
 
 	"github.com/Loufe/grmps/internal/nativecode"
@@ -10,8 +9,7 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (v PeopleResult) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v PeopleResult) RenderText(p *output.Layout) {
 	for i, profile := range v.Records {
 		if i > 0 {
 			p.Line()
@@ -19,24 +17,26 @@ func (v PeopleResult) WriteText(w io.Writer) error {
 		p.Document(profile)
 	}
 	v.Completeness(p)
-	return p.Err()
 }
 
-func (v PersonReview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v PersonReview) RenderText(p *output.Layout) {
 	p.Line(resource.PersonLabel(v.Summary))
 	p.Fields(output.Field("Gender", v.Summary.Str("gender")), output.Field("Birth", v.vitalDate("birth")),
-		output.Field("Death", v.vitalDate("death")), output.Field("Unique citations", v.Citations), output.Field("Uncited events", v.UncitedEvents))
-	resource.CompleteListing(v.Names).RenderText(p, "Names", "", []string{"Name", "Type", "Nickname", "Citations", "Notes"}, reviewNameRow)
-	resource.CompleteListing(v.Events).RenderText(p, "Events", "", []string{"ID", "Event", "Date", "Place", "Owner", "Role", "Primary vital", "Citations", "Notes"}, reviewEventRow)
-	resource.CompleteListing(v.Families).RenderText(p, "Families", "", []string{"ID", "Role in family", "Relationship", "Father", "Mother", "Children", "Citations", "Child link citations"}, reviewFamilyRow)
+		output.Field("Death", v.vitalDate("death")), output.Field("Citations", v.Citations), output.Field("Uncited events", v.UncitedEvents))
+	resource.CompleteListing(v.Names).Table(p, "Names", "", []string{"Name", "Type", "Nickname", "Citations", "Notes"}, reviewNameRow)
+	resource.CompleteListing(v.Events).Table(p, "Events", "", []string{"ID", "Event", "Date", "Place", "Owner", "Role", "Primary vital", "Citations", "Notes"}, reviewEventRow)
+	resource.CompleteListing(v.Families).Table(p, "Families", "", []string{"ID", "Role in family", "Relationship", "Father", "Mother", "Children", "Citations", "Child link citations"}, reviewFamilyRow)
 	resource.NoteExcerpts(p, resource.CompleteListing(v.Notes), "")
 	resource.TaskRows(p, v.Tasks, "Open tasks")
 	if v.Findings != nil {
 		p.Line("Audit:")
 		p.Indent(func(p *output.Layout) { p.Document(*v.Findings) })
 	}
-	return p.Err()
+}
+
+// String labels each group's count, zeros included, so uncited parentage shows.
+func (c citationCounts) String() string {
+	return fmt.Sprintf("person %d, events %d, parentage %d, families %d", c.Person, c.Events, c.Parentage, c.Families)
 }
 
 func (v PersonReview) vitalDate(which string) string {

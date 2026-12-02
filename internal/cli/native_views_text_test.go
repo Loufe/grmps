@@ -132,7 +132,7 @@ func TestRecordDiffTextDescribesLinkChangesWithoutHandles(t *testing.T) {
 	fake.SeedJSON(t, "places", `{"handle":"native-first-place","gramps_id":"P1","title":"First town"}`)
 	fake.SeedJSON(t, "places", `{"handle":"native-second-place","gramps_id":"P2","title":"Second town"}`)
 	args := []string{"events", "edit", "E1", "--place", "P2", "--dry-run"}
-	out := commandText(t, base, args, "event E1 update", "place: changed (linked record)")
+	out := commandText(t, base, args, "event E1 update", "Place: changed (linked record)")
 	if strings.Contains(out, "native-first-place") || strings.Contains(out, "native-second-place") {
 		t.Fatal("preview exposed place handles", out)
 	}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"slices"
 
 	"github.com/Loufe/grmps/internal/collection"
@@ -41,8 +40,7 @@ type CollectionPreview struct {
 	Provenance          ProvenanceSummary             `json:"provenance"`
 }
 
-func (v CollectionPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v CollectionPreview) RenderText(p *output.Layout) {
 	p.Document(v.ApplyPreview)
 	p.Document(v.ReviewGroups)
 	p.Fields(output.Field("Source format", v.Provenance.Format), output.Field("Baseline records", v.Provenance.BaselineRecords),
@@ -61,7 +59,6 @@ func (v CollectionPreview) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	return p.Err()
 }
 
 // ProvenanceSummary is where an import plan's data came from, counting the baseline's records instead of listing them.

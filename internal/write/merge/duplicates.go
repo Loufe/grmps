@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 
@@ -543,20 +542,19 @@ type DuplicatePreview struct {
 	CanApply        bool                    `json:"can_apply"`
 }
 
-func (v DuplicatePreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v DuplicatePreview) RenderText(p *output.Layout) {
 	p.Line("Merge duplicate", v.Type, "records")
 	p.Fields(output.Field("Record changes", v.RecordChanges), output.Field("Can apply", v.CanApply))
-	renderDuplicateGroups(p, "Groups", v.Groups)
+	survivor := resource.RecordRef{Type: v.Type}
+	renderDuplicateGroups(p, "Groups", survivor, v.Groups)
 	if len(v.Skipped) > 0 {
-		renderDuplicateGroups(p, "Skipped groups", v.Skipped)
+		renderDuplicateGroups(p, "Skipped groups", survivor, v.Skipped)
 	}
-	renderMergeDetails(p, v.DiscardedFields, nil, nil)
-	v.RenderText(p)
-	return p.Err()
+	renderMergeDetails(p, survivor.FieldLabels(v.DiscardedFields...), nil, nil)
+	v.PreviewHead.RenderText(p)
 }
 
-func renderDuplicateGroups(p *output.Layout, label string, groups []DuplicateGroupPreview) {
+func renderDuplicateGroups(p *output.Layout, label string, survivor resource.RecordRef, groups []DuplicateGroupPreview) {
 	p.Section(label, len(groups), func(p *output.Layout) {
 		for _, group := range groups {
 			p.Line("Survivor:", group.Survivor.GrampsID, group.Survivor.title)
@@ -565,12 +563,12 @@ func renderDuplicateGroups(p *output.Layout, label string, groups []DuplicateGro
 					p.Line("Merge:", other.GrampsID)
 				}
 				for _, incoming := range group.Incoming {
-					p.Line("Incoming:", incoming.TextLabel(), strings.Join(incoming.Paths, ", "))
+					p.Line("Incoming:", incoming.TextLabel(), incoming.FieldLabels(incoming.Paths...))
 				}
 				for _, note := range group.Notes {
 					p.Line("Merge notes:", strings.Join(note.Others, ", "), "→", note.Survivor, note.Text)
 				}
-				renderMergeDetails(p, group.DiscardedFields, group.Blockers, nil)
+				renderMergeDetails(p, survivor.FieldLabels(group.DiscardedFields...), group.Blockers, nil)
 			})
 		}
 	})
