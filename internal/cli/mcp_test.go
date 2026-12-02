@@ -371,6 +371,11 @@ func TestMCPShowRepositoryDetailsAreOptInForLinkedSources(t *testing.T) {
 	if failed || !strings.Contains(source, "Example archive") || !strings.Contains(source, "Box A12") {
 		t.Fatal("source view lost its repository details", failed, source)
 	}
+	// A show command without --evidence is not given one.
+	repository, failed := callTool(t, session, "gramps_show", map[string]any{"type": "repositories", "ids": []string{"R1"}})
+	if failed || !strings.Contains(repository, "Example archive") {
+		t.Fatal("repository view", failed, repository)
+	}
 }
 
 const mcpNameEdit = `{"primary_name":{"first_name":"Marie"}}`
