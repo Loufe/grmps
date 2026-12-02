@@ -1,10 +1,6 @@
 package write
 
-import (
-	"io"
-
-	"github.com/Loufe/grmps/internal/output"
-)
+import "github.com/Loufe/grmps/internal/output"
 
 func (h PreviewHead) ReviewPreview() PreviewHead { return h }
 
@@ -15,44 +11,35 @@ func (h PreviewHead) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Review hash", h.ReviewHash))
 }
 
-func (s StepsPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	s.RenderText(p)
+func (s StepsPreview) RenderText(p *output.Layout) {
+	s.PreviewHead.RenderText(p)
 	p.Section("Planned steps", len(s.Steps), func(p *output.Layout) {
 		for _, step := range s.Steps {
 			p.Document(step)
 		}
 	})
-	return p.Err()
 }
 
-func (s StepPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (s StepPreview) RenderText(p *output.Layout) {
 	p.Document(s.RecordDiff)
 	if s.PersonInvariants != nil && s.PersonInvariants.EventReferences != nil {
 		p.Linef("Event references unchanged (%d)", s.PersonInvariants.EventReferences.Count)
 	}
-	return p.Err()
 }
 
-func (l StepLabel) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (l StepLabel) RenderText(p *output.Layout) {
 	label := l.Action + " " + l.TextLabel()
 	if l.Into != nil {
 		label += " into " + l.Into.TextLabel()
 	}
 	p.Line(label)
-	return p.Err()
 }
 
-func (b BatchProgress) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (b BatchProgress) RenderText(p *output.Layout) {
 	p.Linef("Completed %d of %d steps", b.Completed, b.Total)
-	return p.Err()
 }
 
-func (b BatchFailure) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (b BatchFailure) RenderText(p *output.Layout) {
 	p.Document(b.BatchProgress)
 	if b.Pending != nil {
 		p.Line("Pending step:")
@@ -63,5 +50,4 @@ func (b BatchFailure) WriteText(w io.Writer) error {
 			p.Document(step)
 		}
 	})
-	return p.Err()
 }

@@ -43,13 +43,15 @@ func BenchmarkTextNestedDescription(b *testing.B) {
 
 type fragmentedText []string
 
-func (f fragmentedText) WriteText(w io.Writer) error {
-	for _, chunk := range f {
-		if _, err := io.WriteString(w, chunk); err != nil {
-			return err
+func (f fragmentedText) RenderText(p *Layout) {
+	p.Raw(func(w io.Writer) error {
+		for _, chunk := range f {
+			if _, err := io.WriteString(w, chunk); err != nil {
+				return err
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
 
 type shortTextWriter struct{}

@@ -2,31 +2,28 @@ package planmodel
 
 import (
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-// WriteText shows the full plan --result record selects as data.
-func (plan Reconciliation) WriteText(w io.Writer) error { return output.WriteData(w, plan) }
+// RenderText shows the full plan --result record selects as data.
+func (plan Reconciliation) RenderText(p *output.Layout) { output.WriteData(p, plan) }
 
-func (o Outcome) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	o.RenderText(p, nil)
-	return p.Err()
+func (o Outcome) RenderText(p *output.Layout) {
+	o.RenderDiff(p, nil)
 }
 
-// RenderText leads with the outcome and affected records, followed by any
+// RenderDiff leads with the outcome and affected records, followed by any
 // field changes and recovery instructions.
-func (o Outcome) RenderText(p *output.Layout, diff []RecordDiff) {
+func (o Outcome) RenderDiff(p *output.Layout, diff []RecordDiff) {
 	p.Fields(output.Field("outcome", o.Outcome), output.Field("verified", o.Verified))
 	if len(o.Affected) > 0 {
 		p.Section("Affected records", len(o.Affected), func(p *output.Layout) {
 			for _, record := range o.Affected {
 				ref := resource.RecordRef{Type: record.Type, GrampsID: record.GrampsID}
-				p.Line(ref.TextLabel(), string(record.Outcome), changedFields(record.Changed))
+				p.Line(ref.TextLabel(), string(record.Outcome), changedFields(ref, record.Changed))
 			}
 		})
 	}
@@ -46,10 +43,10 @@ func (o Outcome) RenderText(p *output.Layout, diff []RecordDiff) {
 	}
 }
 
-func changedFields(fields []string) string {
+func changedFields(ref resource.RecordRef, fields []string) string {
 	names := make([]string, 0, len(fields))
 	for _, field := range fields {
-		if fieldName := readableField(field); fieldName != "" {
+		if fieldName := readableField(ref, field); fieldName != "" {
 			names = append(names, fieldName)
 		}
 	}
@@ -59,23 +56,18 @@ func changedFields(fields []string) string {
 	return ""
 }
 
-func readableField(path string) string {
-	parts := strings.Split(path, ".")
-	for i, part := range parts {
-		if strings.HasSuffix(part, "_list") {
-			parts[i] = output.ServerLabel(strings.TrimSuffix(part, "_list"))
-			continue
-		}
-		if !output.NativeFieldVisible(part) {
+// readableField labels a changed field, leaving out native identifiers and
+// bookkeeping other than lists.
+func readableField(ref resource.RecordRef, path string) string {
+	for part := range strings.SplitSeq(path, ".") {
+		if !strings.HasSuffix(part, "_list") && !output.NativeFieldVisible(part) {
 			return ""
 		}
-		parts[i] = output.ServerLabel(part)
 	}
-	return strings.Join(parts, " / ")
+	return ref.FieldLabels(path)
 }
 
-func (r RecordDiff) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r RecordDiff) RenderText(p *output.Layout) {
 	status := ""
 	if r.Uncertain {
 		status = "(unverified)"
@@ -85,13 +77,12 @@ func (r RecordDiff) WriteText(w io.Writer) error {
 		fields := make([]output.Pair, 0, len(r.Changes))
 		for _, change := range r.Changes {
 			path := change.Str("field")
-			if name := readableField(path); name != "" {
+			if name := readableField(r.RecordRef, path); name != "" {
 				fields = append(fields, output.Field(name, recordChangeText(change, path)))
 			}
 		}
 		p.Fields(fields...)
 	})
-	return p.Err()
 }
 
 func recordChangeText(change resource.Object, path string) string {

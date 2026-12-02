@@ -1,0 +1,936 @@
+{
+  "classes": {
+    "Address": {
+      "citation_list": {
+        "title": "Citations"
+      },
+      "city": {
+        "title": "City"
+      },
+      "country": {
+        "title": "Country"
+      },
+      "county": {
+        "title": "County"
+      },
+      "date": {
+        "class": "Date",
+        "title": "Date"
+      },
+      "locality": {
+        "title": "Locality"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "phone": {
+        "title": "Phone"
+      },
+      "postal": {
+        "title": "Postal Code"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "state": {
+        "title": "State"
+      },
+      "street": {
+        "title": "Street"
+      }
+    },
+    "Attribute": {
+      "citation_list": {
+        "title": "Citations"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "type": {
+        "class": "AttributeType",
+        "title": "Type"
+      },
+      "value": {
+        "title": "Value"
+      }
+    },
+    "AttributeType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "ChildRef": {
+      "citation_list": {
+        "title": "Citations"
+      },
+      "frel": {
+        "class": "ChildRefType",
+        "title": "Type"
+      },
+      "mrel": {
+        "class": "ChildRefType",
+        "title": "Type"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "ref": {
+        "title": "Handle"
+      }
+    },
+    "ChildRefType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "Citation": {
+      "attribute_list": {
+        "class": "SrcAttribute",
+        "title": "Source Attributes"
+      },
+      "change": {
+        "title": "Last changed"
+      },
+      "confidence": {
+        "title": "Confidence"
+      },
+      "date": {
+        "class": "Date",
+        "title": "Date"
+      },
+      "gramps_id": {
+        "title": "Gramps ID"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "media_list": {
+        "class": "MediaRef",
+        "title": "Media"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "page": {
+        "title": "Page"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "source_handle": {
+        "title": "Source"
+      },
+      "tag_list": {
+        "title": "Tags"
+      }
+    },
+    "Date": {
+      "calendar": {
+        "title": "Calendar"
+      },
+      "dateval": {
+        "title": "Values"
+      },
+      "modifier": {
+        "title": "Modifier"
+      },
+      "newyear": {
+        "title": "New year begins"
+      },
+      "quality": {
+        "title": "Quality"
+      },
+      "sortval": {
+        "title": "Sort value"
+      },
+      "text": {
+        "title": "Text"
+      }
+    },
+    "Event": {
+      "attribute_list": {
+        "class": "Attribute",
+        "title": "Attributes"
+      },
+      "change": {
+        "title": "Last changed"
+      },
+      "citation_list": {
+        "title": "Citations"
+      },
+      "date": {
+        "class": "Date",
+        "title": "Date"
+      },
+      "description": {
+        "title": "Description"
+      },
+      "gramps_id": {
+        "title": "Gramps ID"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "media_list": {
+        "class": "MediaRef",
+        "title": "Media"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "place": {
+        "title": "Place"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "tag_list": {
+        "title": "Tags"
+      },
+      "type": {
+        "class": "EventType",
+        "title": "Type"
+      }
+    },
+    "EventRef": {
+      "attribute_list": {
+        "class": "Attribute",
+        "title": "Attributes"
+      },
+      "citation_list": {
+        "title": "Citations"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "ref": {
+        "title": "Event"
+      },
+      "role": {
+        "class": "EventRoleType",
+        "title": "Type"
+      }
+    },
+    "EventRoleType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "EventType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "Family": {
+      "attribute_list": {
+        "class": "Attribute",
+        "title": "Attributes"
+      },
+      "change": {
+        "title": "Last changed"
+      },
+      "child_ref_list": {
+        "class": "ChildRef",
+        "title": "Children"
+      },
+      "citation_list": {
+        "title": "Citations"
+      },
+      "event_ref_list": {
+        "class": "EventRef",
+        "title": "Events"
+      },
+      "father_handle": {
+        "title": "Father"
+      },
+      "gramps_id": {
+        "title": "Gramps ID"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "lds_ord_list": {
+        "class": "LdsOrd",
+        "title": "LDS ordinances"
+      },
+      "media_list": {
+        "class": "MediaRef",
+        "title": "Media"
+      },
+      "mother_handle": {
+        "title": "Mother"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "tag_list": {
+        "title": "Tags"
+      },
+      "type": {
+        "class": "FamilyRelType",
+        "title": "Type"
+      }
+    },
+    "FamilyRelType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "LdsOrd": {
+      "citation_list": {
+        "title": "Citations"
+      },
+      "date": {
+        "class": "Date",
+        "title": "Date"
+      },
+      "famc": {
+        "title": "Family"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "place": {
+        "title": "Place"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "status": {
+        "title": "Status"
+      },
+      "temple": {
+        "title": "Temple"
+      },
+      "type": {
+        "title": "Type"
+      }
+    },
+    "Location": {
+      "city": {
+        "title": "City"
+      },
+      "country": {
+        "title": "Country"
+      },
+      "county": {
+        "title": "County"
+      },
+      "locality": {
+        "title": "Locality"
+      },
+      "parish": {
+        "title": "Parish"
+      },
+      "phone": {
+        "title": "Phone"
+      },
+      "postal": {
+        "title": "Postal Code"
+      },
+      "state": {
+        "title": "State"
+      },
+      "street": {
+        "title": "Street"
+      }
+    },
+    "Media": {
+      "attribute_list": {
+        "class": "Attribute",
+        "title": "Attributes"
+      },
+      "change": {
+        "title": "Last changed"
+      },
+      "checksum": {
+        "title": "Checksum"
+      },
+      "citation_list": {
+        "title": "Citations"
+      },
+      "date": {
+        "class": "Date",
+        "title": "Date"
+      },
+      "desc": {
+        "title": "Description"
+      },
+      "gramps_id": {
+        "title": "Gramps ID"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "mime": {
+        "title": "MIME"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "path": {
+        "title": "Path"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "tag_list": {
+        "title": "Tags"
+      }
+    },
+    "MediaRef": {
+      "attribute_list": {
+        "class": "Attribute",
+        "title": "Attributes"
+      },
+      "citation_list": {
+        "title": "Citations"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "rect": {
+        "title": "Region"
+      },
+      "ref": {
+        "title": "Handle"
+      }
+    },
+    "Name": {
+      "call": {
+        "title": "Call name"
+      },
+      "citation_list": {
+        "title": "Citations"
+      },
+      "date": {
+        "class": "Date",
+        "title": "Date"
+      },
+      "display_as": {
+        "title": "Display as"
+      },
+      "famnick": {
+        "title": "Family nick name"
+      },
+      "first_name": {
+        "title": "Given name"
+      },
+      "group_as": {
+        "title": "Group as"
+      },
+      "nick": {
+        "title": "Nick name"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "sort_as": {
+        "title": "Sort as"
+      },
+      "suffix": {
+        "title": "Suffix"
+      },
+      "surname_list": {
+        "class": "Surname",
+        "title": "Surnames"
+      },
+      "title": {
+        "title": "Title"
+      },
+      "type": {
+        "class": "NameType",
+        "title": "Type"
+      }
+    },
+    "NameOriginType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "NameType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "Note": {
+      "change": {
+        "title": "Last changed"
+      },
+      "format": {
+        "title": "Format"
+      },
+      "gramps_id": {
+        "title": "Gramps ID"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "tag_list": {
+        "title": "Tags"
+      },
+      "text": {
+        "class": "StyledText",
+        "title": "Styled Text"
+      },
+      "type": {
+        "class": "NoteType",
+        "title": "Type"
+      }
+    },
+    "NoteType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "Person": {
+      "address_list": {
+        "class": "Address",
+        "title": "Addresses"
+      },
+      "alternate_names": {
+        "class": "Name",
+        "title": "Alternate names"
+      },
+      "attribute_list": {
+        "class": "Attribute",
+        "title": "Attributes"
+      },
+      "birth_ref_index": {
+        "title": "Birth reference index"
+      },
+      "change": {
+        "title": "Last changed"
+      },
+      "citation_list": {
+        "title": "Citations"
+      },
+      "death_ref_index": {
+        "title": "Death reference index"
+      },
+      "event_ref_list": {
+        "class": "EventRef",
+        "title": "Event references"
+      },
+      "family_list": {
+        "title": "Families"
+      },
+      "gender": {
+        "title": "Gender"
+      },
+      "gramps_id": {
+        "title": "Gramps ID"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "lds_ord_list": {
+        "class": "LdsOrd",
+        "title": "LDS ordinances"
+      },
+      "media_list": {
+        "class": "MediaRef",
+        "title": "Media"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "parent_family_list": {
+        "title": "Parent families"
+      },
+      "person_ref_list": {
+        "class": "PersonRef",
+        "title": "Person references"
+      },
+      "primary_name": {
+        "class": "Name",
+        "title": "Name"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "tag_list": {
+        "title": "Tags"
+      },
+      "urls": {
+        "class": "Url",
+        "title": "Urls"
+      }
+    },
+    "PersonRef": {
+      "citation_list": {
+        "title": "Citations"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "ref": {
+        "title": "Handle"
+      },
+      "rel": {
+        "title": "Association"
+      }
+    },
+    "Place": {
+      "alt_loc": {
+        "class": "Location",
+        "title": "Alternate Locations"
+      },
+      "alt_names": {
+        "class": "PlaceName",
+        "title": "Alternate Names"
+      },
+      "change": {
+        "title": "Last changed"
+      },
+      "citation_list": {
+        "title": "Citations"
+      },
+      "code": {
+        "title": "Code"
+      },
+      "gramps_id": {
+        "title": "Gramps ID"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "lat": {
+        "title": "Latitude"
+      },
+      "long": {
+        "title": "Longitude"
+      },
+      "media_list": {
+        "class": "MediaRef",
+        "title": "Media"
+      },
+      "name": {
+        "class": "PlaceName",
+        "title": "Place Name"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "place_type": {
+        "class": "PlaceType",
+        "title": "Type"
+      },
+      "placeref_list": {
+        "class": "PlaceRef",
+        "title": "Places"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "tag_list": {
+        "title": "Tags"
+      },
+      "title": {
+        "title": "Title"
+      },
+      "urls": {
+        "class": "Url",
+        "title": "URLs"
+      }
+    },
+    "PlaceName": {
+      "date": {
+        "class": "Date",
+        "title": "Date"
+      },
+      "lang": {
+        "title": "Language"
+      },
+      "value": {
+        "title": "Text"
+      }
+    },
+    "PlaceRef": {
+      "date": {
+        "class": "Date",
+        "title": "Date"
+      },
+      "ref": {
+        "title": "Handle"
+      }
+    },
+    "PlaceType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "RepoRef": {
+      "call_number": {
+        "title": "Call Number"
+      },
+      "media_type": {
+        "class": "SourceMediaType",
+        "title": "Type"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "ref": {
+        "title": "Handle"
+      }
+    },
+    "Repository": {
+      "address_list": {
+        "class": "Address",
+        "title": "Addresses"
+      },
+      "change": {
+        "title": "Last changed"
+      },
+      "gramps_id": {
+        "title": "Gramps ID"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "name": {
+        "title": "Name"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "tag_list": {
+        "title": "Tags"
+      },
+      "type": {
+        "class": "RepositoryType",
+        "title": "Type"
+      },
+      "urls": {
+        "class": "Url",
+        "title": "URLs"
+      }
+    },
+    "RepositoryType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "Source": {
+      "abbrev": {
+        "title": "Abbreviation"
+      },
+      "attribute_list": {
+        "class": "SrcAttribute",
+        "title": "Source Attributes"
+      },
+      "author": {
+        "title": "Author"
+      },
+      "change": {
+        "title": "Last changed"
+      },
+      "gramps_id": {
+        "title": "Gramps ID"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "media_list": {
+        "class": "MediaRef",
+        "title": "Media"
+      },
+      "note_list": {
+        "title": "Notes"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "pubinfo": {
+        "title": "Publication info"
+      },
+      "reporef_list": {
+        "class": "RepoRef",
+        "title": "Repositories"
+      },
+      "tag_list": {
+        "title": "Tags"
+      },
+      "title": {
+        "title": "Title"
+      }
+    },
+    "SourceMediaType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "SrcAttribute": {
+      "private": {
+        "title": "Private"
+      },
+      "type": {
+        "class": "SrcAttributeType",
+        "title": "Type"
+      },
+      "value": {
+        "title": "Value"
+      }
+    },
+    "SrcAttributeType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "StyledText": {
+      "string": {
+        "title": "Text"
+      },
+      "tags": {
+        "class": "StyledTextTag",
+        "title": "Styled Text Tags"
+      }
+    },
+    "StyledTextTag": {
+      "name": {
+        "class": "StyledTextTagType",
+        "title": "Type"
+      },
+      "ranges": {
+        "title": "Ranges"
+      },
+      "value": {
+        "title": "Value"
+      }
+    },
+    "StyledTextTagType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    },
+    "Surname": {
+      "connector": {
+        "title": "Connector"
+      },
+      "origintype": {
+        "class": "NameOriginType",
+        "title": "Type"
+      },
+      "prefix": {
+        "title": "Prefix"
+      },
+      "primary": {
+        "title": "Primary"
+      },
+      "surname": {
+        "title": "Surname"
+      }
+    },
+    "Tag": {
+      "change": {
+        "title": "Last changed"
+      },
+      "color": {
+        "title": "Color"
+      },
+      "handle": {
+        "title": "Handle"
+      },
+      "name": {
+        "title": "Name"
+      },
+      "priority": {
+        "title": "Priority"
+      }
+    },
+    "Url": {
+      "desc": {
+        "title": "Description"
+      },
+      "path": {
+        "title": "Path"
+      },
+      "private": {
+        "title": "Private"
+      },
+      "type": {
+        "class": "UrlType",
+        "title": "Type"
+      }
+    },
+    "UrlType": {
+      "string": {
+        "title": "Custom type"
+      },
+      "value": {
+        "title": "Type code"
+      }
+    }
+  },
+  "gramps_version": "6.0.8"
+}

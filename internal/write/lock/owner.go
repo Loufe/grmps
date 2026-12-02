@@ -29,14 +29,12 @@ type Status struct {
 	MetadataAvailable bool   `json:"metadata_available"`
 }
 
-func (r Status) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r Status) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Write lock held", r.Held))
 	if r.Owner != nil {
 		p.Fields(output.Field("Operation", r.Owner.Operation), output.Field("Account", r.Owner.Account),
 			output.Field("Host", r.Owner.Host), output.Field("Process ID", r.Owner.PID))
 	}
-	return p.Err()
 }
 
 // publishOwner records owner with the current process, generating a run

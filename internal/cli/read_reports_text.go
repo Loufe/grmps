@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 
@@ -10,25 +9,20 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (r calendarTokenStatus) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r calendarTokenStatus) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Scope", r.Scope), output.Field("Active", r.Active))
-	return p.Err()
 }
 
-func (r exporterOptions) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r exporterOptions) RenderText(p *output.Layout) {
 	p.Line(r.Exporter.Str("name"), r.Exporter.Str("description"))
 	p.Fields(output.Field("API version", r.OptionSchemaAPIVersion))
 	list := resource.CompleteListing(r.Options)
-	list.RenderText(p, "Options", "", []string{"Option", "Type", "Description"}, func(option resource.Object) []string {
+	list.Table(p, "Options", "", []string{"Option", "Type", "Description"}, func(option resource.Object) []string {
 		return []string{option.Str("name"), option.Str("type"), option.Str("description")}
 	})
-	return p.Err()
 }
 
-func (r adminCapabilities) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r adminCapabilities) RenderText(p *output.Layout) {
 	p.Line(r.Username)
 	p.Fields(output.Field("Role", r.Role), output.Field("Tree", r.Tree), output.Field("API version", r.APISchemaVersion))
 	p.Lines("Permissions", r.Permissions)
@@ -40,5 +34,4 @@ func (r adminCapabilities) WriteText(w io.Writer) error {
 		p.Table([]string{"Operation", "Allowed"}, rows)
 	})
 	p.Lines("Server settings", r.ServerConfigurationKeys)
-	return p.Err()
 }

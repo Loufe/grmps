@@ -2,45 +2,53 @@ package resource
 
 import (
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/output"
+	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
-// WriteText presents the native fields of a server record.
-func (o Object) WriteText(w io.Writer) error {
-	return output.WriteServer(w, map[string]any(o))
+// RenderText presents the native fields of a server record.
+func (o Object) RenderText(p *output.Layout) {
+	output.RenderServer(p, map[string]any(o))
 }
 
 // Objects is a server response holding an array of records.
 type Objects []Object
 
-// WriteText presents each record's native fields.
-func (o Objects) WriteText(w io.Writer) error {
+// RenderText presents each record's native fields.
+func (o Objects) RenderText(p *output.Layout) {
 	items := make([]any, len(o))
 	for i, record := range o {
 		items[i] = map[string]any(record)
 	}
-	return output.WriteServer(w, items)
+	output.RenderServer(p, items)
 }
 
-// WriteText shows query results in the data layout, keeping each selected column.
-func (r QueryResult) WriteText(w io.Writer) error { return output.WriteData(w, r) }
+// RenderText shows query results in the data layout, keeping each selected column.
+func (r QueryResult) RenderText(p *output.Layout) { output.WriteData(p, r) }
 
 func (r RecordRef) TextLabel() string {
 	return strings.TrimSpace(r.Type + " " + r.GrampsID)
 }
 
-func (r RecordRef) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	p.Line(r.TextLabel())
-	return p.Err()
+// FieldLabels names native field paths of r's record for text output, joined
+// by commas (schema.Kind.FieldLabel).
+func (r RecordRef) FieldLabels(paths ...string) string {
+	labels := make([]string, len(paths))
+	for i, path := range paths {
+		labels[i] = schema.Kind{Singular: r.Type}.FieldLabel(path)
+	}
+	return strings.Join(labels, ", ")
 }
 
-// RenderText shares the section layout, table and completeness line across
+func (r RecordRef) RenderText(p *output.Layout) {
+	p.Line(r.TextLabel())
+}
+
+// Table shares the section layout, table and completeness line across
 // listings; more continues a section that its command's result does not bound.
-func (l Listing[T]) RenderText(p *output.Layout, label, more string, headers []string, row func(T) []string) {
+func (l Listing[T]) Table(p *output.Layout, label, more string, headers []string, row func(T) []string) {
 	render := func(p *output.Layout) {
 		rows := make([][]string, len(l.Records))
 		for i, record := range l.Records {
@@ -66,44 +74,31 @@ func (l Listing[T]) summary(p *output.Layout, more string) {
 	}
 }
 
-func (l Listing[T]) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	if err := l.recordSection(p, false); err != nil {
-		return err
-	}
+// Documents lists records that each have a text view.
+type Documents[T output.Text] struct{ Listing[T] }
+
+func (l Documents[T]) RenderText(p *output.Layout) {
+	recordSection(p, l.Listing, false)
 	l.Completeness(p)
-	return p.Err()
 }
 
-func (l Listing[T]) recordSection(p *output.Layout, detailed bool) error {
-	var err error
-	p.Section("Records", l.Count, func(p *output.Layout) { err = l.renderRecords(p, detailed) })
-	return err
-}
-
-func (l Listing[T]) renderRecords(p *output.Layout, detailed bool) error {
-	var records []map[string]any
-	flush := func() {
-		output.ServerTable(p, records)
-		records = records[:0]
-	}
-	for _, record := range l.Records {
-		switch record := any(record).(type) {
-		case Object:
-			if detailed {
-				p.Document(record)
-			} else {
-				records = append(records, map[string]any(record))
-			}
-		case output.Text:
-			flush()
-			p.Document(record)
-		default:
-			return fmt.Errorf("listing item %T has no text view", record)
+func recordSection[T output.Text](p *output.Layout, l Listing[T], detailed bool) {
+	p.Section("Records", l.Count, func(p *output.Layout) {
+		var records []map[string]any
+		flush := func() {
+			output.ServerTable(p, records)
+			records = records[:0]
 		}
-	}
-	flush()
-	return p.Err()
+		for _, record := range l.Records {
+			if object, ok := any(record).(Object); ok && !detailed {
+				records = append(records, map[string]any(object))
+			} else {
+				flush()
+				p.Document(record)
+			}
+		}
+		flush()
+	})
 }
 
 // Page keeps the server's pagination visible beside the returned records.
@@ -115,13 +110,12 @@ type Page[T any] struct {
 	Detailed bool `json:"-"`
 }
 
-func (c Page[T]) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	if err := c.recordSection(p, c.Detailed); err != nil {
-		return err
-	}
+// DocumentPage is a page of records that each have a text view.
+type DocumentPage[T output.Text] struct{ Page[T] }
+
+func (c DocumentPage[T]) RenderText(p *output.Layout) {
+	recordSection(p, c.Listing, c.Detailed)
 	c.Completeness(p)
-	return p.Err()
 }
 
 func (c Page[T]) Completeness(p *output.Layout) {

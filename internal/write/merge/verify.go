@@ -3,7 +3,6 @@ package merge
 import (
 	"context"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 
@@ -53,11 +52,9 @@ type MergeFailure struct {
 	VitalSelections []planmodel.MergeVital `json:"vital_selections"`
 }
 
-func (r MergeFailure) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r MergeFailure) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Review hash", r.ReviewHash))
-	renderMergeDetails(p, nil, nil, r.VitalSelections)
-	return p.Err()
+	renderMergeDetails(p, "", nil, r.VitalSelections)
 }
 
 func (v *mergeVerification) fail(err error) (write.Result, error) {
@@ -104,11 +101,9 @@ type MergeResult struct {
 	VitalSelections []planmodel.MergeVital `json:"vital_selections"`
 }
 
-func (r MergeResult) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r MergeResult) RenderText(p *output.Layout) {
 	p.Line("Survivor:", r.TextLabel(), r.Title)
-	renderMergeDetails(p, r.DiscardedFields, nil, r.VitalSelections)
-	return p.Err()
+	renderMergeDetails(p, r.FieldLabels(r.DiscardedFields...), nil, r.VitalSelections)
 }
 
 // verifyRedirected reads every other record the merge committed and confirms

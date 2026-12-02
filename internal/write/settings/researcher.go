@@ -2,7 +2,6 @@ package settings
 
 import (
 	"context"
-	"io"
 	"reflect"
 
 	"github.com/Loufe/grmps/internal/gramps"
@@ -62,26 +61,22 @@ type researcherPreview struct {
 	Changes []resource.Object `json:"changes"`
 }
 
-func (v researcherPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v researcherPreview) RenderText(p *output.Layout) {
 	p.Document(researcherValue{Record: v.After})
 	p.Document(planmodel.RecordDiff{Changes: v.Changes})
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 type researcherValue struct {
 	Record resource.Object `json:",embed"`
 }
 
-func (r researcherValue) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r researcherValue) RenderText(p *output.Layout) {
 	p.Line("Researcher", r.Record.Str("name"))
 	p.Fields(output.Field("Address", r.Record.Str("address")), output.Field("City", r.Record.Str("city")),
 		output.Field("State", r.Record.Str("state")), output.Field("Postal code", r.Record.Str("postal")),
 		output.Field("Country", r.Record.Str("country")), output.Field("Phone", r.Record.Str("phone")),
 		output.Field("Email", r.Record.Str("email")))
-	return p.Err()
 }
 
 func (plan ResearcherPlan) Preview(hash string) output.Text {

@@ -189,7 +189,7 @@ func matchArchivePaths(paths []string, entries []nativeArchiveEntry) (map[string
 	for _, path := range paths {
 		entry, found := literal[path]
 		if other, also := separated[path]; found != also || entry.Member != other.Member {
-			return nil, fault.Ambiguous(fmt.Errorf("media path %q matches different archive members depending on whether the server reads backslashes as separators; first change media paths with backslashes that name archive members to use forward slashes", path))
+			return nil, fault.Ambiguous(fmt.Errorf("media path %q matches different archive members depending on whether the server reads backslashes as separators; first change its backslashes to forward slashes with media edit --set path=PATH, or for the whole tree with Gramps desktop's Tools > Utilities > Media Manager, \"Replace substrings in the path\", before uploading it again", path))
 		}
 		if !found {
 			continue

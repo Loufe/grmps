@@ -188,8 +188,8 @@ func (l *Reader) collectExpandedRoot(ctx context.Context, selection *expandedSel
 	return nil
 }
 
-func (l *Reader) collectIncoming(ctx context.Context, selection *expandedSelection, kind resource.Type, root resource.Object, onlyParticipants bool) error {
-	refs, _, err := l.selectedResearchReferences(ctx, kind, root, onlyParticipants)
+func (l *Reader) collectIncoming(ctx context.Context, selection *expandedSelection, kind resource.Type, root resource.Object, participants bool) error {
+	refs, _, err := l.selectedResearchReferences(ctx, kind, root, participants)
 	if err != nil {
 		return err
 	}

@@ -162,7 +162,7 @@ func runCollectionPeople(ctx context.Context, path string, read collection.ReadO
 		for i, person := range selected {
 			records[i] = *person
 		}
-		return pageEnvelope(records, &total, complete, paging, next), nil
+		return resource.DocumentPage[collection.Record]{Page: pageEnvelope(records, &total, complete, paging, next)}, nil
 	}
 	summaries := make([]collection.PersonSummary, len(selected))
 	for i, person := range selected {

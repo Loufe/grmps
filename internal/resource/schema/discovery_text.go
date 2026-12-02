@@ -2,7 +2,6 @@ package schema
 
 import (
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -11,15 +10,13 @@ import (
 	"github.com/Loufe/grmps/internal/output"
 )
 
-func (r WritableFields) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r WritableFields) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Record type", r.Type), output.Field("Gramps Web API", r.APIVersion), output.Field("Path", r.Path), output.Field("Depth", r.Depth))
 	p.Section("Fields", len(r.Fields), func(p *output.Layout) {
 		for _, field := range r.Fields {
 			field.renderText(p)
 		}
 	})
-	return p.Err()
 }
 
 func (f FieldSchema) renderText(p *output.Layout) {
@@ -72,14 +69,12 @@ func encodeExample(value any) string {
 	return strings.TrimSuffix(string(data), "\n")
 }
 
-func (r QuerySchema) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r QuerySchema) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Resource", r.Resource), output.Field("Native type", r.NativeType), output.Field("Gramps Web API", r.APIVersion),
 		output.Field("Gramps", r.GrampsVersion), output.Field("Query model", r.ModelVersion))
 	queryEntries(p, "Columns", []string{"Name", "Type"}, []string{"name", "type"}, r.Columns)
 	queryEntries(p, "Relationships", []string{"Name", "Target"}, []string{"name", "target"}, r.Relationships)
 	queryEntries(p, "Collections", []string{"Name", "Select", "Target", "Condition scope"}, []string{"name", "select", "target", "condition_scope"}, r.Collections)
-	return p.Err()
 }
 
 func queryEntries(p *output.Layout, section string, headers, keys []string, entries []map[string]any) {

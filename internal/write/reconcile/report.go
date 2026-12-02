@@ -3,7 +3,6 @@ package reconcile
 import (
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -38,8 +37,7 @@ type SavedStatus struct {
 	NextRecord        *NextRecord              `json:"next_record,omitempty"`
 }
 
-func (r SavedStatus) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r SavedStatus) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Next phase", strings.ReplaceAll(string(r.NextPhase), "_", " ")),
 		output.Field("Complete", r.Complete), output.Field("Live checked", r.LiveChecked))
 	renderProgress(p, r.Completed, r.Total, r.FamiliesCompleted, r.FamiliesTotal, r.MergesCompleted, r.MergesTotal)
@@ -58,7 +56,6 @@ func (r SavedStatus) WriteText(w io.Writer) error {
 		})
 	}
 	renderWork(p, r.Work, r.Limits)
-	return p.Err()
 }
 
 func progressCount(done, total int) string { return fmt.Sprintf("%d / %d", done, total) }
@@ -261,21 +258,19 @@ type Progress struct {
 	Records           []resource.Object                    `json:"records,omitzero"`
 }
 
-func (r Progress) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r Progress) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Plan", r.Plan))
 	renderProgress(p, r.Completed, r.Total, r.FamiliesCompleted, r.FamiliesTotal, r.MergesCompleted, r.MergesTotal)
 	renderUploads(p, r.Uploads)
 	renderResults(p, r.Results)
 	renderWork(p, r.Work, r.Limits)
-	return p.Err()
 }
 
 func renderUploads(p *output.Layout, uploads []planmodel.SavedUpload) {
 	if len(uploads) == 0 {
 		return
 	}
-	resource.CompleteListing(uploads).RenderText(p, "Originals", "", []string{"Placeholder", "File", "State"}, func(upload planmodel.SavedUpload) []string {
+	resource.CompleteListing(uploads).Table(p, "Originals", "", []string{"Placeholder", "File", "State"}, func(upload planmodel.SavedUpload) []string {
 		state := "pending"
 		switch {
 		case upload.Verified:
@@ -311,14 +306,12 @@ type ApplyFailure struct {
 	SavedPlan *planmodel.Reconciliation `json:"saved_plan,omitempty"`
 }
 
-func (r ApplyFailure) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r ApplyFailure) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Plan", r.Plan))
 	p.Document(r.SavedStatus)
 	if r.Failure != nil {
 		p.Document(r.Failure)
 	}
-	return p.Err()
 }
 
 // reconciliationFailure reports a stopped apply: the plan's saved status, the failure's details, and every change the plan's progress or the failure retained.
@@ -369,8 +362,7 @@ type ApplyPreview struct {
 	Work      planmodel.Work                       `json:"work"`
 }
 
-func (v ApplyPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v ApplyPreview) RenderText(p *output.Layout) {
 	p.Line("Reconciliation plan", v.Plan)
 	if v.Ready != nil {
 		p.Fields(output.Field("Ready", *v.Ready))
@@ -394,7 +386,6 @@ func (v ApplyPreview) WriteText(w io.Writer) error {
 	}
 	renderResults(p, v.Results)
 	renderWork(p, v.Work, v.Limits)
-	return p.Err()
 }
 
 // Preview describes the plan's remaining writes without contacting the server.

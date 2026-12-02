@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 
@@ -231,13 +230,12 @@ type NotePreview struct {
 	CanApply  bool         `json:"can_apply"`
 }
 
-func (v NotePreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v NotePreview) RenderText(p *output.Layout) {
 	p.Line("Normalize notes")
 	p.Fields(output.Field("Can apply", v.CanApply), output.Field("Unchanged", len(v.Unchanged)))
 	p.Section("Changes", len(v.Changes), func(p *output.Layout) {
 		for _, change := range v.Changes {
-			p.Line(change.TextLabel(), strings.Join(change.Changed, ", "))
+			p.Line(change.TextLabel(), change.FieldLabels(change.Changed...))
 			p.Indent(func(p *output.Layout) {
 				if change.Retype != nil {
 					p.Linef("Type: %v → %v", change.Retype.From, change.Retype.To)
@@ -255,8 +253,7 @@ func (v NotePreview) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 // NoteChange is one note's reviewed normalization: the fields it changes, each decoded entity and any type change.

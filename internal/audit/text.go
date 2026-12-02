@@ -1,7 +1,6 @@
 package audit
 
 import (
-	"io"
 	"maps"
 	"slices"
 	"strings"
@@ -17,16 +16,13 @@ type RuleCatalog struct {
 
 func Rules() RuleCatalog { return RuleCatalog{Listing: resource.CompleteListing(AuditRules())} }
 
-func (r RuleCatalog) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	r.RenderText(p, "Audit rules", "", []string{"Rule", "Kind", "Description", "Next step"}, func(rule AuditRule) []string {
+func (r RuleCatalog) RenderText(p *output.Layout) {
+	r.Table(p, "Audit rules", "", []string{"Rule", "Kind", "Description", "Next step"}, func(rule AuditRule) []string {
 		return []string{string(rule.ID), rule.Kind, rule.Description, rule.Suggestion}
 	})
-	return p.Err()
 }
 
-func (r Report) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r Report) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Tree", r.Tree.Str("name")), output.Field("Transaction", r.Transaction),
 		output.Field("Findings", r.Total), output.Field("Scope complete", r.ScopeComplete))
 	r.Scope.renderText(p)
@@ -51,7 +47,6 @@ func (r Report) WriteText(w io.Writer) error {
 	if r.Acceptance != nil {
 		r.Acceptance.renderText(p)
 	}
-	return p.Err()
 }
 
 func (s ReportScope) renderText(p *output.Layout) {
@@ -82,8 +77,7 @@ func (a AcceptanceSummary) renderText(p *output.Layout) {
 	}
 }
 
-func (f AuditFinding) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (f AuditFinding) RenderText(p *output.Layout) {
 	p.Line(string(f.Rule), f.ID)
 	p.Indent(func(p *output.Layout) {
 		p.Section("Records", len(f.Records), func(p *output.Layout) {
@@ -97,7 +91,6 @@ func (f AuditFinding) WriteText(w io.Writer) error {
 		}
 		p.Fields(output.Field("Next step", f.Suggestion))
 	})
-	return p.Err()
 }
 
 func (f AuditFinding) renderDetails(p *output.Layout) {
@@ -204,10 +197,8 @@ func renderVitalClaims(p *output.Layout, details resource.Object) {
 	})
 }
 
-func (r AcceptResult) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r AcceptResult) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Acceptance file", r.File), output.Field("Entries", r.Entries), output.Field("Transaction", r.Transaction))
 	p.Lines("Added", r.Added)
 	p.Lines("Updated", r.Updated)
-	return p.Err()
 }

@@ -37,17 +37,21 @@ type MergeCarried struct {
 	Attribute     *MergeAttribute      `json:"attribute,omitempty"`
 }
 
-func (c MergeCarried) renderText(p *output.Layout) {
+func (c MergeCarried) renderText(p *output.Layout, survivor resource.RecordRef) {
 	if len(c.Records)+len(c.Lists) == 0 && c.AlternateName == "" && c.Attribute == nil {
 		return
 	}
 	p.Line("Carried to the survivor:")
 	p.Indent(func(p *output.Layout) {
 		for _, record := range c.Records {
-			p.Line(record.Field, record.Type, cmp.Or(record.Name, record.GrampsID, record.Handle))
+			p.Line(survivor.FieldLabels(record.Field), record.Type, cmp.Or(record.Name, record.GrampsID, record.Handle))
 		}
 		if len(c.Lists) > 0 {
-			p.Lines("Lists", c.Lists)
+			lists := make([]string, len(c.Lists))
+			for i, list := range c.Lists {
+				lists[i] = survivor.FieldLabels(list)
+			}
+			p.Lines("Lists", lists)
 		}
 		p.Fields(output.Field("Alternate name", c.AlternateName))
 		if c.Attribute != nil {

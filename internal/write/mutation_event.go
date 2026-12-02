@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"reflect"
 	"strings"
 
@@ -381,8 +380,7 @@ type EventUnlinkResult struct {
 	Primary     string   `json:"primary"`
 }
 
-func (r EventUnlinkResult) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r EventUnlinkResult) RenderText(p *output.Layout) {
 	if r.Primary != "" {
 		p.Line("Clear primary events")
 		p.Fields(output.Field("Selection", r.Primary))
@@ -390,5 +388,4 @@ func (r EventUnlinkResult) WriteText(w io.Writer) error {
 		p.Line("Unlink event", r.EventID)
 	}
 	RenderLinkedSubjects(p, "Subjects", r.Subjects)
-	return p.Err()
 }

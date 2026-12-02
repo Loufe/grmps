@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"io"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/nativecode"
@@ -57,9 +56,7 @@ type personCreated struct {
 	Summary resource.Object `json:",embed"`
 }
 
-func (r personCreated) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r personCreated) RenderText(p *output.Layout) {
 	p.Line(r.Summary.Str("gramps_id"), r.Summary.Str("name"))
 	p.Fields(output.Field("Gender", r.Summary.Str("gender")))
-	return p.Err()
 }

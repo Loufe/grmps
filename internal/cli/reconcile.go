@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/Loufe/grmps/internal/connect"
@@ -228,12 +227,10 @@ type reconcileStatus struct {
 	Plan      string      `json:"plan"`
 }
 
-func (r reconcileStatus) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r reconcileStatus) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Plan", r.Plan))
 	p.Document(r.SavedStatus)
 	p.Document(r.WriteLock)
-	return p.Err()
 }
 
 func runReconcileStatus(ctx context.Context, path, lockPath string) (reconcileStatus, error) {

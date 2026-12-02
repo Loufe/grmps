@@ -3,7 +3,6 @@ package endpoint
 import (
 	"cmp"
 	"context"
-	"io"
 	"maps"
 	"net/url"
 	"slices"
@@ -28,12 +27,12 @@ func ReadServerStatus(ctx context.Context, client *gramps.Client, query url.Valu
 	return ServerStatus{Body: response.Body}, nil
 }
 
-func (s ServerStatus) WriteText(w io.Writer) error {
+func (s ServerStatus) RenderText(p *output.Layout) {
 	metadata, err := resource.DecodeJSON[resource.Object](s.Body, "server returned invalid metadata")
 	if err != nil {
-		return err
+		p.Fail(err)
+		return
 	}
-	p := output.NewText(w)
 	db := metadata.Obj("database")
 	p.Fields(output.Field("Tree", cmp.Or(db.Str("name"), db.Str("id"))))
 	components := []string{"gramps", "gramps_webapi", "gramps_ql", "gramps_object_query_language", "yclade", "gramps_web", "python"}
@@ -48,7 +47,6 @@ func (s ServerStatus) WriteText(w io.Writer) error {
 	})
 	renderNativeCounts(p, metadata.Obj("object_counts"))
 	renderServerDetails(p, metadata)
-	return p.Err()
 }
 
 func renderServerDetails(p *output.Layout, metadata resource.Object) {
@@ -82,8 +80,7 @@ func renderNativeCounts(p *output.Layout, object resource.Object) {
 	})
 }
 
-func (s SearchIndexState) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (s SearchIndexState) RenderText(p *output.Layout) {
 	db, _ := s.Database.(map[string]any)
 	counts, _ := s.ObjectCounts.(map[string]any)
 	p.Fields(output.Field("Tree", cmp.Or(resource.Object(db).Str("name"), resource.Object(db).Str("id"))),
@@ -93,11 +90,9 @@ func (s SearchIndexState) WriteText(w io.Writer) error {
 	if s.ObservedJob != nil {
 		p.Document(job.Status{Record: s.ObservedJob})
 	}
-	return p.Err()
 }
 
-func (r SearchIndexRebuild) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r SearchIndexRebuild) RenderText(p *output.Layout) {
 	mode := "incremental"
 	if r.Full {
 		mode = "full"
@@ -112,11 +107,9 @@ func (r SearchIndexRebuild) WriteText(w io.Writer) error {
 	if r.Status != nil {
 		p.Document(*r.Status)
 	}
-	return p.Err()
 }
 
-func (r CapabilityReport) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r CapabilityReport) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Tested versions", r.TestedVersions))
 	p.Table([]string{"Contract", "Gramps Web API", "Gramps", "Operations"}, [][]string{
 		{"Live", r.Live.APIVersion, r.Live.GrampsVersion, strconv.Itoa(r.Live.Operations)},
@@ -126,7 +119,6 @@ func (r CapabilityReport) WriteText(w io.Writer) error {
 		p.Fields(output.Field("Advertised API version", r.Live.AdvertisedAPIVersion))
 	}
 	r.renderDifferences(p)
-	return p.Err()
 }
 
 func (r CapabilityReport) renderDifferences(p *output.Layout) {
@@ -154,15 +146,13 @@ func (r CapabilityReport) renderDifferences(p *output.Layout) {
 	})
 }
 
-func (t TypeValues) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (t TypeValues) RenderText(p *output.Layout) {
 	if t.Default != nil {
 		nativeTypeValues(p, "Built-in", t.Default)
 	}
 	if t.Custom != nil {
 		nativeTypeValues(p, "Custom", t.Custom)
 	}
-	return p.Err()
 }
 
 func nativeTypeValues(p *output.Layout, label string, value any) {

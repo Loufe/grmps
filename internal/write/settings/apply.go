@@ -112,11 +112,9 @@ type settingIntent struct {
 	Intended  any    `json:"intended"`
 }
 
-func (r settingIntent) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r settingIntent) RenderText(p *output.Layout) {
 	p.Line("Intended change:", r.Kind, r.Target, r.Namespace, r.Name)
 	p.Fields(output.Field("Tree", r.Tree))
-	return p.Err()
 }
 
 // result reports the setting's value, which --result record also prints without the outcome as the stored setting or the server's response.

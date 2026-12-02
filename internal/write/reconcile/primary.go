@@ -3,7 +3,6 @@ package reconcile
 import (
 	"context"
 	"fmt"
-	"io"
 	"strconv"
 
 	"github.com/Loufe/grmps/internal/gramps"
@@ -47,14 +46,12 @@ type PrimaryRepair struct {
 	Changes          []resource.Object             `json:"changes"`
 }
 
-func (r PrimaryRepair) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r PrimaryRepair) RenderText(p *output.Layout) {
 	p.Line("Repair primary events", r.Person.GrampsID, r.Person.Title)
 	p.Fields(output.Field("Plan", r.Plan), output.Field("Step", r.Step), output.Field("Saved plan updated", r.SavedPlanUpdated))
 	p.Fields(output.Field("Birth event", r.PrimaryEvents["birth"].GrampsID), output.Field("Death event", r.PrimaryEvents["death"].GrampsID))
 	p.Document(planmodel.RecordDiff{Changes: r.Changes})
-	r.RenderText(p)
-	return p.Err()
+	r.PreviewHead.RenderText(p)
 }
 
 func repairReconciliationPrimary(ctx context.Context, client *gramps.Client, path string, number int, save bool) (PrimaryRepair, error) {

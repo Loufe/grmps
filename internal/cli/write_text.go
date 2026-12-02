@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"io"
 	"slices"
 	"strings"
 
@@ -13,9 +12,8 @@ import (
 	"github.com/spf13/pflag"
 )
 
-func (r writeReport) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	r.RenderText(p, r.changes)
+func (r writeReport) RenderText(p *output.Layout) {
+	r.RenderDiff(p, r.changes)
 	p.Fields(output.Field("Error", r.Error))
 	if r.Result != nil {
 		p.Line()
@@ -25,7 +23,6 @@ func (r writeReport) WriteText(w io.Writer) error {
 		p.Line()
 		p.Document(r.Details)
 	}
-	return p.Err()
 }
 
 type applyText struct {
@@ -33,11 +30,9 @@ type applyText struct {
 	command string
 }
 
-func (t applyText) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (t applyText) RenderText(p *output.Layout) {
 	p.Document(t.preview)
 	p.Fields(output.Field("Apply", t.command))
-	return p.Err()
 }
 
 func (a *app) withApplyCommand(cmd *cobra.Command, value output.Text) output.Text {

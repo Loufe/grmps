@@ -2,10 +2,8 @@ package cli
 
 import (
 	"context"
-	"io"
 	"maps"
 	"slices"
-	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/nativecode"
@@ -34,21 +32,20 @@ type mutationSummary struct {
 	Detached []string `json:"detached,omitzero"`
 	// URLs holds original_url, or original_urls when there are several.
 	URLs resource.Object `json:",embed"`
+	kind resource.Type
 }
 
-func (r mutationSummary) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r mutationSummary) RenderText(p *output.Layout) {
 	id, _ := r.GrampsID.(string)
 	p.Line(id, r.Title)
 	p.Fields(output.Field("Type", nativecode.TypeName(r.Type)),
-		output.Field("Changed fields", strings.Join(r.Changed, ", ")),
+		output.Field("Changed fields", resource.RecordRef{Type: r.kind.Singular}.FieldLabels(r.Changed...)),
 		output.Field("Original URL", r.URLs.Str("original_url")))
 	if urls, ok := r.URLs["original_urls"].([]string); ok {
 		renderMutationLinks(p, "Original URLs", urls)
 	}
 	write.RenderLinkedSubjects(p, "Linked records", r.Linked)
 	write.RenderLinkedSubjects(p, "Detached records", r.Detached)
-	return p.Err()
 }
 
 func renderMutationLinks(p *output.Layout, label string, links []string) {
@@ -66,7 +63,7 @@ func renderMutationLinks(p *output.Layout, label string, links []string) {
 func summaryOf(r write.MutationResult) mutationSummary {
 	urls := resource.Object{}
 	resource.AddOriginalURLSummary(urls, r.Record)
-	return mutationSummary{Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Title: r.Kind.Title(r.Record), URLs: urls}
+	return mutationSummary{Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Title: r.Kind.Title(r.Record), URLs: urls, kind: r.Kind}
 }
 
 // changedSummary identifies the record and lists its changed fields.

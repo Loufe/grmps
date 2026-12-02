@@ -1,23 +1,16 @@
 package gazetteer
 
-import (
-	"io"
+import "github.com/Loufe/grmps/internal/output"
 
-	"github.com/Loufe/grmps/internal/output"
-)
-
-func (f Feature) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (f Feature) RenderText(p *output.Layout) {
 	p.Line(f.ID, f.Name)
 	p.Fields(output.Field("Type", f.FeatureType), output.Field("Status", f.statusText()),
 		output.Field("Province", f.Jurisdiction.ProvinceName), output.Field("Location", f.Jurisdiction.Location),
 		output.Field("Latitude", f.Latitude), output.Field("Longitude", f.Longitude),
 		output.Field("Decision date", f.DecisionDate), output.Field("URL", f.URL))
-	return p.Err()
 }
 
-func (r SearchResult) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r SearchResult) RenderText(p *output.Layout) {
 	p.Fields(output.Field("CGNDB name search", r.Query))
 	p.Section("Candidates", len(r.Candidates), func(p *output.Layout) {
 		rows := make([][]string, 0, len(r.Candidates))
@@ -29,7 +22,6 @@ func (r SearchResult) WriteText(w io.Writer) error {
 	if !r.Complete {
 		p.Line("More candidates may exist.")
 	}
-	return p.Err()
 }
 
 func (f Feature) statusText() string {

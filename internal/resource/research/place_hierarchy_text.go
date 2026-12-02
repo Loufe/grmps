@@ -1,14 +1,11 @@
 package research
 
 import (
-	"io"
-
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (h Hierarchy) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (h Hierarchy) RenderText(p *output.Layout) {
 	places := make(map[string]resource.Object, len(h.Nodes))
 	for _, node := range h.Nodes {
 		places[node.Str("handle")] = node
@@ -32,5 +29,4 @@ func (h Hierarchy) WriteText(w io.Writer) error {
 			p.Linef("Other parents of enclosed places, outside this hierarchy: %d.", len(h.OtherParents))
 		}
 	})
-	return p.Err()
 }

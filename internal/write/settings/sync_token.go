@@ -96,12 +96,10 @@ type syncTokenPreview struct {
 	User   string `json:"user"`
 }
 
-func (v syncTokenPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v syncTokenPreview) RenderText(p *output.Layout) {
 	p.Document(v.syncTokenValue)
 	p.Fields(output.Field("Tree", v.Tree), output.Field("User", v.User))
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func (plan SyncTokenPlan) Preview(hash string) output.Text {
@@ -117,14 +115,12 @@ type syncTokenValue struct {
 	*credential
 }
 
-func (r syncTokenValue) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r syncTokenValue) RenderText(p *output.Layout) {
 	p.Line("Sync token", r.Action, r.Label)
 	if r.ID != 0 {
 		p.Fields(output.Field("Device ID", r.ID))
 	}
 	renderCredential(p, r.credential)
-	return p.Err()
 }
 
 func SyncToken(ctx context.Context, runtime write.Runtime, opts SyncTokenOptions) (write.Result, error) {

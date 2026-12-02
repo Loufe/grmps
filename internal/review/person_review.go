@@ -49,7 +49,7 @@ func warmPersonReviews(ctx context.Context, l *resource.Lookup, people []resourc
 // PersonReview is one person's profile digest: the person's summary, then names, events, families and notes with how complete each section is, open tasks and, with an audit, the person's findings.
 type PersonReview struct {
 	Summary          resource.Object                   `json:",embed"`
-	Citations        int                               `json:"citations"` // Distinct handles across the reviewed records and links.
+	Citations        citationCounts                    `json:"citations"`
 	Names            []nameRow                         `json:"names"`
 	Events           []eventRow                        `json:"events"`
 	Families         []familyRow                       `json:"families"`
@@ -60,6 +60,17 @@ type PersonReview struct {
 	Tasks            resource.Listing[resource.Object] `json:"tasks"`
 	Findings         *audit.Report                     `json:"findings,omitempty"`
 }
+
+// citationCounts counts distinct citation handles by what they support: the person record and everything on it but event references, the listed events and the references to them, the parent families and the person's child references, and the person's own families. A citation supporting several counts once in each.
+type citationCounts struct {
+	Person    int `json:"person"`
+	Events    int `json:"events"`
+	Parentage int `json:"parentage"`
+	Families  int `json:"families"`
+}
+
+// personLevelCitations lists the person's fields, besides the record and its names, that carry citations.
+var personLevelCitations = []string{"attribute_list", "address_list", "person_ref_list", "lds_ord_list", "media_list"}
 
 // nameRow is one of a person's names with its evidence and note counts.
 type nameRow struct {
@@ -116,14 +127,19 @@ type childReference struct {
 // event rows retain complete native participation metadata, and native dates
 // when nativeDates is set.
 func personReview(ctx context.Context, l *resource.Lookup, person resource.Object, nativeDates bool) (PersonReview, error) {
-	citations := citationSet{}
-	citations.add(person)
-	review := PersonReview{Summary: resource.PersonSummary(person), Names: []nameRow{reviewName(person.Obj("primary_name"), true, citations)}, SectionsComplete: true}
+	personCitations, eventCitations, parentage, families := citationSet{}, citationSet{}, citationSet{}, citationSet{}
+	personCitations.add(person)
+	review := PersonReview{Summary: resource.PersonSummary(person), Names: []nameRow{reviewName(person.Obj("primary_name"), true, personCitations)}, SectionsComplete: true}
 	for _, name := range resource.List(person["alternate_names"]) {
-		review.Names = append(review.Names, reviewName(name, false, citations))
+		review.Names = append(review.Names, reviewName(name, false, personCitations))
+	}
+	for _, field := range personLevelCitations {
+		for _, item := range resource.List(person[field]) {
+			personCitations.add(item)
+		}
 	}
 	var err error
-	if review.Events, err = reviewEvents(ctx, l, person, nativeDates, citations); err != nil {
+	if review.Events, err = reviewEvents(ctx, l, person, nativeDates, eventCitations); err != nil {
 		return PersonReview{}, err
 	}
 	review.Families = []familyRow{}
@@ -133,12 +149,16 @@ func personReview(ctx context.Context, l *resource.Lookup, person resource.Objec
 		if err != nil {
 			return PersonReview{}, err
 		}
-		row, err := reviewFamily(ctx, l, person, family, slices.Contains(parentFamilies, handle), citations)
+		parent, familyCitations := slices.Contains(parentFamilies, handle), families
+		if parent {
+			familyCitations = parentage
+		}
+		row, err := reviewFamily(ctx, l, person, family, parent, familyCitations)
 		if err != nil {
 			return PersonReview{}, err
 		}
 		review.Families = append(review.Families, row)
-		familyEvents, err := reviewEvents(ctx, l, family, nativeDates, citations)
+		familyEvents, err := reviewEvents(ctx, l, family, nativeDates, eventCitations)
 		if err != nil {
 			return PersonReview{}, err
 		}
@@ -157,7 +177,7 @@ func personReview(ctx context.Context, l *resource.Lookup, person resource.Objec
 			review.UncitedEvents++
 		}
 	}
-	review.Citations = len(citations)
+	review.Citations = citationCounts{Person: len(personCitations), Events: len(eventCitations), Parentage: len(parentage), Families: len(families)}
 	review.SectionStatus = map[string]resource.SectionCount{}
 	for section, rows := range map[string]int{"names": len(review.Names), "events": len(review.Events), "families": len(review.Families), "notes": len(review.Notes)} {
 		review.SectionStatus[section] = resource.SectionCount{Count: rows, Total: &rows, Complete: true}

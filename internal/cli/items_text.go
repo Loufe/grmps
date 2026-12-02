@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/nativecode"
@@ -10,15 +9,13 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (r itemListing) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r itemListing) RenderText(p *output.Layout) {
 	p.Line(r.TextLabel())
 	list := r.List[strings.LastIndexByte(r.List, '.')+1:]
-	r.RenderText(p, output.ServerLabel(r.List), "", []string{"Item", "Type", "Date", "Selector", "Unique"}, func(item itemRow) []string {
+	r.Table(p, output.ServerLabel(r.List), "", []string{"Item", "Type", "Date", "Selector", "Unique"}, func(item itemRow) []string {
 		label, kind := itemText(list, item.Record)
 		return []string{label, kind, output.Date(item.Record.Obj("date")), item.Selector, fmt.Sprint(item.Unique)}
 	})
-	return p.Err()
 }
 
 func itemText(list string, item resource.Object) (label, kind string) {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"net/url"
 	"reflect"
@@ -232,8 +231,7 @@ type savedFilterPreview struct {
 	CanApply  bool            `json:"can_apply"`
 }
 
-func (v savedFilterPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v savedFilterPreview) RenderText(p *output.Layout) {
 	p.Line("Saved filter:", v.Namespace, v.Name)
 	p.Fields(output.Field("Action", v.Action), output.Field("Can apply", v.CanApply), output.Field("Changes planned", v.Changed))
 	p.Document(planmodel.RecordDiff{Changes: resource.Changes(v.Before, v.After)})
@@ -245,8 +243,7 @@ func (v savedFilterPreview) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func (plan SavedFilterPlan) Preview(hash string) output.Text {
@@ -261,12 +258,10 @@ type savedFilterValue struct {
 	Removed   []RemovedFilter `json:"removed,omitempty"`
 }
 
-func (r savedFilterValue) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r savedFilterValue) RenderText(p *output.Layout) {
 	p.Line("Saved filter:", r.Namespace, r.Name)
 	p.Fields(output.Field("Description", r.Filter.Str("comment")), output.Field("Rule operator", r.Filter.Str("function")))
 	renderRemovedFilters(p, r.Removed)
-	return p.Err()
 }
 
 func renderRemovedFilters(p *output.Layout, removed []RemovedFilter) {
@@ -286,11 +281,9 @@ type savedFilterIntent struct {
 	Removed []RemovedFilter `json:"removed"`
 }
 
-func (r savedFilterIntent) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r savedFilterIntent) RenderText(p *output.Layout) {
 	p.Document(r.settingIntent)
 	renderRemovedFilters(p, r.Removed)
-	return p.Err()
 }
 
 func savedFilterWrite(input SavedFilterInput) write.Reviewed[SavedFilterPlan] {

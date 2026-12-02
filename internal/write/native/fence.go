@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/Loufe/grmps/internal/atomicfile"
@@ -126,8 +125,7 @@ type FenceStatus struct {
 	ReviewedNoActiveJob *bool           `json:"reviewed_no_active_job,omitempty"`
 }
 
-func (r FenceStatus) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r FenceStatus) RenderText(p *output.Layout) {
 	p.Line(nativeOperationLabel(r.Fence.Operation), r.Fence.Tree)
 	p.Fields(output.Field("State", r.Fence.State), output.Field("Receipt", r.Fence.Receipt),
 		output.Field("Recovery hash", r.RecoveryHash), output.Field("Can release", r.CanRelease),
@@ -136,7 +134,6 @@ func (r FenceStatus) WriteText(w io.Writer) error {
 		state := job.State(r.Job.Str("state"))
 		p.Document(job.Report{JobID: r.Fence.JobID, State: state, Complete: state.Terminal()})
 	}
-	return p.Err()
 }
 
 // nativeFenceStatus checks the configured server and active token tree. A heartbeat or local PID

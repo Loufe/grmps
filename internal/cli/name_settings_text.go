@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"io"
 	"strconv"
 
 	"github.com/Loufe/grmps/internal/nativecode"
@@ -10,31 +9,24 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (r nameFormatCatalog) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	resource.CompleteListing(r.Formats).RenderText(p, "Name formats", "", []string{"Number", "Name", "Active", "Template", "Origin"}, func(format resource.Object) []string {
+func (r nameFormatCatalog) RenderText(p *output.Layout) {
+	resource.CompleteListing(r.Formats).Table(p, "Name formats", "", []string{"Number", "Name", "Active", "Template", "Origin"}, func(format resource.Object) []string {
 		return []string{format.Str("number"), format.Str("name"), fmt.Sprint(format["active"]), format.Str("format"), format.Str("origin")}
 	})
-	return p.Err()
 }
 
-func (r selectedNameFormat) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r selectedNameFormat) RenderText(p *output.Layout) {
 	p.Line(r.Str("number"), r.Str("name"))
 	p.Fields(output.Field("Active", r.Object["active"]), output.Field("Format", r.Object["format"]), output.Field("Origin", r.Object["origin"]))
-	return p.Err()
 }
 
-func (r nameGroupCatalog) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	resource.CompleteListing(r.Mappings).RenderText(p, "Surname groups", "", []string{"Surname", "Group"}, func(mapping resource.Object) []string {
+func (r nameGroupCatalog) RenderText(p *output.Layout) {
+	resource.CompleteListing(r.Mappings).Table(p, "Surname groups", "", []string{"Surname", "Group"}, func(mapping resource.Object) []string {
 		return []string{mapping.Str("surname"), mapping.Str("group")}
 	})
-	return p.Err()
 }
 
-func (r personNames) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r personNames) RenderText(p *output.Layout) {
 	primary, _ := r.PrimaryName.(map[string]any)
 	p.Line(nativecode.TypeName(r.GrampsID), resource.NameText(primary))
 	alternate := resource.List(r.AlternateNames)
@@ -48,7 +40,6 @@ func (r personNames) WriteText(w io.Writer) error {
 	p.Section("Names", len(rows), func(p *output.Layout) {
 		p.Table([]string{"Selector", "Name", "Type", "Nickname", "Display format", "Surname group"}, rows)
 	})
-	return p.Err()
 }
 
 func personNameRow(selector string, name resource.Object) []string {

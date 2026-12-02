@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"slices"
 	"strconv"
 
@@ -123,16 +122,14 @@ type TagMergePreview struct {
 	CanApply bool `json:"can_apply"`
 }
 
-func (v TagMergePreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v TagMergePreview) RenderText(p *output.Layout) {
 	p.Line("Merge tags")
 	p.Fields(output.Field("Survivor", v.Survivor.Title), output.Field("Merge into survivor", v.Other.Title),
 		output.Field("Can apply", v.CanApply))
-	v.Listing.RenderText(p, "Records to retag", "", []string{"Type", "ID", "Already tagged"}, func(record TaggedRecord) []string {
+	v.Table(p, "Records to retag", "", []string{"Type", "ID", "Already tagged"}, func(record TaggedRecord) []string {
 		return []string{record.Type, record.GrampsID, strconv.FormatBool(record.AlreadyTagged)}
 	})
 	v.PreviewHead.RenderText(p)
-	return p.Err()
 }
 
 // TaggedRecord is a record the merge retags.

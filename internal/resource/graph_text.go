@@ -1,15 +1,13 @@
 package resource
 
 import (
-	"io"
 	"strconv"
 
 	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 )
 
-func (v PersonGraphView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v PersonGraphView) RenderText(p *output.Layout) {
 	p.Line(graphTitle(v.Direction), "of", graphRootLabel(v))
 	people := make([][]string, 0, len(v.Nodes))
 	for _, node := range v.Nodes {
@@ -26,7 +24,6 @@ func (v PersonGraphView) WriteText(w io.Writer) error {
 		p.Table([]string{"From", "To", "Link", "Relationship", "Parent role", "Family"}, links)
 	})
 	graphBoundary(p, v.Complete, len(v.Boundary))
-	return p.Err()
 }
 
 func graphTitle(direction string) string {
@@ -60,8 +57,7 @@ func graphBoundary(p *output.Layout, complete bool, size int) {
 	}
 }
 
-func (v RelationshipView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v RelationshipView) RenderText(p *output.Layout) {
 	p.Fields(output.Field("From", PersonLabel(v.First)), output.Field("To", PersonLabel(v.Second)))
 	if !v.Found {
 		if v.Complete {
@@ -70,7 +66,7 @@ func (v RelationshipView) WriteText(w io.Writer) error {
 			p.Line("No recorded path found within the search limits.")
 		}
 		graphBoundary(p, v.Complete, len(v.Boundary))
-		return p.Err()
+		return
 	}
 	p.Section("Path", len(v.Path)-1, func(p *output.Layout) {
 		p.Line(PersonLabel(v.First))
@@ -85,5 +81,4 @@ func (v RelationshipView) WriteText(w io.Writer) error {
 		}
 	})
 	graphBoundary(p, v.Complete, len(v.Boundary))
-	return p.Err()
 }

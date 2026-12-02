@@ -282,14 +282,11 @@ func apiPreview(client *gramps.Client, options apiOptions) (*apiRequestPreview, 
 	return preview, nil
 }
 
-func (s apiSaved) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (s apiSaved) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Output", s.Output), output.Field("Bytes", s.Bytes))
-	return p.Err()
 }
 
-func (s apiResponse) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (s apiResponse) RenderText(p *output.Layout) {
 	p.Line("Response:")
 	switch body := s.Response.(type) {
 	case string:
@@ -297,12 +294,10 @@ func (s apiResponse) WriteText(w io.Writer) error {
 	case json.RawMessage:
 		p.Indent(func(p *output.Layout) { p.Block(string(body)) })
 	}
-	return p.Err()
 }
 
-func (s apiRequestPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
-	s.RenderText(p)
+func (s apiRequestPreview) RenderText(p *output.Layout) {
+	s.PreviewHead.RenderText(p)
 	p.Line(s.Method, s.URL)
 	p.Fields(output.Field("Authenticated", s.Authenticated), output.Field("Output", s.Output))
 	if s.apiFile != nil {
@@ -312,5 +307,4 @@ func (s apiRequestPreview) WriteText(w io.Writer) error {
 		p.Line("Request body:")
 		p.Indent(func(p *output.Layout) { p.Block(string(s.Body)) })
 	}
-	return p.Err()
 }

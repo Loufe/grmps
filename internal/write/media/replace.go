@@ -134,13 +134,11 @@ type ReplaceSummary struct {
 	Detail resource.Object `json:",embed"`
 }
 
-func (r ReplaceSummary) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r ReplaceSummary) RenderText(p *output.Layout) {
 	renderMediaFile(p, r.RecordRef, r.Detail, r.FileVerification)
 	if r.ReplaceBackup != nil {
 		p.Fields(output.Field("Backup", r.Backup), output.Field("Backup metadata", r.Metadata))
 	}
-	return p.Err()
 }
 
 // ReplaceBackup is where --backup saved the previous original and its record.
@@ -158,8 +156,7 @@ type ReplaceFailure struct {
 	*ReplaceBackup
 }
 
-func (r ReplaceFailure) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r ReplaceFailure) RenderText(p *output.Layout) {
 	p.Line("Previous media:", r.PreviousRecord.Str("gramps_id"), r.PreviousRecord.Str("desc"))
 	p.Fields(output.Field("Previous file", r.PreviousRecord.Str("path")))
 	if r.ReplaceBackup != nil {
@@ -168,7 +165,6 @@ func (r ReplaceFailure) WriteText(w io.Writer) error {
 	if r.ExpectedFile.SHA256 != "" {
 		p.Fields(output.Field("Replacement SHA256", r.ExpectedFile.SHA256))
 	}
-	return p.Err()
 }
 
 // replaceFields are the record fields a file replacement sets
@@ -291,14 +287,12 @@ type ReplacePreview struct {
 	Backup       string               `json:"backup"`
 }
 
-func (v ReplacePreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v ReplacePreview) RenderText(p *output.Layout) {
 	p.Line("Replace media", v.GrampsID, v.Title)
 	p.Fields(output.Field("File", v.File), output.Field("MIME type", v.MIME),
 		output.Field("Bytes", v.ExpectedFile.Bytes), output.Field("SHA256", v.ExpectedFile.SHA256),
 		output.Field("Original missing", v.Missing), output.Field("Backup", v.Backup))
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 // review binds the replacement to its dry run; only --overwrite, which

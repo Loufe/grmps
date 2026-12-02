@@ -9,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"strings"
 
@@ -148,22 +147,20 @@ type MergePreview struct {
 	CanApply        bool                        `json:"can_apply"`
 }
 
-func (v MergePreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v MergePreview) RenderText(p *output.Layout) {
 	p.Line("Merge", v.Type)
 	p.Fields(output.Field("Survivor", mergeLabel(v.Survivor)), output.Field("Merge into survivor", mergeLabel(v.Other)),
 		output.Field("Record changes", v.RecordChanges), output.Field("Can apply", v.CanApply))
 	v.renderEffects(p)
-	renderMergeDetails(p, nil, v.Blockers, v.VitalSelections)
+	renderMergeDetails(p, "", v.Blockers, v.VitalSelections)
 	if len(v.Incoming) > 0 {
 		p.Section("Incoming references", len(v.Incoming), func(p *output.Layout) {
 			for _, incoming := range v.Incoming {
-				p.Line(incoming.Type, cmp.Or(incoming.GrampsID, incoming.Handle), strings.Join(incoming.Paths, ", "))
+				p.Line(incoming.Type, cmp.Or(incoming.GrampsID, incoming.Handle), incoming.FieldLabels(incoming.Paths...))
 			}
 		})
 	}
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func mergeLabel(ref resource.TitledRef) string {
@@ -175,18 +172,19 @@ func (v MergePreview) renderEffects(p *output.Layout) {
 		p.Line("Changed survivor fields:")
 		p.Indent(func(p *output.Layout) { p.Document(planmodel.RecordDiff{Changes: v.Changed}) })
 	}
-	v.Carried.renderText(p)
+	survivor := resource.RecordRef{Type: v.Type}
+	v.Carried.renderText(p, survivor)
 	if len(v.Discarded) > 0 {
 		p.Section("Discarded fields", len(v.Discarded), func(p *output.Layout) {
 			for _, field := range v.Discarded {
-				p.Line(field.Field, fmt.Sprintf("kept %v, lost %v", discardValue(field.KeptID, field.Kept), discardValue(field.LostID, field.Lost)))
+				p.Line(survivor.FieldLabels(field.Field), fmt.Sprintf("kept %v, lost %v", discardValue(field.KeptID, field.Kept), discardValue(field.LostID, field.Lost)))
 			}
 		})
 	}
 	if len(v.VitalShifts) > 0 {
 		p.Section("Vital selection shifts", len(v.VitalShifts), func(p *output.Layout) {
 			for _, shift := range v.VitalShifts {
-				p.Line(shift.TextLabel(), shift.Field, fmt.Sprintf("%d → %d", shift.From, shift.To))
+				p.Line(shift.TextLabel(), shift.FieldLabels(shift.Field), fmt.Sprintf("%d → %d", shift.From, shift.To))
 			}
 		})
 	}
@@ -202,8 +200,10 @@ func discardValue(id string, value any) any {
 	return value
 }
 
-func renderMergeDetails(p *output.Layout, discarded, blockers []string, vitals []planmodel.MergeVital) {
-	p.Fields(output.Field("Discarded fields", strings.Join(discarded, ", ")))
+// renderMergeDetails shows the labels of the discarded fields, the blockers
+// and the vital selections.
+func renderMergeDetails(p *output.Layout, discarded string, blockers []string, vitals []planmodel.MergeVital) {
+	p.Fields(output.Field("Discarded fields", discarded))
 	if len(blockers) > 0 {
 		p.Section("Blockers", len(blockers), func(p *output.Layout) {
 			for _, blocker := range blockers {

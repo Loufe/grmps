@@ -3,7 +3,6 @@ package native
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/url"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -82,8 +81,7 @@ type UndoPreview struct {
 	Check       resource.Object `json:"check"`
 }
 
-func (v UndoPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v UndoPreview) RenderText(p *output.Layout) {
 	p.Line("Undo transaction")
 	p.Indent(func(p *output.Layout) { p.Document(endpoint.Transaction{Object: v.Transaction}) })
 	p.Fields(output.Field("Can undo without force", v.Check["can_undo_without_force"]), output.Field("Changes checked", v.Check["total_changes"]))
@@ -96,8 +94,7 @@ func (v UndoPreview) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func undoRecordIDs(transaction resource.Object) map[string]string {
@@ -141,14 +138,12 @@ type UndoResult struct {
 	Undone        bool   `json:"undone,omitempty"`
 }
 
-func (r UndoResult) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r UndoResult) RenderText(p *output.Layout) {
 	p.Line("Undo transaction", r.TransactionID)
 	if r.JobID != "" {
 		p.Document(job.Report{JobID: r.JobID, State: job.State(r.State), Complete: r.Undone})
 	}
 	p.Fields(output.Field("Undone", r.Undone))
-	return p.Err()
 }
 
 // undoResult reports a finished undo from its transaction, a job left

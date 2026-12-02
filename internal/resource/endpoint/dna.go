@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"strconv"
 
@@ -70,8 +69,7 @@ type DNAReport struct {
 	Complete     bool              `json:"complete"`
 }
 
-func (r DNAReport) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r DNAReport) RenderText(p *output.Layout) {
 	p.Line(r.Person.Str("gramps_id"), r.Person.Str("name"))
 	if r.Found != nil {
 		if *r.Found {
@@ -79,14 +77,13 @@ func (r DNAReport) WriteText(w io.Writer) error {
 		} else {
 			p.Line("No Y-DNA result")
 		}
-		return p.Err()
+		return
 	}
 	r.renderMatches(p)
-	return p.Err()
 }
 
 func (r DNAReport) renderMatches(p *output.Layout) {
-	resource.ListingOf(r.Matches, r.Total, r.Complete).RenderText(p, "DNA matches", "",
+	resource.ListingOf(r.Matches, r.Total, r.Complete).Table(p, "DNA matches", "",
 		[]string{"Association index", "Relationship", "Segments"}, func(match resource.Object) []string {
 			return []string{match.Str("person_ref_idx"), match.Str("relation"), strconv.Itoa(len(resource.List(match["segments"])))}
 		})
@@ -102,8 +99,7 @@ func (r DNAReport) renderMatches(p *output.Layout) {
 
 type YDNAResultText resource.Object
 
-func (r YDNAResultText) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r YDNAResultText) RenderText(p *output.Layout) {
 	record := resource.Object(r)
 	p.Fields(output.Field("YFull tree version", record.Str("tree_version")))
 	lineage := resource.List(record["clade_lineage"])
@@ -112,7 +108,6 @@ func (r YDNAResultText) WriteText(w io.Writer) error {
 			p.Line(clade.Str("name"))
 		}
 	})
-	return p.Err()
 }
 
 func RenderDNASegments(p *output.Layout, segments []resource.Object) {

@@ -2,14 +2,12 @@ package collection
 
 import (
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/output"
 )
 
-func (r FileSummary) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r FileSummary) RenderText(p *output.Layout) {
 	r.Origin.renderText(p)
 	p.Fields(output.Field("Complete", r.Complete), output.Field("People with external identities", r.PeopleWithExternalIdentity),
 		output.Field("Media checked", r.MediaChecked), output.Field("Media root", r.MediaRoot))
@@ -18,20 +16,18 @@ func (r FileSummary) WriteText(w io.Writer) error {
 		output.Counts(p, "Media by status", r.MediaStatus)
 	}
 	renderDiagnostics(p, r.Diagnostics)
-	return p.Err()
 }
 
-// WriteText shows the full record --result record selects as data.
-func (r Record) WriteText(w io.Writer) error { return output.WriteData(w, r) }
+// RenderText shows the full record --result record selects as data.
+func (r Record) RenderText(p *output.Layout) { output.WriteData(p, r) }
 
-// WriteText shows the full bundle --result record selects as data.
-func (b Bundle) WriteText(w io.Writer) error { return output.WriteData(w, b) }
+// RenderText shows the full bundle --result record selects as data.
+func (b Bundle) RenderText(p *output.Layout) { output.WriteData(p, b) }
 
-// WriteText shows the full file --result record selects as data.
-func (s *Snapshot) WriteText(w io.Writer) error { return output.WriteData(w, s) }
+// RenderText shows the full file --result record selects as data.
+func (s *Snapshot) RenderText(p *output.Layout) { output.WriteData(p, s) }
 
-func (r BundleSummary) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r BundleSummary) RenderText(p *output.Layout) {
 	r.Origin.renderText(p)
 	p.Fields(output.Field("Complete", r.Complete))
 	p.Lines("Selected people", r.Selected)
@@ -42,7 +38,6 @@ func (r BundleSummary) WriteText(w io.Writer) error {
 		}
 	})
 	renderDiagnostics(p, r.Diagnostics)
-	return p.Err()
 }
 
 func (o Origin) renderText(p *output.Layout) {
@@ -78,8 +73,7 @@ func displayDate(date *Date) string {
 	return date.Display()
 }
 
-func (v PersonView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v PersonView) RenderText(p *output.Layout) {
 	p.Line(v.Person.Ref, v.Person.Name)
 	p.Fields(output.Field("Gender", v.Person.Gender), output.Field("Birth", displayDate(v.Person.Birth)), output.Field("Death", displayDate(v.Person.Death)))
 	p.Section("Names", len(v.Names), func(p *output.Layout) {
@@ -106,7 +100,6 @@ func (v PersonView) WriteText(w io.Writer) error {
 	if !v.Complete {
 		p.Line("The source file is incomplete. See collection inspect for diagnostics.")
 	}
-	return p.Err()
 }
 
 func (n NameView) renderText(p *output.Layout) {

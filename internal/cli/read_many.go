@@ -109,7 +109,7 @@ func (a *app) getOne(cmd *cobra.Command, t resource.Type, ref string, flags *rea
 	return a.outputValue(cmd, projected)
 }
 
-func runReadMany(ctx context.Context, client *gramps.Client, options readManyOptions) (resource.Listing[output.Text], error) {
+func runReadMany(ctx context.Context, client *gramps.Client, options readManyOptions) (resource.Documents[output.Text], error) {
 	total := len(options.Refs)
 	if options.limit > 0 && total > options.limit {
 		options.Refs = options.Refs[:options.limit]
@@ -132,9 +132,9 @@ func runReadMany(ctx context.Context, client *gramps.Client, options readManyOpt
 		return nil
 	})
 	if err != nil {
-		return resource.Listing[output.Text]{}, err
+		return resource.Documents[output.Text]{}, err
 	}
-	return resource.ListingOf(records, &total, len(records) == total), nil
+	return resource.Documents[output.Text]{Listing: resource.ListingOf(records, &total, len(records) == total)}, nil
 }
 
 // researchViewHelp describes the shared show-view options.

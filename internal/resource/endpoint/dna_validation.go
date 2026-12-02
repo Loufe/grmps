@@ -3,7 +3,6 @@ package endpoint
 import (
 	"errors"
 	"fmt"
-	"io"
 	"regexp"
 	"slices"
 	"strconv"
@@ -164,8 +163,7 @@ type DNAAnalysis struct {
 	Zero     []DNAZero `json:"zero_values"`
 }
 
-func (a DNAAnalysis) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (a DNAAnalysis) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Rows", a.Rows), output.Field("Segments parsed", a.Segments), output.Field("Rows skipped", a.Skipped))
 	renderDNARejections(p, "Rows with excess columns", a.Shifted)
 	if len(a.Zero) > 0 {
@@ -175,7 +173,6 @@ func (a DNAAnalysis) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	return p.Err()
 }
 
 func renderDNARejections(p *output.Layout, label string, rows []DNARejection) {
@@ -245,15 +242,13 @@ type YDNAValidation struct {
 	Rejected []DNARejection `json:"rejected"`
 }
 
-func (v YDNAValidation) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v YDNAValidation) RenderText(p *output.Layout) {
 	p.Section("SNP results", len(v.SNPs), func(p *output.Layout) {
 		for _, snp := range v.SNPs {
 			p.Line(snp.SNP + snp.Result)
 		}
 	})
 	renderDNARejections(p, "Rejected SNPs", v.Rejected)
-	return p.Err()
 }
 
 func (v YDNAValidation) Err() error {

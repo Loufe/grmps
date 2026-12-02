@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"io"
 
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
@@ -72,11 +71,9 @@ type createdTask struct {
 	Subjects []string        `json:"subjects"`
 }
 
-func (r createdTask) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r createdTask) RenderText(p *output.Layout) {
 	p.Document(resource.TaskSummaryText{Summary: r.Summary})
 	write.RenderLinkedSubjects(p, "Subjects", r.Subjects)
-	return p.Err()
 }
 
 // createdTaskSummary also lists the records a new task concerns.

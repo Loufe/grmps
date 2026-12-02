@@ -3,7 +3,6 @@ package write
 import (
 	"context"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 
@@ -217,13 +216,11 @@ type DeleteResult struct {
 	*resource.RecordRef
 }
 
-func (r DeleteResult) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r DeleteResult) RenderText(p *output.Layout) {
 	if r.RecordRef != nil {
 		p.Document(*r.RecordRef)
 	}
 	p.Document(r.BatchProgress)
-	return p.Err()
 }
 
 type DeleteOptions struct {
@@ -249,11 +246,10 @@ type DeletePreview struct {
 	*DeleteCandidate
 }
 
-func (v DeletePreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v DeletePreview) RenderText(p *output.Layout) {
 	p.Line("Delete", v.Type)
 	p.Fields(output.Field("Record changes", v.RecordChanges), output.Field("Can apply", v.CanApply))
-	v.Listing.RenderText(p, "Records", "", []string{"ID", "Name", "Incoming"}, func(candidate DeleteCandidate) []string {
+	v.Table(p, "Records", "", []string{"ID", "Name", "Incoming"}, func(candidate DeleteCandidate) []string {
 		return []string{candidate.Record.Str("gramps_id"), v.kind.Title(candidate.Record), strconv.Itoa(len(candidate.Incoming))}
 	})
 	for _, candidate := range v.Records {
@@ -262,12 +258,11 @@ func (v DeletePreview) WriteText(w io.Writer) error {
 		}
 		p.Section("Incoming references to "+candidate.Record.Str("gramps_id"), len(candidate.Incoming), func(p *output.Layout) {
 			for _, owner := range candidate.Incoming {
-				p.Line(owner.TextLabel(), strings.Join(owner.Paths, ", "))
+				p.Line(owner.TextLabel(), owner.FieldLabels(owner.Paths...))
 			}
 		})
 	}
 	v.PreviewHead.RenderText(p)
-	return p.Err()
 }
 
 func (plan DeletePlan) Preview(hash string) output.Text {

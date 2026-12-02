@@ -3,15 +3,13 @@ package endpoint
 import (
 	"cmp"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func (r KinshipReport) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r KinshipReport) RenderText(p *output.Layout) {
 	p.Line(resource.PersonLabel(r.First), "↔", resource.PersonLabel(r.Second))
 	closest := r.Closest.Str("relationship_string")
 	switch {
@@ -35,17 +33,14 @@ func (r KinshipReport) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	return p.Err()
 }
 
-func (r NativeTimelineView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r NativeTimelineView) RenderText(p *output.Layout) {
 	kind, _ := resource.Find(r.AnchorType)
 	p.Line(r.Anchor.Str("gramps_id"), cmp.Or(kind.Title(r.Anchor), r.AnchorType))
 	p.Fields(output.Field("Date range", r.Dates))
-	r.RenderText(p, "Events", "",
+	r.Table(p, "Events", "",
 		[]string{"ID", "Event", "Date", "Place", "Person", "Age", "Category", "Description"}, nativeTimelineRow)
-	return p.Err()
 }
 
 func nativeTimelineRow(e resource.Object) []string {
@@ -65,8 +60,7 @@ func nativeTimelineRow(e resource.Object) []string {
 		cmp.Or(e.Str("age"), person.Str("age")), e.Str("category"), e.Str("description")}
 }
 
-func (c Calculation) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (c Calculation) RenderText(p *output.Layout) {
 	if c.Person != nil {
 		p.Line(resource.PersonLabel(c.Person))
 	} else {
@@ -76,11 +70,9 @@ func (c Calculation) WriteText(w io.Writer) error {
 	}
 	p.Line(output.ServerLabel(c.Calculation) + ":")
 	p.Indent(func(p *output.Layout) { p.Document(c.Result) })
-	return p.Err()
 }
 
-func (r FactsReport) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r FactsReport) RenderText(p *output.Layout) {
 	if r.Anchor != nil {
 		p.Line(resource.PersonLabel(r.Anchor))
 	}
@@ -90,11 +82,9 @@ func (r FactsReport) WriteText(w io.Writer) error {
 			p.Document(fact)
 		}
 	})
-	return p.Err()
 }
 
-func (l AnniversaryList) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (l AnniversaryList) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Anniversary dates", l.Dates), output.Field("As of", l.AsOf), output.Field("Time zone", l.Timezone))
 	entries := l.Anniversaries
 	if entries == nil {
@@ -104,7 +94,7 @@ func (l AnniversaryList) WriteText(w io.Writer) error {
 		}
 	}
 	list := resource.ListingOf(entries, l.Total, l.Complete)
-	list.RenderText(p, "Anniversaries", "", []string{"ID", "Event", "Date", "Years since"}, func(a Anniversary) []string {
+	list.Table(p, "Anniversaries", "", []string{"ID", "Event", "Date", "Years since"}, func(a Anniversary) []string {
 		years := ""
 		if a.YearsSince != nil {
 			years = fmt.Sprint(*a.YearsSince)
@@ -112,11 +102,8 @@ func (l AnniversaryList) WriteText(w io.Writer) error {
 		return []string{a.Record.Str("gramps_id"), a.Record.Str("type"),
 			cmp.Or(a.Record.Str("date"), output.Date(a.Record.Obj("date"))), years}
 	})
-	return p.Err()
 }
 
-func (f AnniversaryFeed) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (f AnniversaryFeed) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Tree", f.Tree), output.Field("Content type", f.MIME), output.Field("Bytes", f.Bytes))
-	return p.Err()
 }

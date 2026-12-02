@@ -60,13 +60,11 @@ type calendarTokenPreview struct {
 	User                             string `json:"user"`
 }
 
-func (v calendarTokenPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v calendarTokenPreview) RenderText(p *output.Layout) {
 	p.Line("Calendar token", v.Action)
 	p.Fields(output.Field("Tree", v.Tree), output.Field("User", v.User), output.Field("Active before", v.ActiveBefore),
 		output.Field("Active after", v.ActiveAfter), output.Field("Invalidates existing subscriptions", v.InvalidatesExistingSubscriptions))
-	v.RenderText(p)
-	return p.Err()
+	v.PreviewHead.RenderText(p)
 }
 
 func (plan CalendarTokenPlan) Preview(hash string) output.Text {
@@ -80,12 +78,10 @@ type calendarTokenValue struct {
 	*credential
 }
 
-func (r calendarTokenValue) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r calendarTokenValue) RenderText(p *output.Layout) {
 	p.Line("Calendar token")
 	p.Fields(output.Field("Active", r.Active))
 	renderCredential(p, r.credential)
-	return p.Err()
 }
 
 func renderCredential(p *output.Layout, saved *credential) {

@@ -125,8 +125,6 @@ func (a *app) finishSave(err error) error {
 	return err
 }
 
-func (r saveReceipt) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r saveReceipt) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Saved", r.Saved), output.Field("Bytes", r.Bytes), output.Field("SHA256", r.SHA256))
-	return p.Err()
 }

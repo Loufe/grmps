@@ -13,7 +13,7 @@ import (
 
 // Text is a command document's terminal view.
 type Text interface {
-	WriteText(io.Writer) error
+	RenderText(*Layout)
 }
 
 // Layout writes aligned fields and tables and remembers the first write error.
@@ -82,12 +82,29 @@ func (p *Layout) Section(label string, count int, render func(*Layout)) {
 
 // Document writes a typed view at the current indentation.
 func (p *Layout) Document(document Text) {
+	p.Raw(func(w io.Writer) error {
+		nested := NewText(w)
+		document.RenderText(nested)
+		return nested.err
+	})
+}
+
+// Raw lets a view write preformatted text at the current indentation and keeps
+// the error write returns.
+func (p *Layout) Raw(write func(io.Writer) error) {
 	if p.err == nil {
 		writer := p.writer
 		if p.indent != "" {
 			writer = &indentedWriter{writer: writer, indent: p.indent, atLineStart: true}
 		}
-		p.err = document.WriteText(writer)
+		p.err = write(writer)
+	}
+}
+
+// Fail keeps an error a view meets while rendering unless an earlier one failed it.
+func (p *Layout) Fail(err error) {
+	if p.err == nil {
+		p.err = err
 	}
 }
 

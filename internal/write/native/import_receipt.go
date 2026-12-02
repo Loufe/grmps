@@ -156,11 +156,10 @@ type ImportReceiptView struct {
 	ReceiptStatus
 }
 
-// WriteText shows the full receipt --result record selects as data.
-func (receipt ImportReceipt) WriteText(w io.Writer) error { return output.WriteData(w, receipt) }
+// RenderText shows the full receipt --result record selects as data.
+func (receipt ImportReceipt) RenderText(p *output.Layout) { output.WriteData(p, receipt) }
 
-func (view ImportReceiptView) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (view ImportReceiptView) RenderText(p *output.Layout) {
 	p.Line(nativeOperationLabel(view.Operation), view.Tree)
 	p.Fields(output.Field("Receipt", view.Receipt), output.Field("Review hash", view.ReviewHash),
 		output.Field("State", view.State), output.Field("Updated", view.Updated.UTC().Format(time.DateTime)+" UTC"),
@@ -168,7 +167,6 @@ func (view ImportReceiptView) WriteText(w io.Writer) error {
 	renderImportJob(p, view.JobID, view.JobStatus, completedImportJob(view.State, view.JobStatus))
 	renderReceiptNext(p, view.Receipt, view.JobID, view.State)
 	renderImportVerification(p, view.Verification)
-	return p.Err()
 }
 
 // Summary is the receipt as receipt show reports it.

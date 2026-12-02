@@ -20,15 +20,13 @@ func TestExpandedResearchViewsPreserveReferencesProvenanceAndBoundaries(t *testi
 	fake.SeedJSON(t, "citations", `{"handle":"citation","gramps_id":"C1","page":"42","source_handle":"source","attribute_list":[{"type":"Original URL","value":"https://example.org/page/42"}],"media_list":[{"ref":"media","rect":[10,20,30,40],"unknown":9007199254740993}]}`)
 	fake.SeedJSON(t, "notes", `{"handle":"note","gramps_id":"N1","type":"Event Note","text":{"string":"Evidence context"}}`)
 	fake.SeedJSON(t, "notes", `{"handle":"role-note","gramps_id":"N2","type":"Event Note","text":{"string":"Witness participation note"}}`)
+	fake.SeedJSON(t, "notes", `{"handle":"link-note","gramps_id":"N3","type":"Research","text":{"string":"See the birth","tags":[{"name":"link","value":"gramps://Event/handle/event","ranges":[[8,13]]}]}}`)
 	fake.SeedJSON(t, "media", `{"handle":"media","gramps_id":"O1","desc":"Register page","checksum":"original-checksum","mime":"image/png","path":"original.png"}`)
 	fake.SeedJSON(t, "events", `{"handle":"event","gramps_id":"E1","type":"Birth","date":{"dateval":[0,0,1880,false]},"place":"town","description":"Claim","citation_list":["citation"],"note_list":["note"],"media_list":[{"ref":"media","rect":[0,0,100,100],"citation_list":["citation"],"note_list":["note"],"unknown":9007199254740993}]}`)
 	fake.SeedJSON(t, "tags", `{"handle":"tag","name":"Research","color":"#00ff00","priority":2}`)
 	start := len(fake.Requests())
 	event := executeImport(t, base, "events", "show", "E1")
-	participants := resource.List(event.Obj("participants")["records"])
-	if len(participants) != 2 || participants[0].Obj("owner").Str("name") != "Witness" || resource.List(participants[0]["references"])[0].Obj("metadata").Str("unknown") != "9007199254740993" {
-		t.Fatal("participants or reference metadata lost", event)
-	}
+	assertEventReferrers(t, event)
 	mediaRefs := resource.List(event.Obj("media")["records"])
 	if len(mediaRefs) != 1 || mediaRefs[0].Obj("reference").Str("unknown") != "9007199254740993" || len(resource.List(mediaRefs[0]["evidence"])) != 1 {
 		t.Fatal("linked image reference evidence lost", event)
@@ -68,10 +66,23 @@ func TestExpandedResearchViewsPreserveReferencesProvenanceAndBoundaries(t *testi
 	assertExpandedResearchText(t, base)
 }
 
+// assertEventReferrers checks that an event's participants keep their reference
+// metadata and are not listed again among its other referrers.
+func assertEventReferrers(t *testing.T, event resource.Object) {
+	t.Helper()
+	participants := resource.List(event.Obj("participants")["records"])
+	if len(participants) != 2 || participants[0].Obj("owner").Str("name") != "Witness" || resource.List(participants[0]["references"])[0].Obj("metadata").Str("unknown") != "9007199254740993" {
+		t.Fatal("participants or reference metadata lost", event)
+	}
+	if referrers := resource.List(event.Obj("referenced_by")["records"]); len(referrers) != 1 || referrers[0].Obj("owner").Str("gramps_id") != "N3" {
+		t.Fatal("participants were listed again as referrers", event)
+	}
+}
+
 func assertExpandedResearchText(t *testing.T, base []string) {
 	t.Helper()
 	event := assertViewText(t, base, []string{"events", "show", "E1"}, []string{"E1 Birth 1880 Claim",
-		"Participants (2)", "I2", "Primary", "Evidence context", "O1", "Links (2)", "https://example.org/page/42", "https://example.org/register"})
+		"Participants (2)", "I2", "Primary", "Referenced by (1)", "N3", "Evidence context", "O1", "Links (2)", "https://example.org/page/42", "https://example.org/register"})
 	if witness, note, clergy := strings.Index(event, "1. Witness"), strings.Index(event, "Witness participation note"), strings.Index(event, "2. Clergy"); witness < 0 || witness >= note || note >= clergy {
 		t.Errorf("participation note is missing or belongs to the wrong role:\n%s", event)
 	}

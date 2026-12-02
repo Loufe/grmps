@@ -2,14 +2,12 @@ package job
 
 import (
 	"encoding/json"
-	"io"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/output"
 )
 
-func (r Report) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r Report) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Job", r.JobID), output.Field("State", r.State), output.Field("Complete", r.Complete))
 	if r.Result != nil {
 		renderResult(p, *r.Result)
@@ -17,7 +15,6 @@ func (r Report) WriteText(w io.Writer) error {
 	if !r.Complete && !r.State.Terminal() {
 		renderFollow(p, r.JobID)
 	}
-	return p.Err()
 }
 
 func renderResult(p *output.Layout, result any) {
@@ -45,23 +42,18 @@ func WaitCommand(id string) string {
 	return output.Command("server-job wait", nil, id)
 }
 
-func (r DownloadReport) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r DownloadReport) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Job", r.JobID), output.Field("State", r.State), output.Field("Downloaded", r.Downloaded))
 	if r.Download != nil {
 		p.Document(*r.Download)
 	}
-	return p.Err()
 }
 
-func (d Download) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (d Download) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Bytes", d.Bytes), output.Field("Media type", d.MIME), output.Field("Artifact URL", d.ResultURL))
-	return p.Err()
 }
 
-func (s Status) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (s Status) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Job", text(s.Record, "task_id")), output.Field("State", s.State()),
 		output.Field("Operation", text(s.Record, "name")), output.Field("Started", text(s.Record, "created_at")),
 		output.Field("User", text(s.Record, "user_name")), output.Field("Info", s.Info()))
@@ -73,18 +65,17 @@ func (s Status) WriteText(w io.Writer) error {
 	if !s.State().Terminal() {
 		renderFollow(p, text(s.Record, "task_id"))
 	}
-	return p.Err()
 }
 
 // Catalog is the native job list response, shown as one row per job.
 type Catalog []byte
 
-func (catalog Catalog) WriteText(w io.Writer) error {
+func (catalog Catalog) RenderText(p *output.Layout) {
 	var records []map[string]any
 	if err := jsoninput.Decode(catalog, &records); err != nil {
-		return err
+		p.Fail(err)
+		return
 	}
-	p := output.NewText(w)
 	rows := make([][]string, len(records))
 	for i, record := range records {
 		rows[i] = []string{text(record, "task_id"), text(record, "name"), text(record, "state"), text(record, "created_at"), text(record, "user_name")}
@@ -92,5 +83,4 @@ func (catalog Catalog) WriteText(w io.Writer) error {
 	p.Section("Server jobs", len(rows), func(p *output.Layout) {
 		p.Table([]string{"Job", "Operation", "State", "Started", "User"}, rows)
 	})
-	return p.Err()
 }

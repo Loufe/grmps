@@ -7,7 +7,6 @@ package reconcile
 import (
 	"context"
 	"fmt"
-	"io"
 	"path/filepath"
 
 	"github.com/Loufe/grmps/internal/output"
@@ -126,8 +125,7 @@ type ApplyDryRun struct {
 	FamilySchedule    []FamilySchedule `json:"family_schedule"`
 }
 
-func (v ApplyDryRun) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v ApplyDryRun) RenderText(p *output.Layout) {
 	p.Document(v.ApplyPreview)
 	p.Fields(output.Field("Batch size", v.Batching.BatchSize), output.Field("Create batches", v.Batching.CreateBatches),
 		output.Field("Batched records", v.Batching.BatchedRecords), output.Field("Notes ordered first", v.NotesOrderedFirst))
@@ -138,7 +136,6 @@ func (v ApplyDryRun) WriteText(w io.Writer) error {
 			}
 		})
 	}
-	return p.Err()
 }
 
 // FamilySchedule names a pending family write and the record step after which it runs.

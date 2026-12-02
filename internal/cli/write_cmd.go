@@ -125,9 +125,7 @@ type delivered[T output.Text] struct {
 	Output   string `json:"output"`
 }
 
-func (d delivered[T]) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (d delivered[T]) RenderText(p *output.Layout) {
 	p.Document(d.Document)
 	p.Fields(output.Field("Output", d.Output))
-	return p.Err()
 }

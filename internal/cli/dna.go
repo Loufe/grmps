@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"io"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
@@ -250,11 +249,9 @@ type dnaParsed struct {
 	Analysis endpoint.DNAAnalysis `json:"analysis"`
 }
 
-func (r dnaParsed) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r dnaParsed) RenderText(p *output.Layout) {
 	p.Document(r.Analysis)
 	endpoint.RenderDNASegments(p, r.Segments)
-	return p.Err()
 }
 
 // dnaValue adds input validation and the native analysis to a DNA write's preview or summary.
@@ -279,11 +276,9 @@ type dnaPreview struct {
 	write.StepsPreview
 }
 
-func (v dnaPreview) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (v dnaPreview) RenderText(p *output.Layout) {
 	p.Document(v.StepsPreview)
 	v.renderText(p)
-	return p.Err()
 }
 
 type dnaReceipt struct {
@@ -291,9 +286,7 @@ type dnaReceipt struct {
 	mutationSummary
 }
 
-func (r dnaReceipt) WriteText(w io.Writer) error {
-	p := output.NewText(w)
+func (r dnaReceipt) RenderText(p *output.Layout) {
 	p.Document(r.mutationSummary)
 	r.renderText(p)
-	return p.Err()
 }

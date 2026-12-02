@@ -110,6 +110,24 @@ func TestNativeReceiptOfflineInspectionPreservesTerminalDetails(t *testing.T) {
 	}
 }
 
+func TestImportFileChecksImporterBeforeBaseline(t *testing.T) {
+	t.Parallel()
+	server, base := recordServer(t)
+	token := setupJWT("fake-tree")
+	server.AcceptTokens(token)
+	setEnv(t, "GRAMPS_TOKEN", token)
+	server.Override("GET /api/importers/{$}", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) {
+		testcheck.Check(t).Result(fmt.Fprint(w, `[{"extension":"gramps"}]`))
+	})
+	file := filepath.Join(t.TempDir(), "input.csv")
+	testcheck.Require(t).Error(os.WriteFile(file, []byte("synthetic upload"), 0600))
+	_, _, err := execute(t, "", append(base, "import", "file", file, "--extension", "csv", "--target-tree", "fake-tree", "--dry-run")...)
+	calls := requestCalls(server.Requests())
+	if err == nil || !strings.Contains(err.Error(), `no "csv" importer`) || calls[len(calls)-1] != "GET /api/importers/" {
+		t.Fatal("missing importer was found only after the tree baseline", err, calls)
+	}
+}
+
 func TestLostImportPreviewWasOnlyAbandoned(t *testing.T) {
 	t.Parallel()
 	for _, action := range []string{"import", "restore"} {
