@@ -369,7 +369,7 @@ func (runtime Runtime) UnlinkEvent(ctx context.Context, o EventUnlinkOptions) (R
 			}
 		}
 	}
-	value := EventUnlinkResult{EventHandle: event.Str("handle"), EventID: event.Str("gramps_id"), Subjects: o.From, Primary: o.Primary, targets: subjects}
+	value := EventUnlinkResult{EventHandle: event.Str("handle"), EventID: event.Str("gramps_id"), Subjects: SubjectReferences(subjects), Primary: o.Primary}
 	return Result{Value: value, Record: resource.Object{"records": records}, Outcome: execution.Outcome, Diff: execution.Diff}, nil
 }
 
@@ -379,7 +379,6 @@ type EventUnlinkResult struct {
 	EventID     string   `json:"-"`
 	Subjects    []string `json:"subjects"`
 	Primary     string   `json:"primary"`
-	targets     []Subject
 }
 
 func (r EventUnlinkResult) WriteText(w io.Writer) error {
@@ -390,6 +389,6 @@ func (r EventUnlinkResult) WriteText(w io.Writer) error {
 	} else {
 		p.Line("Unlink event", r.EventID)
 	}
-	RenderLinkedSubjects(p, "Subjects", r.targets)
+	RenderLinkedSubjects(p, "Subjects", r.Subjects)
 	return p.Err()
 }

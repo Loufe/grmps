@@ -52,9 +52,9 @@ func (a *app) citationAttachCommand(detach bool) *cobra.Command {
 func citationAttachSummary(result write.MutationResult, detach bool) output.Text {
 	value := summaryOf(result)
 	if detach {
-		value.Detached, value.detachedRecords = write.SubjectReferences(result.Linked), result.Linked
+		value.Detached = write.SubjectReferences(result.Linked)
 	} else {
-		value.Linked, value.linkedRecords = write.SubjectReferences(result.Linked), result.Linked
+		value.Linked = write.SubjectReferences(result.Linked)
 	}
 	return value
 }

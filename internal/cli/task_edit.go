@@ -70,17 +70,16 @@ func taskSummary(result write.MutationResult) output.Text {
 type createdTask struct {
 	Summary  resource.Object `json:",embed"`
 	Subjects []string        `json:"subjects"`
-	targets  []write.Subject
 }
 
 func (r createdTask) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	p.Document(resource.TaskSummaryText{Summary: r.Summary})
-	write.RenderLinkedSubjects(p, "Subjects", r.targets)
+	write.RenderLinkedSubjects(p, "Subjects", r.Subjects)
 	return p.Err()
 }
 
 // createdTaskSummary also lists the records a new task concerns.
 func createdTaskSummary(result write.MutationResult) output.Text {
-	return createdTask{Summary: resource.TaskSummary(result.Record), Subjects: write.SubjectReferences(result.Linked), targets: result.Linked}
+	return createdTask{Summary: resource.TaskSummary(result.Record), Subjects: write.SubjectReferences(result.Linked)}
 }

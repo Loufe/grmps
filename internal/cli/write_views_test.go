@@ -78,6 +78,10 @@ func TestEventAndTaskWriteTextViews(t *testing.T) {
 	if strings.Contains(out, "private-person-handle") {
 		t.Errorf("task receipt exposed a handle\n%s", out)
 	}
+	receipt := executeImport(t, base, "tasks", "create", "Compare copies", "--text", "Compare the copies", "--subject", "person:private-person-handle")
+	if subjects := receipt.Obj("result")["subjects"]; fmt.Sprint(subjects) != "[person:I1]" {
+		t.Errorf("JSON receipt does not name the subject the text names: %v", subjects)
+	}
 }
 
 func TestMergeTextViews(t *testing.T) {

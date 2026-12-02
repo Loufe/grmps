@@ -180,37 +180,36 @@ type Subject struct {
 	Record resource.Object
 }
 
-// TextLabel identifies the linked record by Gramps ID and the selected evidence path.
-func (s Subject) TextLabel() string {
-	label := s.Kind.Singular
-	if id := s.Record.Str("gramps_id"); id != "" {
-		label += ":" + id
+// Reference names the subject as TYPE:GRAMPS_ID with its evidence path, or as
+// given when the record has no Gramps ID, so a receipt shows the record a
+// handle resolved to.
+func (s Subject) Reference() string {
+	id := s.Record.Str("gramps_id")
+	if id == "" {
+		return s.Ref
 	}
+	reference := s.Kind.Singular + ":" + id
 	if _, path, ok := strings.Cut(s.Ref, "/"); ok {
-		label += "/" + path
+		reference += "/" + path
 	}
-	return label
+	return reference
 }
 
-// RenderLinkedSubjects prints one readable line for every linked record.
-func RenderLinkedSubjects(p *output.Layout, label string, subjects []Subject) {
-	if len(subjects) > 0 {
-		p.Section(label, len(subjects), func(p *output.Layout) {
-			for _, subject := range subjects {
-				p.Line(subject.TextLabel())
-			}
-		})
+// RenderLinkedSubjects prints the subject references a receipt holds, when it holds any.
+func RenderLinkedSubjects(p *output.Layout, label string, refs []string) {
+	if len(refs) > 0 {
+		p.Lines(label, refs)
 	}
 }
 
-// SubjectReferences preserves the original argument spelling in the JSON receipt.
+// SubjectReferences names each subject by its Reference, as both JSON and text print it.
 func SubjectReferences(subjects []Subject) []string {
 	if subjects == nil {
 		return nil
 	}
 	refs := make([]string, len(subjects))
 	for i, subject := range subjects {
-		refs[i] = subject.Ref
+		refs[i] = subject.Reference()
 	}
 	return refs
 }
