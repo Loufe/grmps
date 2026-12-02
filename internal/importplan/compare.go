@@ -154,6 +154,7 @@ type sourceComparison struct {
 	strong       map[string]bool
 	oldTargets   map[string]PreviousTarget
 	matches      map[string]Match
+	contents     map[*collection.Snapshot]map[string]string // each record's content token
 }
 
 // CompareImports aligns proven identities/content before considering unique
@@ -240,7 +241,10 @@ func newSourceComparison(b collection.Bundle, previous PreviousImport, matches [
 	if err != nil {
 		return nil, err
 	}
-	p := &sourceComparison{old: old, current: current, pairs: map[string]string{}, reverse: map[string]string{}, strong: map[string]bool{}, oldTargets: map[string]PreviousTarget{}, matches: map[string]Match{}}
+	p, err := comparisonOf(old, current)
+	if err != nil {
+		return nil, err
+	}
 	for _, target := range previous.Targets {
 		record, recordErr := old.Get(target.Source)
 		validKind := target.Kind.Valid()
@@ -251,6 +255,23 @@ func newSourceComparison(b collection.Bundle, previous PreviousImport, matches [
 	}
 	for _, match := range matches {
 		p.matches[match.Source] = match
+	}
+	return p, nil
+}
+
+// comparisonOf starts an unpaired comparison of two snapshots, encoding each
+// record's content token once.
+func comparisonOf(old, current *collection.Snapshot) (*sourceComparison, error) {
+	p := &sourceComparison{old: old, current: current, pairs: map[string]string{}, reverse: map[string]string{}, strong: map[string]bool{}, oldTargets: map[string]PreviousTarget{}, matches: map[string]Match{}, contents: map[*collection.Snapshot]map[string]string{}}
+	for _, snapshot := range []*collection.Snapshot{old, current} {
+		p.contents[snapshot] = make(map[string]string, len(snapshot.Records))
+		for _, r := range snapshot.Records {
+			hash, err := fingerprintHash(r.Ref, []any{r.Kind, r.Label, comparisonRow(r.Raw), r.Fields, r.Date, typedContent(r)})
+			if err != nil {
+				return nil, err
+			}
+			p.contents[snapshot][r.Ref] = r.Kind + "/content/" + hash
+		}
 	}
 	return p, nil
 }
@@ -533,12 +554,10 @@ func (p *sourceComparison) token(s *collection.Snapshot, ref string) string {
 	if s == p.current && p.pairs[ref] != "" {
 		return p.pairs[ref]
 	}
-	r, _ := s.Get(ref)
-	if r == nil {
-		return "missing/" + ref
+	if content, ok := p.contents[s][ref]; ok {
+		return content
 	}
-	data, _ := json.Marshal([]any{r.Kind, r.Label, comparisonRow(r.Raw), r.Fields, r.Date, typedContent(*r)})
-	return fmt.Sprintf("%s/content/%x", r.Kind, sha256.Sum256(data))
+	return "missing/" + ref
 }
 func (p *sourceComparison) structuralKey(s *collection.Snapshot, r collection.Record) string {
 	owners := []string{}
@@ -557,8 +576,8 @@ func (p *sourceComparison) structuralKey(s *collection.Snapshot, r collection.Re
 	if r.Kind == "event" {
 		label = strings.ToLower(r.Label)
 	}
-	data, _ := json.Marshal([]any{r.Kind, label, owners})
-	return string(data)
+	// Quoting every string keeps this in-memory grouping key unambiguous.
+	return fmt.Sprintf("%q", []any{r.Kind, label, owners})
 }
 func (p *sourceComparison) candidate(r collection.Record) ComparisonCandidate {
 	return ComparisonCandidate{Source: r.Ref, Label: r.Label, Handle: p.oldTargets[r.Ref].Handle}
@@ -572,7 +591,10 @@ func (p *sourceComparison) content(s *collection.Snapshot, r collection.Record) 
 		}
 	}
 	for _, link := range slices.Concat(incoming, s.Outgoing(r.Ref)) {
-		data, _ := json.Marshal([]any{p.token(s, link.From), link.Kind, p.token(s, link.To), linkMetadata(link)})
+		data, err := json.Marshal([]any{p.token(s, link.From), link.Kind, p.token(s, link.To), linkMetadata(link)})
+		if err != nil {
+			return nil, fmt.Errorf("encode link from %s to %s: %w", link.From, link.To, err)
+		}
 		links = append(links, string(data))
 	}
 	slices.Sort(links)

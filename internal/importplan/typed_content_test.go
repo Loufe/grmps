@@ -87,7 +87,10 @@ func typedLink(s *collection.Snapshot, from, kind string) *collection.Link {
 // ref: its comparison token, compared content and content fingerprint.
 func comparisonViews(t *testing.T, s *collection.Snapshot, ref string) (string, resource.Object, string) {
 	t.Helper()
-	var p sourceComparison
+	p, err := comparisonOf(s, s)
+	if err != nil {
+		t.Fatal(err)
+	}
 	r, err := s.Get(ref)
 	if err != nil {
 		t.Fatal(err)
