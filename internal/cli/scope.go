@@ -88,8 +88,12 @@ const (
 
 // pathArgument completes the positional argument at position with complete
 // and marks it as a local path cmd reads, which a remote run names only
-// inside its folder.
+// inside its folder. checkRemote confines only one path argument, so a second
+// panics rather than going unconfined.
 func pathArgument(cmd *cobra.Command, position int, complete cobra.CompletionFunc) *cobra.Command {
+	if _, marked := cmd.Annotations[pathArgumentAnnotation]; marked {
+		panic(fmt.Sprintf("%s has a path argument already", cmd.Name()))
+	}
 	cmd.ValidArgsFunction = completeArg(position, complete)
 	if cmd.Annotations == nil {
 		cmd.Annotations = map[string]string{}
@@ -162,14 +166,19 @@ func requiresFlag(cmd *cobra.Command, annotation string) bool {
 	return required
 }
 
-// remoteRun carries a remote run's scope to the @FILE readers.
-type remoteRun struct{}
+// runScope carries the run's scope to the @FILE readers. Run sets it before
+// Cobra parses anything, so every hook, validator and handler sees it.
+type runScope struct{}
 
 // localFile returns the path an @FILE input names: unchanged at a terminal
-// and inside the folder in a remote run.
+// and inside the folder in a remote run. A context that carries no scope
+// reads nothing, so a reader Run did not start cannot escape the folder.
 func localFile(ctx context.Context, path string) (string, error) {
-	scope, remote := ctx.Value(remoteRun{}).(Scope)
-	if !remote {
+	scope, known := ctx.Value(runScope{}).(Scope)
+	if !known {
+		return "", errors.New("@FILE read outside a command run, which sets the folder it may name")
+	}
+	if !scope.Remote {
 		return path, nil
 	}
 	return scope.inFolder("@FILE", path, "; give the value inline or as @- on standard input")
@@ -228,11 +237,7 @@ func (a *app) checkRemote(cmd *cobra.Command, args []string) error {
 			return nil
 		})
 	}
-	if failure != nil {
-		return failure
-	}
-	cmd.SetContext(context.WithValue(cmd.Context(), remoteRun{}, scope))
-	return nil
+	return failure
 }
 
 // inFolder returns path, which name gave, as an absolute path inside the

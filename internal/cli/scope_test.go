@@ -10,6 +10,7 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
+	"github.com/spf13/cobra"
 )
 
 // executeScoped runs a command line as execute does, under scope.
@@ -225,6 +226,25 @@ func TestScopeFolderHoldsEveryPathARemoteRunNames(t *testing.T) {
 	if data, err := os.ReadFile(outside); err != nil || string(data) != "I0001\n" {
 		t.Errorf("the file outside the folder changed: %q, %v", data, err)
 	}
+}
+
+// A command reaches localFile only through Run, which always sets a scope.
+func TestLocalFileReadsNothingOutsideARun(t *testing.T) {
+	t.Parallel()
+	if path, err := localFile(t.Context(), "refs.txt"); err == nil {
+		t.Fatalf("a context without a scope named %q", path)
+	}
+}
+
+func TestPathArgumentRefusesASecondPosition(t *testing.T) {
+	t.Parallel()
+	cmd := pathArgument(&cobra.Command{Use: "synthetic"}, 0, completeFile)
+	defer func() {
+		if recover() == nil {
+			t.Fatal("a second path argument was accepted")
+		}
+	}()
+	pathArgument(cmd, 1, completeFile)
 }
 
 func TestScopeFolderRefusesLinksThatLeaveIt(t *testing.T) {
