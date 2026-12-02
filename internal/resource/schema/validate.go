@@ -3,7 +3,6 @@ package schema
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/Loufe/grmps/internal/output"
 	"maps"
 	"slices"
 	"strconv"
@@ -11,10 +10,8 @@ import (
 
 	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/nativecode"
 )
-
-// ConfidenceNames lists native Citation confidence codes 0-4 in order.
-var ConfidenceNames = []string{"very low", "low", "normal", "high", "very high"}
 
 // ValidatePatch validates fields supplied by a caller, never an untouched
 // stored record, in a patch already normalized to decoded JSON values.
@@ -169,11 +166,11 @@ func IntegerLimit(t Kind, path string) (int64, bool) {
 func ReadableInteger(kind Kind, path, text string) (json.Number, bool) {
 	text = strings.ToLower(strings.TrimSpace(text))
 	if kind.Name == "people" && path == "gender" {
-		code := slices.Index(output.GenderNames, text)
+		code := slices.Index(nativecode.GenderNames, text)
 		return json.Number(strconv.Itoa(code)), code >= 0
 	}
 	if kind.Name == "citations" && path == "confidence" {
-		for i, value := range ConfidenceNames {
+		for i, value := range nativecode.ConfidenceNames {
 			if value == text {
 				return json.Number(strconv.Itoa(i)), true
 			}

@@ -29,6 +29,7 @@ A row covers the packages under its path unless they have their own row: `intern
 | `internal/audit` | Evidence quality, review dispositions and duplicate identities |
 | `internal/audit/repair` | Reviewed audit finding tasks and mechanical repairs, rechecked by a fresh audit |
 | `internal/dates` | Native date parsing, calendars, intervals and anniversary date selection |
+| `internal/nativecode` | Gramps native type values and code tables (gender, citation confidence, event role), shared by validation, record summaries and text output |
 | `internal/gedcomdate` | GEDCOM date parsing into calendar, era, written year and precision components |
 | `internal/identity` | Provider identifiers and text comparison keys shared by collection adapters and live records |
 | `internal/planmodel` | Shared reconciliation inputs, saved plan/recovery model and review metadata |

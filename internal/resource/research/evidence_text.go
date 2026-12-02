@@ -3,14 +3,15 @@ package research
 import (
 	"io"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
 func (v RepositoryView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line(output.TypeName(v.GrampsID), output.TypeName(v.Name))
-	p.Fields(output.Field("Type", output.TypeName(v.Type)))
+	p.Line(nativecode.TypeName(v.GrampsID), nativecode.TypeName(v.Name))
+	p.Fields(output.Field("Type", nativecode.TypeName(v.Type)))
 	repositoryURLs(p, resource.List(v.URLs))
 	locationRows(p, "Addresses", resource.List(v.Addresses))
 	return p.Err()
@@ -25,14 +26,14 @@ func locationRows(p *output.Layout, label string, records []resource.Object) {
 func repositoryURLs(p *output.Layout, links []resource.Object) {
 	if len(links) > 0 {
 		rowsOf(p, "URLs", links, []string{"URL", "Description", "Type"}, func(link resource.Object) []string {
-			return []string{link.Str("path"), link.Str("desc"), output.TypeName(link["type"])}
+			return []string{link.Str("path"), link.Str("desc"), nativecode.TypeName(link["type"])}
 		})
 	}
 }
 
 func (v SourceView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Block(joined(" ", output.TypeName(v.GrampsID), output.TypeName(v.Title)))
+	p.Block(joined(" ", nativecode.TypeName(v.GrampsID), nativecode.TypeName(v.Title)))
 	p.Fields(output.Field("Author", v.Author), output.Field("Publication", v.Publication), output.Field("Abbreviation", v.Abbreviation))
 	if len(v.Repositories) > 0 {
 		repositoryLocations(p, v.Repositories)
@@ -44,7 +45,7 @@ func (v SourceView) WriteText(w io.Writer) error {
 func repositoryLocations(p *output.Layout, locations []RepositoryLocation) {
 	rowsOf(p, "Repositories", locations, []string{"ID", "Repository", "Call number", "Medium"}, func(location RepositoryLocation) []string {
 		repo := location.Repository
-		return []string{output.TypeName(repo.GrampsID), output.TypeName(repo.Name), output.TypeName(location.CallNumber), output.TypeName(location.Medium)}
+		return []string{nativecode.TypeName(repo.GrampsID), nativecode.TypeName(repo.Name), nativecode.TypeName(location.CallNumber), nativecode.TypeName(location.Medium)}
 	})
 }
 
@@ -94,7 +95,7 @@ func citationLocations(p *output.Layout, citation resource.Object) {
 func citationRow(citation resource.Object) []string {
 	sourceName := citation.Str("source")
 	if source, ok := citation["source"].(*SourceView); ok && source != nil {
-		sourceName = joined(" ", output.TypeName(source.GrampsID), output.TypeName(source.Title), output.TypeName(source.Publication))
+		sourceName = joined(" ", nativecode.TypeName(source.GrampsID), nativecode.TypeName(source.Title), nativecode.TypeName(source.Publication))
 	}
 	return []string{citation.Str("gramps_id"), citation.Str("page"), citation.Str("date"), citation.Str("confidence"), sourceName}
 }

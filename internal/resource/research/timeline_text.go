@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -53,7 +54,7 @@ func (v Timeline) writeText(p *output.Layout, more string) {
 			p.Linef("Event %s:", id)
 			p.Indent(func(p *output.Layout) {
 				rowsOf(p, "Context", event.Contexts, []string{"Record", "Title", "Role", "Primary vital"}, func(c TimelineContext) []string {
-					return []string{c.TextLabel(), output.TypeName(c.Title), output.EventRole(c.Role), c.Primary}
+					return []string{c.TextLabel(), nativecode.TypeName(c.Title), nativecode.EventRole(c.Role), c.Primary}
 				})
 				writeAnnotations(p, event.Annotations)
 			})

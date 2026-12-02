@@ -3,6 +3,7 @@ package resource
 import (
 	"strings"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 )
 
@@ -24,7 +25,7 @@ func NoteExcerpts(p *output.Layout, notes Listing[NoteExcerpt], more string) {
 		if note.Truncated && !strings.HasSuffix(text, "…") {
 			text += "…"
 		}
-		return []string{note.GrampsID, output.TypeName(note.Type), text}
+		return []string{note.GrampsID, nativecode.TypeName(note.Type), text}
 	})
 }
 

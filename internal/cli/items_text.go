@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -21,18 +22,18 @@ func (r itemListing) WriteText(w io.Writer) error {
 }
 
 func itemText(list string, item resource.Object) (label, kind string) {
-	kind = output.TypeName(item["type"])
+	kind = nativecode.TypeName(item["type"])
 	switch list {
 	case "alternate_names":
 		return resource.NameText(item), kind
 	case "surname_list":
-		return itemFields(item, " ", "prefix", "surname"), output.TypeName(item["origintype"])
+		return itemFields(item, " ", "prefix", "surname"), nativecode.TypeName(item["origintype"])
 	case "urls":
 		return itemFields(item, " — ", "path", "desc"), kind
 	case "address_list", "alt_loc":
 		return resource.AddressLabel(item), kind
 	case "reporef_list":
-		return item.Str("call_number"), output.TypeName(item["media_type"])
+		return item.Str("call_number"), nativecode.TypeName(item["media_type"])
 	default:
 		return item.Str("value"), kind
 	}

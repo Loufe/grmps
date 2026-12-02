@@ -5,6 +5,7 @@ import (
 	"io"
 	"strconv"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -41,14 +42,14 @@ func (v PersonReview) WriteText(w io.Writer) error {
 func (v PersonReview) vitalDate(which string) string {
 	for _, e := range v.Events {
 		if e.Owner == v.Summary.Str("gramps_id") && e.Primary == which {
-			return output.TypeName(e.Date)
+			return nativecode.TypeName(e.Date)
 		}
 	}
 	return ""
 }
 
 func reviewNameRow(name nameRow) []string {
-	kind := output.TypeName(name.Type)
+	kind := nativecode.TypeName(name.Type)
 	if name.Primary {
 		if kind == "" {
 			kind = "Primary"
@@ -56,11 +57,11 @@ func reviewNameRow(name nameRow) []string {
 			kind += " (primary)"
 		}
 	}
-	return []string{name.Name, kind, output.TypeName(name.Nickname), strconv.Itoa(name.Citations), strconv.Itoa(name.Notes)}
+	return []string{name.Name, kind, nativecode.TypeName(name.Nickname), strconv.Itoa(name.Citations), strconv.Itoa(name.Notes)}
 }
 
 func reviewEventRow(event eventRow) []string {
-	name, description := output.TypeName(event.Type), output.TypeName(event.Description)
+	name, description := nativecode.TypeName(event.Type), nativecode.TypeName(event.Description)
 	switch {
 	case name == "":
 		name = description
@@ -71,7 +72,7 @@ func reviewEventRow(event eventRow) []string {
 	if event.ReferenceCitations > 0 {
 		citations = fmt.Sprintf("%d (%d event, %d participation)", event.CitationCount, event.Citations, event.ReferenceCitations)
 	}
-	return []string{event.GrampsID, name, output.TypeName(event.Date), event.Place, event.Owner, output.EventRole(event.Role),
+	return []string{event.GrampsID, name, nativecode.TypeName(event.Date), event.Place, event.Owner, nativecode.EventRole(event.Role),
 		event.Primary, citations, strconv.Itoa(event.Notes)}
 }
 
@@ -83,12 +84,12 @@ func reviewFamilyRow(family familyRow) []string {
 		mother = parentRelationship(mother, ref.MotherRelationship)
 		childCitations = strconv.Itoa(ref.ChildReferenceCitations)
 	}
-	return []string{family.GrampsID, family.Relation, output.TypeName(family.Relationship), father, mother,
+	return []string{family.GrampsID, family.Relation, nativecode.TypeName(family.Relationship), father, mother,
 		strconv.Itoa(family.Children), strconv.Itoa(family.Citations), childCitations}
 }
 
 func parentRelationship(parent string, relationship any) string {
-	if kind := output.TypeName(relationship); parent != "" && kind != "" {
+	if kind := nativecode.TypeName(relationship); parent != "" && kind != "" {
 		return parent + " (" + kind + ")"
 	}
 	return parent

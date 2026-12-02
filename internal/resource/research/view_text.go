@@ -4,13 +4,14 @@ import (
 	"io"
 	"strings"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
 func (v NoteView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line(output.TypeName(v.GrampsID), output.TypeName(v.Type))
+	p.Line(nativecode.TypeName(v.GrampsID), nativecode.TypeName(v.Type))
 	p.Fields(output.Field("Private", privateLabel(v.Private)))
 	p.Block(v.Text)
 	return p.Err()
@@ -18,8 +19,8 @@ func (v NoteView) WriteText(w io.Writer) error {
 
 func (v TagView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line(output.TypeName(v.Name))
-	p.Fields(output.Field("Color", output.TypeName(v.Color)), output.Field("Priority", v.Priority))
+	p.Line(nativecode.TypeName(v.Name))
+	p.Fields(output.Field("Color", nativecode.TypeName(v.Color)), output.Field("Priority", v.Priority))
 	return p.Err()
 }
 
@@ -66,11 +67,11 @@ func originalURLs(summary resource.Object) []string {
 func placeLabel(value any) string {
 	switch value := value.(type) {
 	case PlaceLabel:
-		return joined(" ", output.TypeName(value.GrampsID), value.Name)
+		return joined(" ", nativecode.TypeName(value.GrampsID), value.Name)
 	case resource.Object:
 		return resource.PersonLabel(value)
 	default:
-		return output.TypeName(value)
+		return nativecode.TypeName(value)
 	}
 }
 

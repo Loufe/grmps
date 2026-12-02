@@ -5,6 +5,7 @@ import (
 	"io"
 	"strconv"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -35,7 +36,7 @@ func (r nameGroupCatalog) WriteText(w io.Writer) error {
 func (r personNames) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	primary, _ := r.PrimaryName.(map[string]any)
-	p.Line(output.TypeName(r.GrampsID), resource.NameText(primary))
+	p.Line(nativecode.TypeName(r.GrampsID), resource.NameText(primary))
 	alternate := resource.List(r.AlternateNames)
 	rows := make([][]string, 0, len(alternate)+1)
 	if primary != nil {
@@ -55,5 +56,5 @@ func personNameRow(selector string, name resource.Object) []string {
 	if format == "0" {
 		format = "0 (default)"
 	}
-	return []string{selector, resource.NameText(name), output.TypeName(name["type"]), name.Str("nick"), format, name.Str("group_as")}
+	return []string{selector, resource.NameText(name), nativecode.TypeName(name["type"]), name.Str("nick"), format, name.Str("group_as")}
 }

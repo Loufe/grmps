@@ -15,6 +15,7 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/identity"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -95,7 +96,7 @@ type MatchOptions struct{ CreateUnmatched, DeferBoundaries, IncludeOppositeSex b
 // addCandidate records a person candidate's native sex. Opposite-sex
 // candidates are only counted unless shown.
 func (m *Match) addCandidate(c Candidate, person resource.Object, sex string, showOppositeSex bool) {
-	c.Sex = resource.GenderName(person.Str("gender"))
+	c.Sex = nativecode.Gender(person.Str("gender"))
 	if sexConflict(sex, c.Sex) {
 		if !showOppositeSex {
 			m.HiddenOppositeSex++
@@ -123,7 +124,7 @@ func identityConflicts(hints personHints, owner resource.Object) []string {
 	if compared && !agrees {
 		conflicts = append(conflicts, "name differs")
 	}
-	if sexConflict(hints.sex, resource.GenderName(owner.Str("gender"))) {
+	if sexConflict(hints.sex, nativecode.Gender(owner.Str("gender"))) {
 		conflicts = append(conflicts, "sex differs")
 	}
 	return conflicts
@@ -456,7 +457,7 @@ func (rm recordMatcher) match(r collection.Record) (Match, error) {
 				identityConflict = identityConflicts(rm.hints[r.Ref], owner)
 			}
 			if len(identityConflict) > 0 {
-				entry.Candidates = []Candidate{{Handle: owner.Str("handle"), GrampsID: owner.Str("gramps_id"), Name: resource.NameText(owner.Obj("primary_name")), Sex: resource.GenderName(owner.Str("gender")), Reasons: []string{"external identity agrees"}, Conflicts: identityConflict}}
+				entry.Candidates = []Candidate{{Handle: owner.Str("handle"), GrampsID: owner.Str("gramps_id"), Name: resource.NameText(owner.Obj("primary_name")), Sex: nativecode.Gender(owner.Str("gender")), Reasons: []string{"external identity agrees"}, Conflicts: identityConflict}}
 			}
 			handles[owner.Str("handle")] = true
 		}

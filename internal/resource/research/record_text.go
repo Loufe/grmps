@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -44,7 +45,7 @@ func placeFields(p *output.Layout, s resource.Object) {
 	if s.Str("name") == local {
 		local = ""
 	}
-	p.Fields(output.Field("Type", output.TypeName(s["type"])), output.Field("Local name", local),
+	p.Fields(output.Field("Type", nativecode.TypeName(s["type"])), output.Field("Local name", local),
 		output.Field("Latitude", s.Str("latitude")), output.Field("Longitude", s.Str("longitude")))
 	if names := resource.List(s["alternate_names"]); len(names) > 0 {
 		rowsOf(p, "Alternate names", names, []string{"Name", "Language", "Date"}, func(n resource.Object) []string {
@@ -158,7 +159,7 @@ func referrerRow(owner Referrer) []string {
 
 func (ref ReferenceLink) eventRole() string {
 	metadata, _ := ref.Metadata.(map[string]any)
-	return output.EventRole(metadata["role"])
+	return nativecode.EventRole(metadata["role"])
 }
 
 func (owner Referrer) hasDetails() bool {
