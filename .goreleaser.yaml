@@ -12,7 +12,8 @@ metadata:
   mod_timestamp: '{{ .CommitTimestamp }}'
 
 builds:
-  - id: grmps
+  - &build
+    id: grmps
     main: ./cmd/grmps
     binary: grmps
     env:
@@ -25,6 +26,13 @@ builds:
     ldflags:
       - -X main.version=v{{ .Version }}
     mod_timestamp: '{{ .CommitTimestamp }}'
+  # The Codex plugin's Windows launcher goes only into its desktop bundle.
+  - <<: *build
+    id: grmps-codex
+    main: ./cmd/grmps-codex
+    binary: grmps-codex
+    goos: [windows]
+    goarch: [amd64]
 
 # The Claude Desktop extension selects a binary by OS only, so macOS gets one for both architectures.
 universal_binaries:

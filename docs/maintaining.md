@@ -45,18 +45,18 @@ Measure snapshot pagination against a disposable native server with `GRMPS_PERFO
 make dist
 ```
 
-[GoReleaser](https://goreleaser.com) builds snapshot archives from `.goreleaser.yaml` into `dist/` without publishing: Linux, macOS and Windows on amd64 and arm64, with `CGO_ENABLED=0`, tar.gz for Linux/macOS and ZIP for Windows, and SHA-256 hashes in `checksums.txt`. Each archive contains the binary, license, third-party notices, README, the usage and design documents, and the command reference that GoReleaser generates before packing. File timestamps come from the commit, so rebuilding a commit gives identical archives. The Makefile pins the GoReleaser version and runs it with `go run`, so the main `go.mod` gains no dependencies.
+[GoReleaser](https://goreleaser.com) builds snapshot archives from `.goreleaser.yaml` into `dist/` without publishing: Linux, macOS and Windows on amd64 and arm64, with `CGO_ENABLED=0`, tar.gz for Linux/macOS and ZIP for Windows, and SHA-256 hashes in `checksums.txt`. Each archive contains the binary, license, third-party notices, README, the usage and design documents, and the command reference that GoReleaser generates before packing. File timestamps come from the commit, so rebuilding a commit with the same Go toolchain gives identical archives. The Makefile holds the only GoReleaser pin and runs it with `go run`, so the main `go.mod` gains no dependencies.
 
-`make dist` then runs `make bundle`. The packer uses the GoReleaser binaries, includes the license and notices, and adds each bundle's SHA-256 to `checksums.txt`. Entry times come from the release binaries, so the bundles are reproducible.
+`make dist` then runs `make bundle`. The packer uses the GoReleaser binaries, includes the license and notices, and adds each bundle's SHA-256 to `checksums.txt`. Entry times come from the release binaries, so the bundles are reproducible with the same Go toolchain and Python zlib build. `scripts/check-dist.sh dist` verifies the result on Linux amd64; the checks workflow runs it after a snapshot `make dist`.
 
 - The Claude Desktop `grmps_v<version>.mcpb` uses `scripts/mcpb-manifest.json` and the macOS universal and Windows amd64 binaries. The binaries are unsigned. Install a snapshot in Claude Desktop on macOS and Windows before releasing a manifest change.
-- The Windows x64 Codex `grmps_v<version>_codex_windows_amd64.zip` uses `scripts/codex/`, the released Windows amd64 CLI and a launcher built by `make bundle`. Before releasing a change to setup, import a snapshot in Codex desktop on Windows and confirm sign-in and a read through the plugin.
+- The Windows x64 Codex `grmps_v<version>_codex_windows_amd64.zip` uses `scripts/codex/`, the released Windows amd64 CLI and the `grmps-codex` launcher GoReleaser builds. Before releasing a change to setup, import a snapshot in Codex desktop on Windows and confirm sign-in and a read through the plugin.
 
 Run `make check` and build on native Linux, macOS and Windows before distributing their binaries. Cross-compilation verifies compilation; native tests verify locks and session storage. Building archives does not publish a release.
 
 ## GitHub releases
 
-1. Push a version tag such as `v0.1.0`. The release workflow runs the checks workflow, then GoReleaser with the same configuration builds the six standalone archives and `make bundle` packs both desktop bundles.
-2. The workflow verifies `checksums.txt`, runs the packaged Linux amd64 command, checks the desktop bundles' manifest versions and files, attests the archives and bundles when the repository is public, and publishes a GitHub release with the assets, checksums and generated notes. Tags containing a hyphen publish as prereleases.
+1. Push a version tag on `main` such as `v0.1.0`. The release workflow runs the checks workflow, then a read-only job refuses a commit outside `main`, runs `make dist` for the tag without restored caches and verifies the assets with `scripts/check-dist.sh`.
+2. A separate publishing job downloads the assets, attests them when the repository is public, and publishes a GitHub release with the assets, checksums and generated notes. Tags containing a hyphen publish as prereleases.
 
 The release goes to the repository running the workflow; no owner name is configured in it.

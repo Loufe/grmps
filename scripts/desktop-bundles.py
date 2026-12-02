@@ -10,8 +10,10 @@ import zipfile
 
 SCRIPTS = Path(__file__).resolve().parent
 ROOT = SCRIPTS.parent
-WINDOWS = ("windows", "amd64")
-MACOS = ("darwin", "all")  # Claude's platform overrides select by OS alone.
+# GoReleaser build ID and platform of each bundled binary.
+WINDOWS = ("grmps", "windows", "amd64")
+MACOS = ("grmps-universal", "darwin", "all")  # Claude's platform overrides select by OS alone.
+LAUNCHER = ("grmps-codex", "windows", "amd64")
 DOCUMENTS = ["LICENSE", "THIRD_PARTY_NOTICES"]
 
 
@@ -19,15 +21,22 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def cli_binaries(dist):
+def source_manifest(path):
+    manifest = read_json(path)
+    if "version" in manifest:
+        sys.exit(f"bundles: {path.relative_to(ROOT)} sets version; the release version is added when packing")
+    return manifest
+
+
+def release_binaries(dist):
     found = {}
     for artifact in read_json(dist / "artifacts.json"):
-        platform = (artifact.get("goos"), artifact.get("goarch"))
-        if artifact.get("type") == "Binary" and platform in (WINDOWS, MACOS):
-            if platform in found:
-                sys.exit(f"bundles: more than one {'/'.join(platform)} binary in artifacts.json")
-            found[platform] = Path(artifact["path"])
-    missing = sorted("/".join(platform) for platform in (WINDOWS, MACOS) if platform not in found)
+        key = (artifact.get("extra", {}).get("ID"), artifact.get("goos"), artifact.get("goarch"))
+        if artifact.get("type") == "Binary" and key in (WINDOWS, MACOS, LAUNCHER):
+            if key in found:
+                sys.exit(f"bundles: more than one {'/'.join(key)} binary in artifacts.json")
+            found[key] = Path(artifact["path"])
+    missing = sorted("/".join(key) for key in (WINDOWS, MACOS, LAUNCHER) if key not in found)
     if missing:
         sys.exit(f"bundles: artifacts.json has no binary for {', '.join(missing)}")
     return found
@@ -53,7 +62,7 @@ def write_bundle(path, manifest_path, manifest, binaries, documents, stamp_sourc
 
 
 def pack_claude(dist, version, binaries, documents):
-    manifest = read_json(SCRIPTS / "mcpb-manifest.json")
+    manifest = source_manifest(SCRIPTS / "mcpb-manifest.json")
     manifest = {**{k: manifest[k] for k in ("manifest_version", "name")}, "version": version, **manifest}
     files = {"server/grmps": binaries[MACOS], "server/grmps.exe": binaries[WINDOWS]}
     config = manifest["server"]["mcp_config"]
@@ -66,18 +75,20 @@ def pack_claude(dist, version, binaries, documents):
     return path
 
 
-def pack_codex(dist, version, windows, documents):
+def pack_codex(dist, version, binaries, documents):
     source = SCRIPTS / "codex"
     manifest_path = ".codex-plugin/plugin.json"
-    manifest = {**read_json(source / manifest_path), "version": version}
-    files = {"bin/grmps.exe": windows, "bin/grmps-codex.exe": dist / "grmps-codex.exe"}
+    manifest = {**source_manifest(source / manifest_path), "version": version}
+    files = {"bin/grmps.exe": binaries[WINDOWS], "bin/grmps-codex.exe": binaries[LAUNCHER]}
+    skills = sorted(path for path in (source / manifest["skills"]).rglob("*") if path.is_file())
     documents = {
         **documents,
-        **{manifest[key].removeprefix("./"): source / manifest[key] for key in ("mcpServers", "onboardingSkill")},
-        "assets/logo.svg": ROOT / "docs/logo.svg",
+        manifest["mcpServers"].removeprefix("./"): source / manifest["mcpServers"],
+        **{path.relative_to(source).as_posix(): path for path in skills},
+        **{manifest["interface"][key].removeprefix("./"): ROOT / "docs/logo.svg" for key in ("composerIcon", "logo")},
     }
     path = dist / f"grmps_v{version}_codex_windows_amd64.zip"
-    write_bundle(path, manifest_path, manifest, files, documents, windows)
+    write_bundle(path, manifest_path, manifest, files, documents, binaries[WINDOWS])
     return path
 
 
@@ -97,9 +108,9 @@ def main():
     # Artifact paths in artifacts.json are relative to the directory GoReleaser ran in; run from there.
     dist = Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
     version = read_json(dist / "metadata.json")["version"]
-    binaries = cli_binaries(dist)
+    binaries = release_binaries(dist)
     documents = {name: ROOT / name for name in DOCUMENTS}
-    bundles = (pack_claude(dist, version, binaries, documents), pack_codex(dist, version, binaries[WINDOWS], documents))
+    bundles = (pack_claude(dist, version, binaries, documents), pack_codex(dist, version, binaries, documents))
     write_checksums(dist, bundles)
 
 
