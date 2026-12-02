@@ -67,9 +67,16 @@ func BookmarkTarget(ctx context.Context, client *gramps.Client, kind resource.Ty
 	return record.Str("handle"), record, nil
 }
 
+// BookmarkEntry is a bookmarked record's summary, marked dangling when the
+// record no longer exists.
+type BookmarkEntry struct {
+	Summary resource.Object `json:",embed"`
+	title   string
+}
+
 // BookmarkView resolves ordered bookmark handles to record summaries. A handle
 // whose record no longer exists stays in place as a dangling entry.
-func BookmarkView(ctx context.Context, client *gramps.Client, kind resource.Type, handles []string) ([]resource.Object, []string, error) {
+func BookmarkView(ctx context.Context, client *gramps.Client, kind resource.Type, handles []string) ([]BookmarkEntry, []string, error) {
 	query := url.Values{"keys": {kind.Summary().Keys}}
 	if kind.Summary().Profile {
 		query.Set("profile", "self")
@@ -78,11 +85,11 @@ func BookmarkView(ctx context.Context, client *gramps.Client, kind resource.Type
 	if err != nil {
 		return nil, nil, err
 	}
-	view, dangling := []resource.Object{}, []string{}
+	view, dangling := []BookmarkEntry{}, []string{}
 	for _, handle := range handles {
 		record := records[handle]
 		if record == nil {
-			view = append(view, resource.Object{"handle": handle, "dangling": true})
+			view = append(view, BookmarkEntry{Summary: resource.Object{"handle": handle, "dangling": true}})
 			if !slices.Contains(dangling, handle) {
 				dangling = append(dangling, handle)
 			}
@@ -90,7 +97,7 @@ func BookmarkView(ctx context.Context, client *gramps.Client, kind resource.Type
 		}
 		entry := kind.Summary().Of(record)
 		entry["dangling"] = false
-		view = append(view, entry)
+		view = append(view, BookmarkEntry{Summary: entry, title: kind.Title(record)})
 	}
 	return view, dangling, nil
 }
@@ -172,10 +179,10 @@ const bookmarkStorage = "native tree bookmarks"
 // BookmarkNamespace is one namespace's bookmarks in order, as record summaries
 // or dangling handles, and the handles whose records no longer exist.
 type BookmarkNamespace struct {
-	Namespace string            `json:"namespace"`
-	Bookmarks []resource.Object `json:"bookmarks"`
-	Count     int               `json:"count"`
-	Dangling  []string          `json:"dangling"`
+	Namespace string          `json:"namespace"`
+	Bookmarks []BookmarkEntry `json:"bookmarks"`
+	Count     int             `json:"count"`
+	Dangling  []string        `json:"dangling"`
 }
 
 // BookmarkListing is the tree bookmarks of one namespace, or of every

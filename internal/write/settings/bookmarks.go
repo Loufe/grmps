@@ -92,7 +92,8 @@ type bookmarkPreview struct {
 
 func (v bookmarkPreview) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line(v.Record.Str("gramps_id"), v.Record.Str("name"))
+	kind, _ := resource.Find(v.Namespace)
+	p.Line(v.Record.Str("gramps_id"), kind.Title(v.Record))
 	p.Fields(output.Field("Bookmark action", v.Action), output.Field("Namespace", v.Namespace), output.Field("Changes planned", v.Changed))
 	renderBookmarkCounts(p, v.Before, v.After)
 	v.RenderText(p)
@@ -237,12 +238,12 @@ func prepareBookmarkImport(ctx context.Context, client *gramps.Client, input Boo
 		}
 		added, after := []resource.Object{}, slices.Clone(native)
 		for _, entry := range view {
-			if entry["dangling"] == true {
+			if entry.Summary["dangling"] == true {
 				continue
 			}
-			added = append(added, entry)
-			after = append(after, entry.Str("handle"))
-			plan.Additions = append(plan.Additions, bookmarkAddition{kind.Name, entry.Str("handle")})
+			added = append(added, entry.Summary)
+			after = append(after, entry.Summary.Str("handle"))
+			plan.Additions = append(plan.Additions, bookmarkAddition{kind.Name, entry.Summary.Str("handle")})
 		}
 		values := []any{}
 		for _, handle := range after {

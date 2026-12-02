@@ -70,7 +70,7 @@ func TestExpandedResearchViewsPreserveReferencesProvenanceAndBoundaries(t *testi
 
 func assertExpandedResearchText(t *testing.T, base []string) {
 	t.Helper()
-	event := assertViewText(t, base, []string{"events", "show", "E1"}, []string{"E1 Birth Claim", "1880",
+	event := assertViewText(t, base, []string{"events", "show", "E1"}, []string{"E1 Birth 1880 Claim",
 		"Participants (2)", "I2", "Primary", "Evidence context", "O1", "Links (2)", "https://example.org/page/42", "https://example.org/register"})
 	if witness, note, clergy := strings.Index(event, "1. Witness"), strings.Index(event, "Witness participation note"), strings.Index(event, "2. Clergy"); witness < 0 || witness >= note || note >= clergy {
 		t.Errorf("participation note is missing or belongs to the wrong role:\n%s", event)

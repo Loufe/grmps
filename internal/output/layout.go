@@ -209,6 +209,17 @@ func Escape(s string) string {
 
 func Date(value map[string]any) string { return dates.DateText(value) }
 
+// Join joins the non-empty parts with sep.
+func Join(sep string, parts ...string) string {
+	var present []string
+	for _, part := range parts {
+		if part != "" {
+			present = append(present, part)
+		}
+	}
+	return strings.Join(present, sep)
+}
+
 // Incomplete describes a bounded list and the flag that continues it.
 func Incomplete(count int, total *int, more string) string {
 	n := fmt.Sprint(count)

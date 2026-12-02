@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"strconv"
-	"strings"
 
 	"github.com/Loufe/grmps/internal/job"
 	"github.com/Loufe/grmps/internal/output"
@@ -116,20 +115,10 @@ func (r SyncChangeList) WriteText(w io.Writer) error {
 
 func (r BookmarkState) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line(bookmarkLabel(r.Record))
+	kind, _ := resource.Find(r.Namespace)
+	p.Line(r.Record.Str("gramps_id"), kind.Title(r.Record))
 	p.Fields(output.Field("Namespace", r.Namespace), output.Field("Bookmarked", r.Bookmarked), output.Field("Record exists", r.RecordExists))
 	return p.Err()
-}
-
-func bookmarkLabel(record resource.Object) string {
-	parts := []string{record.Str("gramps_id")}
-	for _, key := range []string{"name", "title", "description", "page"} {
-		if value := record.Str(key); value != "" {
-			parts = append(parts, value)
-			break
-		}
-	}
-	return strings.TrimSpace(strings.Join(parts, " "))
 }
 
 func (r BookmarkListing) WriteText(w io.Writer) error {
@@ -148,8 +137,8 @@ func (r BookmarkListing) WriteText(w io.Writer) error {
 
 func renderBookmarks(p *output.Layout, r BookmarkNamespace) {
 	p.Section(r.Namespace, r.Count, func(p *output.Layout) {
-		for _, record := range r.Bookmarks {
-			p.Line(bookmarkLabel(record))
+		for _, entry := range r.Bookmarks {
+			p.Line(entry.Summary.Str("gramps_id"), entry.title)
 		}
 		if len(r.Dangling) > 0 {
 			p.Linef("Missing records: %d", len(r.Dangling))

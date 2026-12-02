@@ -51,11 +51,12 @@ type MutationInput struct {
 	DryRun                              bool
 }
 
-// MutationResult carries the planned/current record and execution data separately
-// from command rendering. Planning does not fill execution receipts. Record
-// keeps the rendered form summaries read; Stored is the written result record
+// MutationResult carries the planned/current record, of type Kind, and execution
+// data separately from command rendering. Planning does not fill execution
+// receipts. Record keeps the rendered form summaries read; Stored is the written result record
 // in the server's native form. Preview is a dry run's document, like Result.Value.
 type MutationResult struct {
+	Kind    resource.Type
 	Diff    []planmodel.RecordDiff
 	Record  resource.Object
 	Stored  resource.Object
@@ -168,7 +169,7 @@ func PlanMutation(ctx context.Context, lookup *resource.Lookup, options Mutation
 func PlanRecord(ctx context.Context, lookup *resource.Lookup, options MutationInput) (MutationPlan, error) {
 	if options.Ref != "" && !options.HasChanges() {
 		record, err := lookup.Find(ctx, options.Kind, options.Ref)
-		return MutationPlan{Result: MutationResult{Record: record}, RecordStep: -1}, err
+		return MutationPlan{Result: MutationResult{Kind: options.Kind, Record: record}, RecordStep: -1}, err
 	}
 	return PlanMutation(ctx, lookup, options)
 }
@@ -215,7 +216,7 @@ func PlanPrepared(ctx context.Context, lookup *resource.Lookup, options Mutation
 		return MutationPlan{}, err
 	}
 	changes := resource.Changes(before, after)
-	plan := MutationPlan{Result: MutationResult{Record: before, Changes: changes}, Steps: []Step{}, RecordStep: -1}
+	plan := MutationPlan{Result: MutationResult{Kind: options.Kind, Record: before, Changes: changes}, Steps: []Step{}, RecordStep: -1}
 	if before == nil {
 		step, err := Create(options.Kind, after)
 		if err != nil {

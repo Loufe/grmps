@@ -37,7 +37,7 @@ func TestBookmarkViewKeepsDanglingHandlesInPlace(t *testing.T) {
 	if err != nil || len(view) != 3 || !reflect.DeepEqual(dangling, []string{"gone"}) {
 		t.Fatal(view, dangling, err)
 	}
-	if view[0]["dangling"] != true || view[2]["dangling"] != true || view[1]["dangling"] != false || view[1].Str("gramps_id") != "I0001" || view[1].Str("name") != "Synthetic, Ada" {
+	if view[0].Summary["dangling"] != true || view[2].Summary["dangling"] != true || view[1].Summary["dangling"] != false || view[1].Summary.Str("gramps_id") != "I0001" || view[1].Summary.Str("name") != "Synthetic, Ada" {
 		t.Fatal("bookmark view lost order or resolution", view)
 	}
 }

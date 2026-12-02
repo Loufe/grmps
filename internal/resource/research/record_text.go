@@ -20,7 +20,7 @@ func (v RecordView) WriteText(w io.Writer) error {
 
 func (v RecordView) writeIdentity(p *output.Layout) {
 	s := v.Summary
-	p.Line(s.Str("gramps_id"), recordTitle(s, v.kind.Singular))
+	p.Line(s.Str("gramps_id"), v.title)
 	p.Fields(output.Field("Private", privateLabel(s["private"])))
 	switch v.kind {
 	case resource.Events:
@@ -41,7 +41,7 @@ func (v RecordView) writeIdentity(p *output.Layout) {
 
 func placeFields(p *output.Layout, s resource.Object) {
 	name := s.Obj("local_name")
-	local := joined(", ", name.Str("value"), name.Str("lang"), output.Date(name.Obj("date")))
+	local := output.Join(", ", name.Str("value"), name.Str("lang"), output.Date(name.Obj("date")))
 	if s.Str("name") == local {
 		local = ""
 	}
@@ -154,7 +154,7 @@ func referrerRow(owner Referrer) []string {
 			roles = append(roles, role)
 		}
 	}
-	return []string{owner.Owner.Str("gramps_id"), recordTitle(owner.Owner, owner.Type), owner.Type, strconv.Itoa(len(owner.References)), joined(", ", roles...)}
+	return []string{owner.Owner.Str("gramps_id"), owner.title, owner.Type, strconv.Itoa(len(owner.References)), output.Join(", ", roles...)}
 }
 
 func (ref ReferenceLink) eventRole() string {

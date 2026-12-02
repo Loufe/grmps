@@ -64,23 +64,11 @@ func renderMutationLinks(p *output.Layout, label string, links []string) {
 	})
 }
 
-func mutationName(record resource.Object) string {
-	if name := resource.NameText(record.Obj("primary_name")); name != "" {
-		return name
-	}
-	for _, key := range []string{"name", "title", "description", "desc", "page"} {
-		if value := record.Str(key); value != "" {
-			return value
-		}
-	}
-	return ""
-}
-
 // summaryOf identifies the record a mutation wrote, with its original URLs.
 func summaryOf(r write.MutationResult) mutationSummary {
 	urls := resource.Object{}
 	resource.AddOriginalURLSummary(urls, r.Record)
-	return mutationSummary{Name: mutationName(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], URLs: urls}
+	return mutationSummary{Name: r.Kind.Title(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], URLs: urls}
 }
 
 // changedSummary identifies the record and lists its changed fields.
@@ -97,7 +85,7 @@ func changedFields(r write.MutationResult) mutationSummary {
 
 // linkedSummary identifies a typed record and the subjects linked to it.
 func linkedSummary(r write.MutationResult) output.Text {
-	return mutationSummary{Name: mutationName(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Type: r.Record["type"], Linked: write.SubjectReferences(r.Linked), linkedRecords: r.Linked}
+	return mutationSummary{Name: r.Kind.Title(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Type: r.Record["type"], Linked: write.SubjectReferences(r.Linked), linkedRecords: r.Linked}
 }
 
 func (a *app) mutationCommand(kind resource.Type, create bool) *cobra.Command {

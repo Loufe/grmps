@@ -43,7 +43,7 @@ func (r MissingMediaReport) WriteText(w io.Writer) error {
 				p.Indent(func(p *output.Layout) {
 					p.Section("Owners", len(owners), func(p *output.Layout) {
 						for _, owner := range owners {
-							p.Line(owner.TextLabel(), cmp.Or(owner.Summary.Str("name"), owner.Summary.Str("title"), owner.displayName), fmt.Sprintf("(%d references)", len(owner.Locations)))
+							p.Line(owner.TextLabel(), owner.title, fmt.Sprintf("(%d references)", len(owner.Locations)))
 						}
 					})
 				})

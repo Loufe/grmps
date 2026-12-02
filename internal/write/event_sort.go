@@ -49,7 +49,7 @@ func (runtime Runtime) SortEvents(ctx context.Context, options EventSort) (Mutat
 	if _, err := resource.SortEventReferences(after, events, options.Descending); err != nil {
 		return MutationResult{}, err
 	}
-	plan := MutationPlan{Result: MutationResult{Record: before, Changes: resource.Changes(before, after)}, Steps: []Step{}, RecordStep: -1}
+	plan := MutationPlan{Result: MutationResult{Kind: options.Kind, Record: before, Changes: resource.Changes(before, after)}, Steps: []Step{}, RecordStep: -1}
 	if len(plan.Result.Changes) > 0 {
 		plan.Steps, plan.RecordStep = []Step{{Type: options.Kind, Before: before, After: after, Ref: options.Ref}}, 0
 		if options.DryRun && options.Kind == resource.People {

@@ -41,11 +41,7 @@ func (r KinshipReport) WriteText(w io.Writer) error {
 func (r NativeTimelineView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	kind, _ := resource.Find(r.AnchorType)
-	anchor := kind.Summary().Of(r.Anchor)
-	if kind == resource.People {
-		anchor = resource.PersonSummary(r.Anchor)
-	}
-	p.Line(anchor.Str("gramps_id"), cmp.Or(anchor.Str("name"), anchor.Str("title"), r.AnchorType))
+	p.Line(r.Anchor.Str("gramps_id"), cmp.Or(kind.Title(r.Anchor), r.AnchorType))
 	p.Fields(output.Field("Date range", r.Dates))
 	r.RenderText(p, "Events", "increase or remove --limit",
 		[]string{"ID", "Event", "Date", "Place", "Person", "Age", "Category", "Description"}, nativeTimelineRow)

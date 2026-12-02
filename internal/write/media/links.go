@@ -164,7 +164,7 @@ func planSavedUpload(ctx context.Context, lookup *resource.Lookup, op planmodel.
 	if err != nil {
 		return mutation, nil, err
 	}
-	mutation = write.MutationPlan{Steps: []write.Step{step}, RecordStep: 0, Result: write.MutationResult{Record: step.After}}
+	mutation = write.MutationPlan{Steps: []write.Step{step}, RecordStep: 0, Result: write.MutationResult{Kind: step.Type, Record: step.After}}
 	file, err := filepath.Abs(op.Upload.File)
 	if err != nil {
 		return mutation, nil, err
