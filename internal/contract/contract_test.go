@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -79,15 +80,31 @@ func open(t *testing.T, rawURL string, timeout time.Duration, tokens *gramps.Tok
 // login opens a client at rawURL that sends a fresh login for username.
 func login(t *testing.T, rawURL string, timeout time.Duration, username, password string) gramps.Writer {
 	t.Helper()
-	anonymous, _, err := gramps.New(gramps.Config{URL: rawURL, Timeout: timeout, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
-	if err != nil {
-		t.Fatal(err)
-	}
-	tokens, err := anonymous.Login(t.Context(), username, password)
+	tokens, err := signIn(t, rawURL, timeout, username, password)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return open(t, rawURL, timeout, &tokens, nil)
+}
+
+// signIn signs in as username at rawURL. The server allows one sign-in a
+// second from an address (api/resources/token.py:184), so a refusal with 429
+// is retried for up to 30 seconds.
+func signIn(t *testing.T, rawURL string, timeout time.Duration, username, password string) (gramps.Tokens, error) {
+	t.Helper()
+	anonymous, _, err := gramps.New(gramps.Config{URL: rawURL, Timeout: timeout, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		tokens, err := anonymous.Login(t.Context(), username, password)
+		var limited *gramps.APIError
+		if !errors.As(err, &limited) || limited.StatusCode != http.StatusTooManyRequests || time.Now().After(deadline) {
+			return tokens, err
+		}
+		time.Sleep(1100 * time.Millisecond)
+	}
 }
 
 // connect opens a client at rawURL that sends the controlling client's
