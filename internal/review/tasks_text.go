@@ -32,5 +32,5 @@ func (desc TaskDescription) writeText(p *output.Layout) {
 }
 
 func taskSubjectRow(subject taskSubject) []string {
-	return []string{subject.Summary.Str("gramps_id"), subject.Summary.Str("type"), subject.title}
+	return []string{subject.GrampsID, subject.Type, subject.title}
 }
