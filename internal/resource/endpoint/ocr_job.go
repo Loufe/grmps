@@ -54,7 +54,9 @@ type OCRResult struct {
 // OCR dispatches recognition once, optionally waits, and verifies that the image
 // original is unchanged before returning text or structured data. A writer
 // implies waiting and receives the exact result instead of including it inline.
-// Errors after dispatch retain any known job ID and last observed state.
+// Errors after dispatch retain any known job ID and last observed state. OCR
+// results do not identify the analysed original (server gap: no read
+// snapshots).
 func OCR(ctx context.Context, client *gramps.Client, options OCROptions, writer io.Writer) (*OCRResult, error) {
 	if err := options.Validate(); err != nil {
 		return nil, err

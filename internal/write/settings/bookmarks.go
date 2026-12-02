@@ -138,6 +138,9 @@ func bookmarkWrite(input BookmarkInput) write.Reviewed[BookmarkPlan] {
 	}
 }
 
+// applyBookmark sends the reviewed change and reads the catalog back, since
+// bookmark writes return an empty 200 (server gap: responses without stored
+// state).
 func applyBookmark(ctx context.Context, session *write.Session, plan BookmarkPlan) (write.Result, error) {
 	client := session.Client()
 	// The list before the change keeps an unreviewed apply reversible from its output.

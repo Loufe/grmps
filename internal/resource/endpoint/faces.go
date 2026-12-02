@@ -104,6 +104,9 @@ func (d FaceDetection) ReviewedRegion(media resource.Object, index int) ([]int, 
 	return region, nil
 }
 
+// DetectFaces runs the server's face detection between two reads of the
+// media original, since the response identifies the original only by its
+// ETag header (server gap: no read snapshots).
 func DetectFaces(ctx context.Context, client *gramps.Client, ref string) (FaceDetection, error) {
 	metadata, err := ServerMetadata(ctx, client)
 	if err != nil {

@@ -57,6 +57,10 @@ func mergeVitalSelections(survivor, other resource.Object) ([]planmodel.MergeVit
 	return vitals, nil
 }
 
+// mergeMayNeedVitalCorrection reports a person merge whose selected birth or
+// death comes from the other person through a reference the survivor already
+// holds, which the merge would not select (server gap: merges of inherited
+// vitals).
 func mergeMayNeedVitalCorrection(plan planmodel.MergePlan) bool {
 	for _, vital := range plan.Vitals {
 		if vital.ChosenFrom != "other" {

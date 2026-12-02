@@ -107,7 +107,9 @@ type PreviewHead struct {
 
 // Reviewed is a ReviewFlow whose plan hashes and previews itself and whose
 // Dispatch sends it through the session once the session may start a
-// mutation.
+// mutation. Its writes have no transaction receipt or conditional form, so the
+// review is prepared again under the lock just before Dispatch (server gap:
+// responses without stored state).
 type Reviewed[P PreviewedPlan] struct {
 	Prepare func(context.Context, *gramps.Client) (P, error)
 	// Stale reports a plan prepared under the lock that differs from --expect.
