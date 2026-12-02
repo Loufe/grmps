@@ -1,6 +1,7 @@
 package resource
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/nativecode"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
@@ -144,6 +146,40 @@ var summaries = map[Type]Summary{
 		return Object{"name": r.Str("name")}
 	}},
 }
+
+// Title names a native record in one line: a person's name, a family's
+// relationship and marriage, an event's type, date and description, a
+// place's title or name, a source's title, a citation's page, a media
+// record's description, a note's shortened text, or a repository's or tag's
+// name. The profile the server adds with profile=self fills in a person's or
+// place's name when the record was read without its name fields.
+func (t Type) Title(record Object) string {
+	switch t {
+	case People:
+		return cmp.Or(NameText(record.Obj("primary_name")), record.Obj("profile").Str("name_display"))
+	case Places:
+		return cmp.Or(PlaceName(record), record.Obj("profile").Str("name"))
+	}
+	if t.Summary().Fields == nil {
+		// A title is only display text, so a result built without its type
+		// must not fail a write that has already committed.
+		return ""
+	}
+	summary := t.Summary().Detail(record)
+	switch t {
+	case Families:
+		return output.Join(" ", summary.Str("relationship"), summary.Str("marriage"))
+	case Events:
+		kind, description := summary.Str("type"), summary.Str("description")
+		if description == kind {
+			description = ""
+		}
+		return output.Join(" ", kind, summary.Str("date"), description)
+	}
+	return summary.Str(titleFields[t])
+}
+
+var titleFields = map[Type]string{Sources: "title", Citations: "page", Repositories: "name", Media: "desc", Notes: "text", Tags: "name"}
 
 // Find returns the record type with this API name or singular noun.
 func Find(name string) (Type, bool) {

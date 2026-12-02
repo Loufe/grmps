@@ -242,6 +242,7 @@ type DeletePreview struct {
 	PreviewHead
 	Action string `json:"action"`
 	Type   string `json:"type"`
+	kind   resource.Type
 	resource.Listing[DeleteCandidate]
 	RecordChanges int  `json:"record_changes"`
 	CanApply      bool `json:"can_apply"`
@@ -253,7 +254,7 @@ func (v DeletePreview) WriteText(w io.Writer) error {
 	p.Line("Delete", v.Type)
 	p.Fields(output.Field("Record changes", v.RecordChanges), output.Field("Can apply", v.CanApply))
 	v.Listing.RenderText(p, "Records", "", []string{"ID", "Name", "Incoming"}, func(candidate DeleteCandidate) []string {
-		return []string{candidate.Record.Str("gramps_id"), deletionLabel(v.Type, candidate.Record), strconv.Itoa(len(candidate.Incoming))}
+		return []string{candidate.Record.Str("gramps_id"), v.kind.Title(candidate.Record), strconv.Itoa(len(candidate.Incoming))}
 	})
 	for _, candidate := range v.Records {
 		if len(candidate.Incoming) == 0 {
@@ -269,20 +270,8 @@ func (v DeletePreview) WriteText(w io.Writer) error {
 	return p.Err()
 }
 
-func deletionLabel(kind string, record resource.Object) string {
-	if kind == "person" {
-		return resource.NameText(record.Obj("primary_name"))
-	}
-	for _, key := range []string{"name", "title", "description", "desc", "page", "type"} {
-		if label := record.Str(key); label != "" {
-			return label
-		}
-	}
-	return ""
-}
-
 func (plan DeletePlan) Preview(hash string) output.Text {
-	preview := DeletePreview{PreviewHead: PreviewHead{DryRun: true, ReviewHash: hash}, Action: "delete", Type: plan.Type.Singular, Listing: resource.CompleteListing(plan.Records), RecordChanges: plan.RecordChanges(), CanApply: plan.Validate() == nil}
+	preview := DeletePreview{PreviewHead: PreviewHead{DryRun: true, ReviewHash: hash}, Action: "delete", Type: plan.Type.Singular, kind: plan.Type, Listing: resource.CompleteListing(plan.Records), RecordChanges: plan.RecordChanges(), CanApply: plan.Validate() == nil}
 	if len(plan.Records) == 1 {
 		preview.DeleteCandidate = &plan.Records[0]
 	}

@@ -229,7 +229,7 @@ func planFindingTask(ctx context.Context, lookup *resource.Lookup, client *gramp
 	if strings.TrimSpace(options.Title) != "" {
 		input.Title = &options.Title
 	}
-	plan := write.MutationPlan{Result: write.MutationResult{Record: task}, Steps: []write.Step{}, RecordStep: -1}
+	plan := write.MutationPlan{Result: write.MutationResult{Kind: resource.Sources, Record: task}, Steps: []write.Step{}, RecordStep: -1}
 	if input.Text != nil || input.Title != nil || input.Priority != "" {
 		if plan, err = write.PlanTask(ctx, lookup, "handle:"+task.Str("handle"), input); err != nil {
 			return write.MutationPlan{}, err

@@ -92,7 +92,7 @@ func (v *mergeVerification) verify(ctx context.Context, client *gramps.Client) (
 	}
 	diff := append([]planmodel.RecordDiff{write.Diff(kind, plan.Survivor, merged), write.Diff(kind, plan.Other, nil)}, changes...)
 	outcome := planmodel.Outcome{Outcome: planmodel.Merged, Verified: true, Affected: append(v.removal(), changed...)}
-	return write.Result{Value: MergeResult{RecordRef: resource.RecordRef{Type: kind.Singular, Handle: survivor, GrampsID: merged.Str("gramps_id")}, Name: mergeName(kind, merged), RemovedHandle: other, ReviewHash: v.hash, DiscardedFields: plan.Discarded, VitalSelections: plan.Vitals}, Record: merged, Outcome: outcome, Diff: diff}, nil
+	return write.Result{Value: MergeResult{RecordRef: resource.RecordRef{Type: kind.Singular, Handle: survivor, GrampsID: merged.Str("gramps_id")}, Name: kind.Title(merged), RemovedHandle: other, ReviewHash: v.hash, DiscardedFields: plan.Discarded, VitalSelections: plan.Vitals}, Record: merged, Outcome: outcome, Diff: diff}, nil
 }
 
 // MergeResult reports a verified merge: the survivor, the removed record's handle, the reviewed plan's hash, and the fields and vital selections the merge discarded or kept.
@@ -142,17 +142,4 @@ func (v *mergeVerification) verifyRedirected(ctx context.Context, lookup *resour
 		}
 	}
 	return diff, changed, nil
-}
-
-func mergeName(kind resource.Type, record resource.Object) string {
-	if kind == resource.People {
-		return resource.NameText(record.Obj("primary_name"))
-	}
-	summary := kind.Summary().Detail(record)
-	for _, key := range []string{"name", "title", "description", "desc", "page", "text"} {
-		if name := summary.Str(key); name != "" {
-			return name
-		}
-	}
-	return ""
 }

@@ -58,7 +58,7 @@ type MissingMediaOwner struct {
 	Summary         Object   `json:"summary"`
 	Locations       []string `json:"locations"`
 	MediaReferences []Object `json:"media_references"`
-	displayName     string
+	title           string
 }
 
 // MissingMedia lists the media records whose original file is missing on the server.
@@ -110,11 +110,7 @@ func MissingMedia(ctx context.Context, client *gramps.Client, paging Paging, own
 			// Note hyperlinks remain visible through their locations.
 			details := []MissingMediaOwner{}
 			for _, owner := range found {
-				name := owner.Record.Str("title")
-				if owner.Type == People {
-					name = NameText(owner.Record.Obj("primary_name"))
-				}
-				details = append(details, MissingMediaOwner{displayName: name, RecordRef: RecordRef{Type: owner.Type.Name, Handle: owner.Handle, GrampsID: owner.Record.Str("gramps_id")}, Summary: owner.Type.Summary().Of(owner.Record), Locations: ReferenceLocations(owner.Record, Media, record.Str("handle")), MediaReferences: owner.Links})
+				details = append(details, MissingMediaOwner{title: owner.Type.Title(owner.Record), RecordRef: RecordRef{Type: owner.Type.Name, Handle: owner.Handle, GrampsID: owner.Record.Str("gramps_id")}, Summary: owner.Type.Summary().Of(owner.Record), Locations: ReferenceLocations(owner.Record, Media, record.Str("handle")), MediaReferences: owner.Links})
 			}
 			value["owners"] = details
 		}

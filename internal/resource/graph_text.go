@@ -3,7 +3,6 @@ package resource
 import (
 	"io"
 	"strconv"
-	"strings"
 
 	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
@@ -81,7 +80,7 @@ func (v RelationshipView) WriteText(w io.Writer) error {
 				p.Line(PersonLabel(step.Person))
 				continue
 			}
-			kind := strings.Join(slicesWithoutEmpty(link.Relation, nativecode.TypeName(link.Relationship), nativecode.TypeName(link.Role), link.FamilyID), ", ")
+			kind := output.Join(", ", link.Relation, nativecode.TypeName(link.Relationship), nativecode.TypeName(link.Role), link.FamilyID)
 			p.Line("→", PersonLabel(step.Person), "("+kind+")")
 		}
 	})

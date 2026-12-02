@@ -33,7 +33,7 @@ func repositoryURLs(p *output.Layout, links []resource.Object) {
 
 func (v SourceView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Block(joined(" ", nativecode.TypeName(v.GrampsID), nativecode.TypeName(v.Title)))
+	p.Block(output.Join(" ", nativecode.TypeName(v.GrampsID), nativecode.TypeName(v.Title)))
 	p.Fields(output.Field("Author", v.Author), output.Field("Publication", v.Publication), output.Field("Abbreviation", v.Abbreviation))
 	if len(v.Repositories) > 0 {
 		repositoryLocations(p, v.Repositories)
@@ -95,7 +95,7 @@ func citationLocations(p *output.Layout, citation resource.Object) {
 func citationRow(citation resource.Object) []string {
 	sourceName := citation.Str("source")
 	if source, ok := citation["source"].(*SourceView); ok && source != nil {
-		sourceName = joined(" ", nativecode.TypeName(source.GrampsID), nativecode.TypeName(source.Title), nativecode.TypeName(source.Publication))
+		sourceName = output.Join(" ", nativecode.TypeName(source.GrampsID), nativecode.TypeName(source.Title), nativecode.TypeName(source.Publication))
 	}
 	return []string{citation.Str("gramps_id"), citation.Str("page"), citation.Str("date"), citation.Str("confidence"), sourceName}
 }

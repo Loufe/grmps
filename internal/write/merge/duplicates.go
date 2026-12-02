@@ -465,6 +465,7 @@ func duplicateMember(record resource.Object) DuplicateMember {
 type DuplicateSurvivor struct {
 	DuplicateMember
 	Fields resource.Object `json:",embed"`
+	title  string
 }
 
 // duplicateSummaryFields identify a survivor in previews.
@@ -475,7 +476,7 @@ func duplicateSurvivor(kind resource.Type, record resource.Object) DuplicateSurv
 	for _, field := range duplicateSummaryFields[kind] {
 		fields[field] = record[field]
 	}
-	return DuplicateSurvivor{duplicateMember(record), fields}
+	return DuplicateSurvivor{duplicateMember(record), fields, kind.Title(record)}
 }
 
 // DuplicateGroupPreview is one group's review: its survivor and the records merged into it, by Gramps ID and handle, the records whose references move, the note merges that follow, the fields lost and what blocks the group.
@@ -558,7 +559,7 @@ func (v DuplicatePreview) WriteText(w io.Writer) error {
 func renderDuplicateGroups(p *output.Layout, label string, groups []DuplicateGroupPreview) {
 	p.Section(label, len(groups), func(p *output.Layout) {
 		for _, group := range groups {
-			p.Line("Survivor:", group.Survivor.GrampsID, duplicateName(group.Survivor.Fields))
+			p.Line("Survivor:", group.Survivor.GrampsID, group.Survivor.title)
 			p.Indent(func(p *output.Layout) {
 				for _, other := range group.Others {
 					p.Line("Merge:", other.GrampsID)
@@ -573,15 +574,6 @@ func renderDuplicateGroups(p *output.Layout, label string, groups []DuplicateGro
 			})
 		}
 	})
-}
-
-func duplicateName(fields resource.Object) string {
-	for _, key := range []string{"name", "title", "description", "desc", "page"} {
-		if name := fields.Str(key); name != "" {
-			return name
-		}
-	}
-	return fields.Str("text")
 }
 
 func (review duplicateReview) Preview(hash string) output.Text {

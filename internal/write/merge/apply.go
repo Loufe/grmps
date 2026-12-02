@@ -226,7 +226,7 @@ func renderMergeDetails(p *output.Layout, discarded, blockers []string, vitals [
 func (review mergeReview) Preview(hash string) output.Text {
 	plan := review.MergePlan
 	label := func(ref resource.Reference) string { return review.labels[ref] }
-	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: resource.RefOf(plan.Type, plan.Survivor), Other: resource.RefOf(plan.Type, plan.Other), survivorName: mergeName(plan.Type, plan.Survivor), otherName: mergeName(plan.Type, plan.Other), Incoming: mergeRecords(plan), Carried: mergeCarried(plan, label), Changed: mergeChanges(plan), Discarded: mergeDiscards(plan, label), VitalSelections: plan.Vitals, VitalShifts: plan.VitalShifts, HomePerson: plan.HomePerson, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, RecordChanges: plan.RecordChanges(), CanApply: plan.ValidateDiscard(review.accepted) == nil}
+	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: resource.RefOf(plan.Type, plan.Survivor), Other: resource.RefOf(plan.Type, plan.Other), survivorName: plan.Type.Title(plan.Survivor), otherName: plan.Type.Title(plan.Other), Incoming: mergeRecords(plan), Carried: mergeCarried(plan, label), Changed: mergeChanges(plan), Discarded: mergeDiscards(plan, label), VitalSelections: plan.Vitals, VitalShifts: plan.VitalShifts, HomePerson: plan.HomePerson, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, RecordChanges: plan.RecordChanges(), CanApply: plan.ValidateDiscard(review.accepted) == nil}
 }
 
 // Run returns the verified survivor as the result's Record.

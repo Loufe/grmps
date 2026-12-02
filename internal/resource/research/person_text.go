@@ -49,7 +49,7 @@ func (v PersonView) vitalDate(which string) string {
 }
 
 func (v PersonNames) writeText(p *output.Layout) {
-	p.Fields(output.Field("Primary name", joined(" — ", v.PrimaryName.Name, nativecode.TypeName(v.PrimaryName.Type))))
+	p.Fields(output.Field("Primary name", output.Join(" — ", v.PrimaryName.Name, nativecode.TypeName(v.PrimaryName.Type))))
 	p.Indent(func(p *output.Layout) { writeAnnotations(p, v.PrimaryName.Annotations) })
 	rowsOf(p, "Alternate names", v.AlternateNames, []string{"Name", "Type"}, func(name NameView) []string {
 		return []string{name.Name, nativecode.TypeName(name.Type)}
@@ -112,8 +112,8 @@ func personFamilyRow(family PersonFamily) []string {
 		role = "Child"
 	}
 	return []string{s.Str("gramps_id"), role, s.Str("relationship"), s.Str("marriage"),
-		joined(" ", resource.PersonLabel(family.Father), s.Str("father")),
-		joined(" ", resource.PersonLabel(family.Mother), s.Str("mother"))}
+		output.Join(" ", resource.PersonLabel(family.Father), s.Str("father")),
+		output.Join(" ", resource.PersonLabel(family.Mother), s.Str("mother"))}
 }
 
 func (family PersonFamily) writeLinks(p *output.Layout) {

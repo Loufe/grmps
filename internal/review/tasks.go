@@ -3,7 +3,6 @@ package review
 import (
 	"context"
 	"slices"
-	"strings"
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
@@ -24,30 +23,13 @@ type TaskDescription struct {
 
 type taskSubject struct {
 	Summary resource.Object `json:",embed"`
-	label   string
+	title   string
 }
 
 func newTaskSubject(kind resource.Type, record resource.Object) taskSubject {
 	summary := kind.Summary().Of(record)
-	value := taskSubject{Summary: summary}
-	switch kind {
-	case resource.People:
-		value.label = resource.NameText(record.Obj("primary_name"))
-	case resource.Places:
-		value.label = resource.PlaceName(record)
-	case resource.Families:
-		value.label = strings.TrimSpace(summary.Str("relationship") + " " + summary.Str("marriage"))
-	case resource.Events:
-		value.label = strings.TrimSpace(summary.Str("type") + " " + summary.Str("date") + " " + summary.Str("description"))
-	default:
-		for _, field := range []string{"name", "title", "desc", "page", "text", "description", "type"} {
-			if value.label = summary.Str(field); value.label != "" {
-				break
-			}
-		}
-	}
 	summary["type"] = kind.Singular
-	return value
+	return taskSubject{Summary: summary, title: kind.Title(record)}
 }
 
 // Task gets a native task and optionally includes its descriptions and their subjects.

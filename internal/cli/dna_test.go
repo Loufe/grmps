@@ -72,7 +72,7 @@ func TestDNAWritesRejectInvalidRowsBeforeAnySession(t *testing.T) {
 
 func TestDNAWriteValueReportsAFailedAnalysisRead(t *testing.T) {
 	t.Parallel()
-	result := write.DNAResult{MutationResult: write.MutationResult{Record: resource.Object{"handle": "tested"}, Outcome: planmodel.Single(planmodel.Record{Type: "person", Handle: "tested", Outcome: "updated", Verified: true})}, NativeError: "synthetic analysis failure"}
+	result := write.DNAResult{MutationResult: write.MutationResult{Kind: resource.People, Record: resource.Object{"handle": "tested"}, Outcome: planmodel.Single(planmodel.Record{Type: "person", Handle: "tested", Outcome: "updated", Verified: true})}, NativeError: "synthetic analysis failure"}
 	value := dnaWriteValue(result)
 	report, _ := resource.ObjectOf(value.Value)
 	if report.Str("native_error") != "synthetic analysis failure" || report.Obj("native") != nil || report.Str("handle") != "tested" || !value.Outcome.Verified {

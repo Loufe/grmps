@@ -254,6 +254,7 @@ type Referrer struct {
 	References []ReferenceLink   `json:"references"`
 	Source     *SourceView       `json:"source,omitempty"`
 	Parents    []resource.Object `json:"parents,omitzero"`
+	title      string
 }
 
 // ReferenceLink is one native reference to the viewed record: its path in the owner, the native object holding it, and that object's attributes, evidence and notes.
@@ -282,7 +283,7 @@ func (l *Reader) incomingResearch(ctx context.Context, kind resource.Type, recor
 		if err != nil {
 			return nil, err
 		}
-		value := Referrer{Type: ref.Type.Singular, Owner: researchSummary(ref.Type, owner), References: links}
+		value := Referrer{Type: ref.Type.Singular, Owner: researchSummary(ref.Type, owner), References: links, title: ref.Type.Title(owner)}
 		if ref.Type == resource.Citations && l.expandsCitationSource() && owner.Str("source_handle") != "" {
 			source, err := l.ByHandle(ctx, resource.Sources, owner.Str("source_handle"))
 			if err != nil {
@@ -343,6 +344,7 @@ func (l *Reader) referenceLinks(ctx context.Context, kind resource.Type, handle 
 // RecordView is a family, event, place, citation or media research view: the sections the view read and how complete each is, followed by the record's summary, which keeps record fields such as date_native, an event's place, a citation's source and a media original. A family's summary keeps only its identity, parent handles, relationship and privacy; its sections replace the rest.
 type RecordView struct {
 	kind             resource.Type
+	title            string
 	Summary          resource.Object                         `json:",embed"`
 	Attributes       *resource.Listing[AttributeView]        `json:"attributes,omitempty"`
 	Evidence         *resource.Listing[resource.Object]      `json:"evidence,omitempty"`
@@ -367,7 +369,7 @@ func Details(ctx context.Context, lookup *Reader, kind resource.Type, record res
 	if err := Validate(kind, lookup.view); err != nil {
 		return RecordView{}, err
 	}
-	view := RecordView{kind: kind}
+	view := RecordView{kind: kind, title: kind.Title(record)}
 	// Top-level attributes, evidence and notes count against the native
 	// lists; a family's were bounded before reading, so it keeps their totals.
 	totals := map[string]int{"attributes": len(resource.List(record["attribute_list"])), "evidence": len(resource.HandleValues(record, "citation_list")), "notes": len(resource.HandleValues(record, "note_list"))}

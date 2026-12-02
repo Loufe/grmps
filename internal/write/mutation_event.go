@@ -223,7 +223,7 @@ func PlanEventTransfer(ctx context.Context, lookup *resource.Lookup, op planmode
 			return MutationPlan{}, err
 		}
 	}
-	plan := MutationPlan{Result: MutationResult{Record: event, Linked: []Subject{{Ref: transfer.To, Kind: toKind, Record: to}}}, Steps: []Step{}, RecordStep: -1}
+	plan := MutationPlan{Result: MutationResult{Kind: resource.Events, Record: event, Linked: []Subject{{Ref: transfer.To, Kind: toKind, Record: to}}}, Steps: []Step{}, RecordStep: -1}
 	for _, subject := range []Step{{Type: fromKind, Before: from, After: fromAfter, Ref: transfer.From}, {Type: toKind, Before: to, After: toAfter, Ref: transfer.To}} {
 		if len(resource.Changes(subject.Before, subject.After)) > 0 {
 			plan.Steps = append(plan.Steps, subject)
