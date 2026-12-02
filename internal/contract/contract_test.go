@@ -25,8 +25,6 @@ import (
 	"github.com/Loufe/grmps/internal/write"
 )
 
-const apiVersion = schema.OpenAPIVersion
-
 type session struct {
 	client *gramps.Client
 	writer gramps.Writer
@@ -60,7 +58,7 @@ func newSession(t *testing.T, writer gramps.Writer, base []string) session {
 // across refreshes and, when observe is set, passes it each request metric.
 func open(t *testing.T, rawURL string, timeout time.Duration, tokens *gramps.Tokens, observe *func(gramps.RequestMetric)) gramps.Writer {
 	t.Helper()
-	config := gramps.Config{URL: rawURL, Timeout: timeout, Version: "test", Session: gramps.Session{Tokens: *tokens}, OnRefresh: func(refreshed gramps.Session) error {
+	config := gramps.Config{URL: rawURL, Timeout: timeout, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: *tokens}, OnRefresh: func(refreshed gramps.Session) error {
 		*tokens = refreshed.Tokens
 		return nil
 	}}
@@ -81,7 +79,7 @@ func open(t *testing.T, rawURL string, timeout time.Duration, tokens *gramps.Tok
 // login opens a client at rawURL that sends a fresh login for username.
 func login(t *testing.T, rawURL string, timeout time.Duration, username, password string) *gramps.Client {
 	t.Helper()
-	anonymous, _, err := gramps.New(gramps.Config{URL: rawURL, Timeout: timeout, Version: "test"})
+	anonymous, _, err := gramps.New(gramps.Config{URL: rawURL, Timeout: timeout, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -546,7 +544,7 @@ func TestSessionHandlesLoginWithoutJSONOutput(t *testing.T) {
 			}
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"test-access","refresh_token":"test-refresh"}`))
 		case "/api/metadata/server/":
-			testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, schema.OpenAPIVersion))
+			testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, schema.OpenAPIVersion+".0"))
 		case "/api/tags/t1":
 			if r.Header.Get("Authorization") != "Bearer test-access" {
 				t.Error("command did not load its temporary session")

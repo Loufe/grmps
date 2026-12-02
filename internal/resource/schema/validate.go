@@ -27,7 +27,7 @@ func ValidatePatch(kind Kind, patch map[string]any) error {
 // workflow or the server, input the server silently drops or coerces, the
 // native date tuple and the note format code. The server rejects unknown keys,
 // wrong JSON types, nulls and out-of-range codes itself with a 400
-// (gramps-web-api v3.26.0 api/resources/util.py:1627 validate_object_dict).
+// (pinned gramps-web-api api/resources/util.py:1627 validate_object_dict).
 func Validate(t Kind, raw *Node, value any, path string) error {
 	s, err := Resolve(raw)
 	if err != nil {
@@ -60,7 +60,7 @@ func Validate(t Kind, raw *Node, value any, path string) error {
 			// the server then stores the float (util.py:1668).
 			return fmt.Errorf("%s must be an integer", path)
 		}
-		// Gramps 6.0.8 note.py advertises format as an unbounded integer.
+		// The pinned Gramps note.py advertises format as an unbounded integer.
 		if t.Name == "notes" && path == "format" {
 			if code, err := value.Int64(); err == nil && (code < 0 || code > 1) {
 				return fmt.Errorf("%s must be between 0 and 1", path)

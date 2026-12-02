@@ -279,7 +279,7 @@ func createdMediaDiff(media resource.Object, diff []planmodel.RecordDiff) []plan
 }
 
 // UploadStaged returns the stored native record from the upload's transaction
-// (gramps-web-api v3.26.0 api/resources/media.py:80-112). The handle is assigned by
+// (pinned gramps-web-api api/resources/media.py:80-112). The handle is assigned by
 // the server, so never retry an uncertain POST: report the local digest so
 // the user can locate it before resuming.
 func UploadStaged(ctx context.Context, session *write.Session, change write.Change, snapshot *stagedfile.Snapshot, mime string) (resource.Object, error) {
@@ -295,7 +295,7 @@ func UploadStaged(ctx context.Context, session *write.Session, change write.Chan
 		}
 		return fail(nil, failure)
 	}
-	// The response is the upload's transaction (gramps-web-api v3.26.0
+	// The response is the upload's transaction (pinned gramps-web-api
 	// api/resources/media.py:80-112).
 	effects, err := write.TransactionEffects(resp.Body)
 	if err != nil {

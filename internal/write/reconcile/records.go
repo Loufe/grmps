@@ -73,7 +73,7 @@ func createSavedBatch(ctx context.Context, w writer, steps []planmodel.SavedStep
 			return resolveLostBatch(ctx, client, steps, wanted, err, unknown)
 		}
 		// The response is the batch's committed transaction
-		// (gramps-web-api v3.26.0 api/resources/objects.py:94-133).
+		// (pinned gramps-web-api api/resources/objects.py:94-133).
 		effects, err := write.TransactionEffects(resp.Body)
 		if err != nil {
 			return nil, unknown(fmt.Errorf("unexpected batch creation response: %w", err))

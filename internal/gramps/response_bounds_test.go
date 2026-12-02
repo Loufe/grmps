@@ -33,7 +33,7 @@ func (b *closeTrackingResponseBody) Close() error {
 func TestResponseBodyCloses(t *testing.T) {
 	for _, status := range []int{http.StatusOK, http.StatusBadGateway} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
-			client, _, err := New(Config{URL: "https://example.invalid", Timeout: time.Second})
+			client, _, err := New(Config{URL: "https://example.invalid", Timeout: time.Second, VerifiedVersion: verified})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -75,7 +75,7 @@ func TestBufferedResponseLimit(t *testing.T) {
 				testcheck.Check(t).Result(w.Write(payload))
 			}))
 			defer srv.Close()
-			client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+			client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 			client.maxResponseBytes = 16
 			var metric RequestMetric
 			client.config.OnRequest = func(m RequestMetric) { metric = m }
@@ -180,7 +180,7 @@ func TestStreamedResponseTimeouts(t *testing.T) {
 				tc.handler(w, r)
 			}))
 			defer srv.Close()
-			client, _, _ := New(Config{URL: srv.URL, Timeout: timeout, Version: "test"})
+			client, _, _ := New(Config{URL: srv.URL, Timeout: timeout, Version: "test", VerifiedVersion: verified})
 			client.tokens.Access = "test"
 			output := &slowWriter{}
 			if tc.into != nil {
@@ -231,7 +231,7 @@ func TestStreamedResponseHonorsCallerDeadline(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.tokens.Access = "test"
 	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Millisecond)
 	defer cancel()
@@ -318,7 +318,7 @@ func TestStreamedUploadTimeouts(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { tc.handler(w, r, done) }))
 			defer srv.Close()
 			defer close(done)
-			client, _, _ := New(Config{URL: srv.URL, Timeout: timeout, Version: "test"})
+			client, _, _ := New(Config{URL: srv.URL, Timeout: timeout, Version: "test", VerifiedVersion: verified})
 			client.tokens.Access = "test"
 			started := time.Now()
 			response, err := Writer{client}.Do(t.Context(), Request{Method: "POST", Path: "media/", ContentType: "application/octet-stream", ContentLength: tc.length, OpenBody: func() (io.ReadCloser, error) { return tc.body(), nil }})

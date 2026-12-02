@@ -10,7 +10,9 @@ import (
 
 	"github.com/Loufe/grmps/internal/cli"
 	"github.com/Loufe/grmps/internal/config"
+	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
 func TestNativeTokenSetupAndTreeSelection(t *testing.T) {
@@ -70,7 +72,7 @@ func TestNativeEnvironmentSignIn(t *testing.T) {
 			t.Fatal("sign-in was not saved without its password", err)
 		}
 		cfg, err := config.Load(t.Context(), path())
-		if err != nil || cfg.Username != "Assistant" || cfg.Tokens.Access == "" || cfg.Tokens.Refresh == "" || cfg.ServerVersion != apiVersion {
+		if err != nil || cfg.Username != "Assistant" || cfg.Tokens.Access == "" || cfg.Tokens.Refresh == "" || !gramps.SameMinor(cfg.ServerVersion, schema.OpenAPIVersion) {
 			t.Fatal("sign-in saved an incomplete session", cfg.ServerVersion, err)
 		}
 		return cfg

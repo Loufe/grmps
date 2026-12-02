@@ -13,6 +13,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -145,7 +146,7 @@ func TestNamedFilterReadRetainsSelectionAndRejectsDefinitionChange(t *testing.T)
 				testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"selected","unknown":9007199254740993}]`))
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "fake"}}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "fake"}}})
 			query := url.Values{"filter": {"Existing"}}
 			result, err := ReadCollection(t.Context(), client, "people/", query, 1)
 			if changed {

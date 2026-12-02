@@ -8,13 +8,14 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/planmodel"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/write/lock"
 )
 
 // offlineWriter is a Writer whose client is never contacted.
 func offlineWriter() gramps.Writer {
-	_, writer, _ := gramps.New(gramps.Config{URL: "http://127.0.0.1:1", Timeout: time.Second, Version: "test"})
+	_, writer, _ := gramps.New(gramps.Config{URL: "http://127.0.0.1:1", Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
 	return writer
 }
 

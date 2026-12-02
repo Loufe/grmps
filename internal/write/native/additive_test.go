@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/writetest"
 	"net/http"
 	"net/http/httptest"
@@ -30,7 +31,7 @@ func TestNativeAdditiveImportVerifiesExistingRecordsAndReviewedCounts(t *testing
 			fixture := &additiveImportServer{t: t, mode: mode}
 			server := httptest.NewServer(fixture)
 			t.Cleanup(server.Close)
-			_, writer, err := gramps.New(gramps.Config{URL: server.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ImportFile","ViewPrivate"]}`)) + ".signature"}}})
+			_, writer, err := gramps.New(gramps.Config{URL: server.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ImportFile","ViewPrivate"]}`)) + ".signature"}}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -90,7 +91,7 @@ func TestNativeImportPreviewRacedByAnotherWriterIsAConflict(t *testing.T) {
 	fixture := &additiveImportServer{t: t, mode: "raced"}
 	server := httptest.NewServer(fixture)
 	t.Cleanup(server.Close)
-	_, writer, err := gramps.New(gramps.Config{URL: server.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ImportFile","ViewPrivate"]}`)) + ".signature"}}})
+	_, writer, err := gramps.New(gramps.Config{URL: server.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ImportFile","ViewPrivate"]}`)) + ".signature"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

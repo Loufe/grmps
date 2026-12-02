@@ -100,7 +100,7 @@ func PrepareWith(ctx context.Context, client *gramps.Client, lookup *resource.Lo
 // not nil. Every Gramps merge query commits the survivor after
 // phoenix.merge(titanic), then each record referencing the removed record,
 // and removes the other, in one transaction. Most commit each record
-// find_backlink_handles(old_handle) returns (Gramps 6.0.8
+// find_backlink_handles(old_handle) returns (pinned Gramps
 // gramps/gen/merge/mergeeventquery.py:59-98, mergeplacequery.py:60-95,
 // mergesourcequery.py:61-81, mergecitationquery.py:70-125,
 // mergerepositoryquery.py:59-79, mergemediaquery.py:59-104,
@@ -161,7 +161,7 @@ func mergeIncoming(ctx context.Context, client *gramps.Client, lookup *resource.
 	return entries, nil
 }
 
-// combinedFields names the survivor's fields a Gramps 6.0.8 merge sets from
+// combinedFields names the survivor's fields a pinned Gramps merge sets from
 // both candidates instead of keeping the survivor's value, each with whether
 // it takes the other's value: privacy is private if either is
 // (gramps/gen/lib/privacybase.py:84-91, called by every primary object's
@@ -213,7 +213,7 @@ func discardedMergeFields(kind resource.Type, survivor, other resource.Object) [
 // checkPersonMerge blocks merges that would duplicate external identities,
 // invalidate the parents of a family referencing the removed person or lose
 // vital selections, and notes whether the removed person is the home person,
-// which the merge moves to the survivor (Gramps 6.0.8
+// which the merge moves to the survivor (pinned Gramps
 // gramps/gen/merge/mergepersonquery.py:200-205).
 func checkPersonMerge(ctx context.Context, client *gramps.Client, plan *planmodel.MergePlan) error {
 	metadata, err := endpoint.ServerMetadata(ctx, client)

@@ -28,7 +28,7 @@ func TestTreeGuardRejectsRefreshBeforePersistenceOrReplay(t *testing.T) {
 		w.WriteHeader(401)
 	}))
 	defer server.Close()
-	client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.config.Tree = "selected"
 	client.tokens = Tokens{Access: treeJWT("selected"), Refresh: "refresh"}
 	client.config.OnRefresh = func(Session) error { saved = true; return nil }
@@ -46,7 +46,7 @@ func TestTreeGuardRejectsRefreshBeforePersistenceOrReplay(t *testing.T) {
 func TestPersistentSyncTokensRenewWithoutRefreshCredentials(t *testing.T) {
 	exchanges := 0
 	reads := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(reportingVersion(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/token/sync/" {
 			exchanges++
 			if r.Header.Get("Authorization") != "" {
@@ -63,7 +63,7 @@ func TestPersistentSyncTokensRenewWithoutRefreshCredentials(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{}`))
 	}))
 	defer server.Close()
-	client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.config.Tree = "selected"
 	client.tokens = Tokens{Sync: "persistent"}
 	_, err := client.Get(t.Context(), "people/", nil)

@@ -71,7 +71,7 @@ func replaceMediaOriginal(ctx context.Context, session *write.Session, before re
 		return write.Result{}, unknown
 	}
 	// The server refuses the upload with 412 when the stored checksum no
-	// longer matches If-Match (gramps-web-api v3.26.0 api/resources/file.py:115-118),
+	// longer matches If-Match (pinned gramps-web-api api/resources/file.py:115-118),
 	// so the reviewed original cannot be replaced after a concurrent change.
 	response, err := session.Send(ctx, write.Exempt(write.MediaFile), gramps.Request{Method: "PUT", Path: path, Query: query, OpenBody: snapshot.OpenBody, ContentLength: original.Bytes, ContentType: options.MIME, IfMatch: strconv.Quote(before.Str("checksum"))})
 	var apiErr *gramps.APIError
@@ -172,7 +172,7 @@ func (r ReplaceFailure) WriteText(w io.Writer) error {
 }
 
 // replaceFields are the record fields a file replacement sets
-// (gramps-web-api v3.26.0 api/resources/file.py:162-165), plain strings in both the
+// (pinned gramps-web-api api/resources/file.py:162-165), plain strings in both the
 // native and rendered forms.
 var replaceFields = []string{"checksum", "mime", "path", "change"}
 

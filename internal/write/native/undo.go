@@ -32,7 +32,7 @@ func (options *UndoOptions) Validate() error {
 }
 
 // Undo reverses one history transaction through the server's undo endpoint
-// (gramps-web-api v3.26.0 api/resources/history.py:414-465). The dry run shows the
+// (pinned gramps-web-api api/resources/history.py:414-465). The dry run shows the
 // transaction and the server's conflict check. Applying always runs as a
 // server job (run_task); without --force the job refuses a record changed
 // since the transaction. The job result is the committed transaction.

@@ -70,7 +70,7 @@ type MergeAttribute struct {
 }
 
 // mergeCarried predicts what the other record brings to the survivor from
-// the merge of its Gramps class (Gramps 6.0.8 gramps/gen/lib/person.py:596-630
+// the merge of its Gramps class (pinned Gramps gramps/gen/lib/person.py:596-630
 // and 670-691, place.py:320-334 and 616-633, and the others alike, such as
 // event.py:424-429), where a handle list adds the entries it lacks
 // (notebase.py:185-186). label names a referenced record.
@@ -118,8 +118,8 @@ func mergeCarried(plan planmodel.MergePlan, label func(resource.Reference) strin
 // personHasName reports whether a person merge leaves name out of person's
 // alternate names: its primary name, unless empty, or an alternate name is
 // identical or equal to name, agreeing in first name, suffix, title, type,
-// call name, nickname, family nickname, date sort value and surnames (Gramps
-// 6.0.8 gramps/gen/lib/person.py:670-691, name.py:198-212 and 301-320,
+// call name, nickname, family nickname, date sort value and surnames (pinned Gramps
+// gramps/gen/lib/person.py:670-691, name.py:198-212 and 301-320,
 // surname.py:90-100 and 123-127, date.py:815-822).
 func personHasName(person, name resource.Object) bool {
 	names, primary := resource.List(person["alternate_names"]), person.Obj("primary_name")

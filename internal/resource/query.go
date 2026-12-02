@@ -12,7 +12,7 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 )
 
-// StructuredQuery is the body of POST TYPE/query/ (gramps-web-api v3.26.0
+// StructuredQuery is the body of POST TYPE/query/ (pinned gramps-web-api
 // api/resources/object_query.py:96-197). Selections, conditions and sort
 // columns are GOQL strings the server parses and checks with a 422; env holds
 // the values that Env.NAME references in them bind, with exact numbers.

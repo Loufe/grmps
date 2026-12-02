@@ -73,7 +73,7 @@ func TestExchangeOIDCCodeReturnsPairAndRedactsFailures(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"access","refresh_token":"refresh"}`))
 	}))
 	defer srv.Close()
-	client, _, err := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+	client, _, err := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	if err != nil {
 		t.Fatal(err)
 	}

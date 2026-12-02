@@ -33,6 +33,10 @@ import (
 
 const Token = "fake-token"
 
+// APIVersion is the Gramps Web API version the fake reports: a release of
+// the pinned minor, as a server reports its full version.
+const APIVersion = schema.OpenAPIVersion + ".0"
+
 // Request holds a request without authentication headers. Snapshots own their
 // body and query data, so tests cannot mutate the server's request history.
 type Request struct {
@@ -74,7 +78,7 @@ func New(t testing.TB) *Server {
 	s := &Server{
 		t:       t,
 		records: map[string][]resource.Object{}, nextID: map[string]int{}, files: map[string][]byte{}, bookmarks: map[string][]string{},
-		metadata:    resource.Object{"database": map[string]any{"id": "fake-tree", "name": "Fake tree"}, "gramps_webapi": map[string]any{"version": schema.OpenAPIVersion}},
+		metadata:    resource.Object{"database": map[string]any{"id": "fake-tree", "name": "Fake tree"}, "gramps_webapi": map[string]any{"version": APIVersion}},
 		tokens:      []string{Token},
 		routes:      http.NewServeMux(),
 		overrides:   map[string]OverrideFunc{},
@@ -98,7 +102,7 @@ func (s *Server) Writer() gramps.Writer { return s.WriterWith(gramps.Tokens{Acce
 // WriterWith returns the Writer of a new client for the fake that sends
 // tokens; AcceptTokens makes the fake accept an access token other than Token.
 func (s *Server) WriterWith(tokens gramps.Tokens) gramps.Writer {
-	_, writer, err := gramps.New(gramps.Config{URL: s.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: tokens}})
+	_, writer, err := gramps.New(gramps.Config{URL: s.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: tokens}})
 	if err != nil {
 		panic(err)
 	}
@@ -276,7 +280,7 @@ func (s *Server) index(collection, handle string) int {
 	return slices.IndexFunc(s.records[collection], func(r resource.Object) bool { return r.Str("handle") == handle })
 }
 
-// failure answers in the server's error shape (gramps-web-api v3.26.0
+// failure answers in the server's error shape (pinned gramps-web-api
 // api/util.py:721-740 abort_with_message).
 func (s *Server) failure(w http.ResponseWriter, status int, message string) {
 	s.respond(w, status, resource.Object{"error": map[string]any{"code": status, "message": message}})

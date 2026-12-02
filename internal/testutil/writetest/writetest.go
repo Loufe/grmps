@@ -16,6 +16,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 )
 
@@ -34,7 +35,7 @@ func Writer(t *testing.T, handler http.HandlerFunc) gramps.Writer {
 func WriterWith(t *testing.T, tokens gramps.Tokens, handler http.HandlerFunc) gramps.Writer {
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	_, writer, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: tokens}})
+	_, writer, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: tokens}})
 	return writer
 }
 
@@ -43,7 +44,7 @@ func WriterWith(t *testing.T, tokens gramps.Tokens, handler http.HandlerFunc) gr
 // received, as an interrupt arriving after commit would.
 func CancelAfterWrite(fake *grampsfake.Server) (gramps.Writer, context.Context) {
 	ctx, cancel := context.WithCancel(context.Background())
-	_, writer, _ := gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}, OnRequest: func(metric gramps.RequestMetric) {
+	_, writer, _ := gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}, OnRequest: func(metric gramps.RequestMetric) {
 		if metric.Method != "GET" && !metric.Failed {
 			cancel()
 		}

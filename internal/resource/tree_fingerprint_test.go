@@ -12,6 +12,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -54,7 +55,7 @@ func TestTreeSnapshotPagesPreserveFullStateAndBoundary(t *testing.T) {
 				testcheck.Check(t).Result(w.Write(body))
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 			fingerprint, records, err := SnapshotTree(t.Context(), client)
 			if failure != "" {
 				if err == nil || records != nil || fingerprint.SHA256 != "" {

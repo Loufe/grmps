@@ -11,6 +11,7 @@ import (
 	"github.com/Loufe/grmps/internal/job"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
 // An empty archive changes nothing, but the native job reports the private
@@ -29,7 +30,7 @@ with app.app_context():
     print(create_access_token(identity=claims["sub"], additional_claims={"permissions": claims["permissions"], "tree": claims["tree"]}, fresh=True))
 `
 	token := docker(t, server.tokens.Access, 30*time.Second, "exec", "--interactive", server.container, "python3", "-c", script)
-	client, writer, err := gramps.New(gramps.Config{URL: server.client.BaseURL(), Timeout: 30 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: strings.TrimSpace(string(token))}}})
+	client, writer, err := gramps.New(gramps.Config{URL: server.client.BaseURL(), Timeout: 30 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: strings.TrimSpace(string(token))}}})
 	if err != nil {
 		t.Fatal(err)
 	}

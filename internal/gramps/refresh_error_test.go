@@ -30,7 +30,7 @@ func TestRefreshErrorDiscardsServerTextAndRetainsHTTPIdentity(t *testing.T) {
 					testcheck.Check(t).Result(fmt.Fprintf(w, `{"message":"credential was %s"}`, secret))
 				}))
 				defer srv.Close()
-				client, _, err := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+				client, _, err := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -51,7 +51,7 @@ func TestRefreshErrorDiscardsServerTextAndRetainsHTTPIdentity(t *testing.T) {
 func TestRefreshPreservesCancellationAndTransportDetails(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	client, _, err := New(Config{URL: "http://127.0.0.1:1", Timeout: time.Second, Version: "test"})
+	client, _, err := New(Config{URL: "http://127.0.0.1:1", Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestRefreshPartialErrorResponseRetainsDeadlineWithoutEchoingSecret(t *testi
 		<-r.Context().Done()
 	}))
 	defer srv.Close()
-	client, _, err := New(Config{URL: srv.URL, Timeout: 100 * time.Millisecond, Version: "test"})
+	client, _, err := New(Config{URL: srv.URL, Timeout: 100 * time.Millisecond, Version: "test", VerifiedVersion: verified})
 	if err != nil {
 		t.Fatal(err)
 	}

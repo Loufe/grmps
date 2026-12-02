@@ -13,7 +13,6 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsconformance"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/write"
@@ -109,7 +108,7 @@ func TestOverridesMetadataTokensAndFiles(t *testing.T) {
 	server.SeedFile(t, "m1", []byte("png bytes"))
 	response, err := server.Client().Get(context.Background(), "metadata/", nil)
 	var metadata resource.Object
-	if err != nil || jsoninput.Decode(response.Body, &metadata) != nil || metadata.Obj("gramps_webapi").Str("version") != schema.OpenAPIVersion {
+	if err != nil || jsoninput.Decode(response.Body, &metadata) != nil || metadata.Obj("gramps_webapi").Str("version") != grampsfake.APIVersion {
 		t.Fatal("default metadata lacks the pinned API version", string(response.Body), err)
 	}
 	server.SetMetadata(resource.Object{"server": resource.Object{"ocr": true}})

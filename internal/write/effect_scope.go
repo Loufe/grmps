@@ -13,7 +13,7 @@ import (
 
 // RequireEventEffectVisibility rejects filtered backlink reads when a workflow
 // must bound a native effect count. The server forbids private-proxy writes too
-// (gramps-web-api v3.26.0 api/util.py:353-395), but preparation and later account
+// (pinned gramps-web-api api/util.py:353-395), but preparation and later account
 // changes still need an explicit complete-visibility check.
 func RequireEventEffectVisibility(ctx context.Context, client *gramps.Client) error {
 	identity, err := endpoint.AdminIdentity(ctx, client)
@@ -27,7 +27,7 @@ func RequireEventEffectVisibility(ctx context.Context, client *gramps.Client) er
 }
 
 // EventRecordChanges bounds the records an event-type edit may change: the
-// event and every person gramps-web-api v3.26.0 api/resources/util.py:1871-1906
+// event and every person the pinned gramps-web-api api/resources/util.py:1871-1906
 // may recommit with new primary indices, which are its Person backlinks.
 // Counting the planned person states that reference the event as well keeps
 // the bound independent of step order. No typed endpoint accepts an atomic

@@ -14,6 +14,7 @@ import (
 	"github.com/Loufe/grmps/internal/observe"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/write"
 )
@@ -33,7 +34,7 @@ func TestSavedBatchRecoversMissingHandlesAndRejectsLaterChanges(t *testing.T) {
 				fake.Seed(t, "sources", resource.Object{"handle": "source-b", "title": "Someone else's record"})
 			}
 			counts := overrideSavedBatch(t, fake, mode)
-			_, grampsWriter, err := gramps.New(gramps.Config{URL: fake.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
+			_, grampsWriter, err := gramps.New(gramps.Config{URL: fake.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
 			if err != nil {
 				t.Fatal(err)
 			}

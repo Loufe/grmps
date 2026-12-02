@@ -45,8 +45,8 @@ func (s *Server) commit(description string, changes []change) {
 }
 
 // nativeData returns a change side as the server stores it; a missing side,
-// an add's old state or a delete's new one, reads as {} (gramps-web-api
-// v3.26.0 undodb.py:119-122).
+// an add's old state or a delete's new one, reads as {} (pinned gramps-web-api
+// undodb.py:119-122).
 func nativeData(kind resource.Type, record resource.Object) any {
 	if record == nil {
 		return map[string]any{}

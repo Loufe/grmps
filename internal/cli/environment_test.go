@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/Loufe/grmps/internal/config"
-	"github.com/Loufe/grmps/internal/connect"
-	"github.com/Loufe/grmps/internal/resource/schema"
+	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -24,7 +24,7 @@ type testEnvironment struct {
 	cgndb     string
 	// versions makes the test one process, whose commands share the server
 	// versions GRAMPS_TOKEN sessions read, as grmps mcp's tool calls do.
-	versions *connect.TokenVersions
+	versions *gramps.VersionCache
 }
 
 // environments maps test names to their environments; subtests inherit their
@@ -35,7 +35,7 @@ var environments sync.Map
 // GRAMPS_CONFIG_DIR and OS configuration directory set.
 func cleanEnvironment(t *testing.T) *testEnvironment {
 	t.Helper()
-	env := &testEnvironment{values: map[string]string{"GRAMPS_CONFIG_DIR": t.TempDir()}, configDir: t.TempDir(), versions: &connect.TokenVersions{}}
+	env := &testEnvironment{values: map[string]string{"GRAMPS_CONFIG_DIR": t.TempDir()}, configDir: t.TempDir(), versions: &gramps.VersionCache{}}
 	environments.Store(t.Name(), env)
 	t.Cleanup(func() { environments.Delete(t.Name()) })
 	return env
@@ -81,7 +81,7 @@ func serveServerVersion(t *testing.T, w http.ResponseWriter, r *http.Request) bo
 	if r.URL.Path != "/api/metadata/server/" {
 		return false
 	}
-	testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, schema.OpenAPIVersion))
+	testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, grampsfake.APIVersion))
 	return true
 }
 

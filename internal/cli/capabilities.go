@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const capabilitiesHelp = "Reports version differences and the API operations and fields that changed. tested_versions is true only when the server runs exactly the Gramps Web API and Gramps versions the CLI was tested against; matching operations alone do not prove that writes behave correctly."
+const capabilitiesHelp = "Reports version differences and the API operations and fields that changed. tested_versions is true only when the server runs the Gramps Web API and Gramps minor releases the CLI was tested against; matching operations alone do not prove that writes behave correctly."
 
 const capabilitiesExample = "  grmps capabilities"
 

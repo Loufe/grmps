@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -23,7 +24,7 @@ func TestOIDCLoginUsesAdvertisedPublicOriginWithoutSendingSession(t *testing.T) 
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"enabled":true,"providers":[{"id":"native","name":"Native","login_url":"https://public.example.org/gramps/api/oidc/login/?provider=native","future":9007199254740993}]}`))
 	}))
 	defer server.Close()
-	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "PRIVATE_SESSION_TOKEN"}}})
+	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "PRIVATE_SESSION_TOKEN"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +56,7 @@ func TestOIDCLoginRejectsAmbiguousMissingAndUnsafeDiscovery(t *testing.T) {
 				testcheck.Check(t).Result(fmt.Fprint(w, tc.config))
 			}))
 			defer server.Close()
-			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
 			if err != nil {
 				t.Fatal(err)
 			}

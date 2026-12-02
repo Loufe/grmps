@@ -15,6 +15,7 @@ import (
 	"github.com/Loufe/grmps/internal/config"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/native"
@@ -65,7 +66,7 @@ func TestRawAPIRefusesRoutesReservedForTypedCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, writer, err := gramps.New(gramps.Config{URL: base[1], Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: stored.Tokens}})
+	_, writer, err := gramps.New(gramps.Config{URL: base[1], Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: stored.Tokens}})
 	if err != nil {
 		t.Fatal(err)
 	}

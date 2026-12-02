@@ -305,7 +305,7 @@ func namedFilterRevision(ctx context.Context, client *gramps.Client, namespace, 
 }
 
 // bindNamedFilterRead prevents stale collection responses after a filter edit.
-// API 3.26.0 keys its cache by query arguments and database changes; editing
+// The pinned API keys its cache by query arguments and database changes; editing
 // custom_filters.xml does not change that database timestamp. Its native filter
 // argument takes precedence over rules. Include a valid, always-true inline
 // rule whose expression carries the filter catalog revision in the cache key.

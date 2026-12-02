@@ -215,7 +215,7 @@ func sameForm(value any) bool {
 
 // Rendered reads the rendered form of a record a write just stored, for
 // callers that keep or edit rendered snapshots: the server returns native
-// states, and GET's rendered form (gramps-web-api v3.26.0 api/resources/emit.py:48-102)
+// states, and GET's rendered form (pinned gramps-web-api api/resources/emit.py:48-102)
 // cannot be derived from them without the server's type tables. Like the
 // write it follows, the read completes when the caller is interrupted. A
 // different change stamp means the record changed after that write.

@@ -7,8 +7,10 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
 func TestPinnedNativeOpenAPISchemaRegeneration(t *testing.T) {
@@ -39,8 +41,8 @@ func pinnedOpenAPISchema(t *testing.T) resource.Object {
 }
 
 func compareOpenAPISchema(expected, actual resource.Object) error {
-	if version := actual.Obj("info").Str("version"); version != apiVersion {
-		return fmt.Errorf("expected API %s, got %s", apiVersion, version)
+	if version := actual.Obj("info").Str("version"); !gramps.SameMinor(version, schema.OpenAPIVersion) {
+		return fmt.Errorf("expected a release of API %s, got %s", schema.OpenAPIVersion, version)
 	}
 	if !reflect.DeepEqual(expected, actual) {
 		return errors.New("native OpenAPI schema differs from internal/resource/schema/openapi.json; regenerate with make schemas")

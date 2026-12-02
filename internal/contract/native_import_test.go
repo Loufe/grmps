@@ -87,8 +87,9 @@ func TestNativeMediaArchiveContract(t *testing.T) {
 	if err := os.WriteFile(file, []byte("Old original"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	// The third record has a Windows path. With API 3.26.0 the slash-form
-	// member is a file-name match, so the preview must show the path change.
+	// The third record has a Windows path naming its member with backslashes,
+	// which releases of the pinned minor restore either as a file-name match
+	// storing the member's name or keeping the path, so the preview shows both.
 	content := [][]byte{[]byte("New checksum original"), []byte("New path original"), []byte("Moved path original")}
 	paths := []string{"missing-checksum.txt", "nested/missing-path.txt", `nested\Moved-Path.TXT`}
 	members := []string{"any-name.txt", paths[1], "nested/Moved-Path.TXT"}
@@ -131,7 +132,7 @@ func TestNativeMediaArchiveContract(t *testing.T) {
 	checkNativeArchiveVisibilityGap(t, server)
 	preview := s.command(t, "", "media", "import-archive", archive, "--target-tree", tree, "--dry-run")
 	if changes := preview.Obj("changes"); changes.Str("restorable_records") != "3" || !slices.ContainsFunc(resource.List(changes["targets"]), func(target resource.Object) bool {
-		return target.Str("handle") == media[2].Str("handle") && target.Str("path_after") == members[2]
+		return target.Str("handle") == media[2].Str("handle") && target.Str("path_after") == members[2] && target["path_may_stay"] == true
 	}) {
 		t.Fatal("preview must include all missing targets and the Windows path change", preview)
 	}
@@ -141,7 +142,7 @@ func TestNativeMediaArchiveContract(t *testing.T) {
 	}
 	for i, original := range media {
 		after, path := s.stored(t, resource.Media, original.Str("handle")), original.Str("path")
-		if i == 2 {
+		if i == 2 && after.Str("path") != path {
 			path = members[i]
 		}
 		if after.Str("path") != path || after.Str("desc") != original.Str("desc") || after.Str("checksum") != fmt.Sprintf("%x", md5.Sum(content[i])) {

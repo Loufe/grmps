@@ -16,6 +16,8 @@ import (
 
 	"github.com/Loufe/grmps/internal/config"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource/schema"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write/lock"
 )
@@ -28,7 +30,7 @@ func accountOptions(dir, account string, timeout, lockTimeout time.Duration) Opt
 		}
 		return ""
 	}
-	return Options{Getenv: getenv, Account: account, Timeout: timeout, LockTimeout: lockTimeout}
+	return Options{Getenv: getenv, Account: account, VerifiedVersion: schema.OpenAPIVersion, Timeout: timeout, LockTimeout: lockTimeout}
 }
 
 // clientSignallingRefreshLock opens the saved login's client, whose refresh
@@ -80,6 +82,10 @@ func TestSimultaneousAccountRefreshesReuseRotatedCredentials(t *testing.T) {
 				return
 			}
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"renewed","refresh_token":"rotated"}`))
+			return
+		}
+		if r.URL.Path == "/api/metadata/server/" {
+			testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, grampsfake.APIVersion))
 			return
 		}
 		if r.Header.Get("Authorization") == "Bearer expired" {

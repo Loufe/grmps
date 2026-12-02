@@ -52,7 +52,9 @@ Never use `git stash`: the stash is shared by every worktree, so a pop after a s
 
 ## Server first
 
-Before adding client validation, verification or a guard, read the pinned server source (the gramps-web-api version in `schema.OpenAPIVersion`). If the server already enforces it (request bodies with 400, query arguments with 422, the `/query/` grammar, write responses carrying stored state, index recomputation, undo conflicts), rely on it and map its error. Add client logic only for a cited gap, a server file and line or a failing contract test: list it under [server gaps](docs/design.md#server-gaps), name it in a comment where it is handled and keep one contract test that fails when upstream fixes it.
+Pin the server's minor release, never a patch: `schema.OpenAPIVersion` and `schema.GrampsVersion` name a MAJOR.MINOR, grmps must work on every release of it, and server source is cited without a version number. Only the contract image is one concrete release.
+
+Before adding client validation, verification or a guard, read the pinned server source (the contract image's gramps-web-api). If the server already enforces it (request bodies with 400, query arguments with 422, the `/query/` grammar, write responses carrying stored state, index recomputation, undo conflicts), rely on it and map its error. Add client logic only for a cited gap, a server file and line or a failing contract test: list it under [server gaps](docs/design.md#server-gaps), name it in a comment where it is handled and keep one contract test that fails when upstream fixes it.
 
 ## Writes
 

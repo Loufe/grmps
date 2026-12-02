@@ -10,6 +10,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -41,7 +42,7 @@ func TestNativeCalculationOptions(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "opaque"}}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "opaque"}}})
 	options := resource.Object{"max_age_probably_alive": json.Number("100"), "locale": "en"}
 	result, native, err := NativeCalculation(t.Context(), client, "estimated-dates", []string{"handle:p"}, options)
 	if err != nil || !result.Estimate || native.Str("future") != "9223372036854775807" || native.Str("death") != "" {

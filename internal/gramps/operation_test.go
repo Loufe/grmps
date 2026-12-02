@@ -61,7 +61,7 @@ func TestDoSendsOnlyReadOnlyOperations(t *testing.T) {
 	var sent []string
 	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { sent = append(sent, r.Method+" "+r.URL.RequestURI()) }))
 	defer srv.Close()
-	client, writer, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+	client, writer, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.tokens.Access = "token"
 	for _, request := range []Request{
 		{Method: "post", Path: "people/query/"},

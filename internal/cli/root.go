@@ -76,7 +76,7 @@ type Environment struct {
 	// TokenVersions shares the server versions GRAMPS_TOKEN sessions read
 	// among the runs given it, such as grmps mcp's tool calls; Run makes one
 	// for itself when it is nil.
-	TokenVersions *connect.TokenVersions
+	TokenVersions *gramps.VersionCache
 }
 
 // ProcessEnvironment is this process's environment, OS configuration

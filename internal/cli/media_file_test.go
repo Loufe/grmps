@@ -20,6 +20,7 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -98,7 +99,7 @@ func TestMediaDownloadReadFailuresRemovePartialFiles(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, "partial"))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	destination := filepath.Join(t.TempDir(), "original.bin")
 	view := resource.MediaFileView{Variant: "original"}
 	to := func(output string, stdout io.Writer) deliverFunc {

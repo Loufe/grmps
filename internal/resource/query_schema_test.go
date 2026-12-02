@@ -25,7 +25,7 @@ func querySchemaNames(t *testing.T, value Object, key string) []string {
 func TestNativeQuerySchemaNamespacesAndOwnership(t *testing.T) {
 	for _, kind := range Types {
 		value, err := querySchema(kind)
-		if err != nil || value.Str("api_version") != schema.OpenAPIVersion || value.Str("query_model_version") != schema.NativeQueryModelVersion || value.Str("gramps_version") != "6.0.8" || value.Str("resource") != kind.Name {
+		if err != nil || value.Str("api_version") != schema.OpenAPIVersion || value.Str("query_model_version") != schema.NativeQueryModelVersion || value.Str("gramps_version") != schema.GrampsVersion || value.Str("resource") != kind.Name {
 			t.Fatal("query schema lost native pin or type", kind, value, err)
 		}
 		columns := querySchemaNames(t, value, "columns")

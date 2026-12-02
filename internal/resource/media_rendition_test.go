@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -33,7 +34,7 @@ func TestMediaPNGRenditionUsesImageBytes(t *testing.T) {
 		testcheck.Check(t).Result(w.Write(original.Bytes()))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	var output bytes.Buffer
 	result, err := DownloadMediaFile(t.Context(), client, MediaFileView{Variant: "preview", Size: 4}, "abc", "png", &output)
 	if err != nil {
@@ -64,7 +65,7 @@ func TestMediaRenditionRejectsInvalidAndOversizedImages(t *testing.T) {
 		t.Run(tc.want, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { testcheck.Check(t).Result(w.Write(tc.data)) }))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 			var output bytes.Buffer
 			_, err := DownloadMediaFile(t.Context(), client, MediaFileView{Variant: "preview", Size: 4}, "abc", "png", &output)
 			if err == nil || !strings.Contains(err.Error(), tc.want) || output.Len() != 0 {

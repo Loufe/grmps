@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/writetest"
 	"io"
 	"net/http"
@@ -20,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/job"
@@ -57,8 +59,6 @@ func (s *archiveServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == "GET" && r.URL.Path == "/api/users/-/":
 		testcheck.Check(s.t).Result(fmt.Fprint(w, `{"name":"Archivist","tree":"one"}`))
-	case r.Method == "GET" && r.URL.Path == "/api/metadata/server/":
-		testcheck.Check(s.t).Result(fmt.Fprint(w, `{"gramps_webapi":{"version":"3.26.0"}}`))
 	case r.Method == "GET" && r.URL.Path == "/api/media/":
 		listed := []resource.Object{}
 		for _, record := range s.records {
@@ -104,8 +104,11 @@ func (s *archiveServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // newArchiveFixture has one missing original matched by checksum, one with an
 // empty checksum matched by path, one with a Windows path matched by file
-// name, two whose shared file name matches no member unambiguously, one
-// missing original absent from the archive and one original that is present.
+// name, one with a Windows path naming its member, two whose shared file name
+// matches no member unambiguously, one missing original absent from the
+// archive and one original that is present. The server stores the member's
+// name as the path of both Windows paths, as releases reading backslashes
+// literally do.
 func newArchiveFixture(t *testing.T) (*archiveServer, gramps.Writer, string) {
 	t.Helper()
 	server := &archiveServer{
@@ -118,22 +121,23 @@ func newArchiveFixture(t *testing.T) (*archiveServer, gramps.Writer, string) {
 			{"handle": "m5", "gramps_id": "O5", "path": `C:\Users\Example\Pictures\Epsilon.JPG`, "checksum": "", "desc": "Epsilon"},
 			{"handle": "m6", "gramps_id": "O6", "path": "old/zeta.png", "checksum": "", "desc": "Zeta"},
 			{"handle": "m7", "gramps_id": "O7", "path": "other/ZETA.png", "checksum": "", "desc": "Zeta copy"},
+			{"handle": "m8", "gramps_id": "O8", "path": `scans\theta.jpg`, "checksum": "", "desc": "Theta"},
 		},
 		files:   map[string]string{"m4": "delta original"},
-		members: map[string]string{"m1": "alpha original", "m2": "beta original", "m5": "epsilon original"},
-		paths:   map[string]string{"m5": "photos/epsilon.jpg"},
-		restore: []string{"m1", "m2", "m5"},
+		members: map[string]string{"m1": "alpha original", "m2": "beta original", "m5": "epsilon original", "m8": "theta original"},
+		paths:   map[string]string{"m5": "photos/epsilon.jpg", "m8": "scans/theta.jpg"},
+		restore: []string{"m1", "m2", "m5", "m8"},
 		state:   "SUCCESS",
 	}
 	http := httptest.NewServer(server)
 	t.Cleanup(http.Close)
-	_, writer, err := gramps.New(gramps.Config{URL: http.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ImportFile","ViewPrivate"]}`)) + ".signature"}}})
+	_, writer, err := gramps.New(gramps.Config{URL: http.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"one","permissions":["ImportFile","ViewPrivate"]}`)) + ".signature"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var archive strings.Builder
 	z := zip.NewWriter(&archive)
-	for name, body := range map[string]string{"renamed/alpha.jpg": "alpha original", "scans/beta.jpg": "beta original", "photos/epsilon.jpg": "epsilon original", "new/zeta.png": "zeta original"} {
+	for name, body := range map[string]string{"renamed/alpha.jpg": "alpha original", "scans/beta.jpg": "beta original", "photos/epsilon.jpg": "epsilon original", "new/zeta.png": "zeta original", "scans/theta.jpg": "theta original"} {
 		w, err := z.Create(name)
 		if err != nil {
 			t.Fatal(err)
@@ -166,34 +170,37 @@ func TestNativeArchivePreparationSelectsMissingOriginals(t *testing.T) {
 	for _, target := range plan.Media {
 		members[target.Before.Str("handle")], paths[target.Before.Str("handle")] = target.Member, target.Path
 	}
-	if len(members) != 3 || members["m1"] != "renamed/alpha.jpg" || members["m2"] != "scans/beta.jpg" || members["m5"] != "photos/epsilon.jpg" || plan.Media[1].Checksum != nativeMD5("beta original") {
+	if len(members) != 4 || members["m1"] != "renamed/alpha.jpg" || members["m2"] != "scans/beta.jpg" || members["m5"] != "photos/epsilon.jpg" || members["m8"] != "scans/theta.jpg" || plan.Media[1].Checksum != nativeMD5("beta original") {
 		t.Fatal("archive matching selected the wrong originals", plan.Media)
 	}
-	if paths["m1"] != "" || paths["m2"] != "" || paths["m5"] != "photos/epsilon.jpg" || resource.List(plan.Summary["targets"])[2].Str("path_after") != "photos/epsilon.jpg" {
+	targets := resource.List(plan.Summary["targets"])
+	if paths["m1"] != "" || paths["m2"] != "" || paths["m5"] != "photos/epsilon.jpg" || targets[2].Str("path_after") != "photos/epsilon.jpg" || targets[2]["path_may_stay"] != nil {
 		t.Fatal("archive matching predicted the wrong paths", paths, plan.Summary)
+	}
+	if paths["m8"] != "scans/theta.jpg" || targets[3].Str("path_after") != "scans/theta.jpg" || targets[3]["path_may_stay"] != true {
+		t.Fatal("archive matching did not show that a Windows path naming its member may stay", plan.Summary)
 	}
 	unresolved := []string{}
 	for _, record := range resource.List(plan.Summary["unresolved_records"]) {
 		unresolved = append(unresolved, record.Str("handle"))
 	}
-	if !slices.Equal(plan.MissingBefore, []string{"m1", "m2", "m3", "m5", "m6", "m7"}) || plan.Summary.Str("archive_files") != "4" || plan.Summary.Str("restorable_records") != "3" || !slices.Equal(unresolved, []string{"m3", "m6", "m7"}) {
+	if !slices.Equal(plan.MissingBefore, []string{"m1", "m2", "m3", "m5", "m6", "m7", "m8"}) || plan.Summary.Str("archive_files") != "5" || plan.Summary.Str("restorable_records") != "4" || !slices.Equal(unresolved, []string{"m3", "m6", "m7"}) {
 		t.Fatal("archive summary misreported missing originals", plan.MissingBefore, plan.Summary)
 	}
 }
 
 func TestArchiveWindowsPathMatchWithDuplicateFileNames(t *testing.T) {
-	const storedPath = `nested\portrait.jpg`
+	// Releases that read backslashes literally leave the shared file name
+	// unresolved, while those reading them as separators match the full path.
 	entries := []nativeArchiveEntry{{Member: "nested/portrait.jpg"}, {Member: "other/portrait.jpg"}}
-	if matches := matchArchivePaths([]string{storedPath}, entries, false); len(matches) != 0 {
-		t.Fatal("API 3.26.0 would leave the ambiguous file name unresolved", matches)
-	}
-	if match := matchArchivePaths([]string{storedPath}, entries, true)[storedPath]; match.Member != entries[0].Member {
-		t.Fatal("API 3.26.1 would match the full path", match)
+	var refused *fault.Error
+	if matches, err := matchArchivePaths([]string{`nested\portrait.jpg`}, entries); !errors.As(err, &refused) || refused.Code != fault.AmbiguousCode {
+		t.Fatal("a path the server releases match differently was not refused", matches, err)
 	}
 }
 
 func TestNativeArchiveVerificationChecksMetadataAndOriginals(t *testing.T) {
-	for _, mode := range []string{"verified", "rename skipped", "rename skipped by a failure", "still missing", "metadata changed", "checksum changed", "different bytes"} {
+	for _, mode := range []string{"verified", "path kept", "rename skipped", "rename skipped by a failure", "still missing", "metadata changed", "checksum changed", "different bytes"} {
 		t.Run(mode, func(t *testing.T) {
 			server, writer, file := newArchiveFixture(t)
 			client := writer.Client()
@@ -207,6 +214,9 @@ func TestNativeArchiveVerificationChecksMetadataAndOriginals(t *testing.T) {
 				t.Fatal(err)
 			}
 			switch mode {
+			case "path kept":
+				// Releases reading backslashes as separators keep the path.
+				delete(server.paths, "m8")
 			case "rename skipped":
 				server.restore = []string{"m1", "m2"}
 			case "rename skipped by a failure":
@@ -224,15 +234,15 @@ func TestNativeArchiveVerificationChecksMetadataAndOriginals(t *testing.T) {
 				server.files["m2"] = "Beta original"
 			}
 			verification, err := verifyNativeArchive(t.Context(), client, plan, map[string]any{"failures": server.failures})
-			want := map[string]string{"rename skipped by a failure": "reported 1 failed uploads, so skipped media m5 may have failed", "still missing": "m1 is still missing", "metadata changed": "m1 metadata differs", "checksum changed": "m2 metadata differs after import (field checksum)", "different bytes": "media m2 original file differs"}[mode]
+			want := map[string]string{"rename skipped by a failure": "reported 1 failed uploads, so skipped media m5, m8 may have failed", "still missing": "m1 is still missing", "metadata changed": "m1 metadata differs", "checksum changed": "m2 metadata differs after import (field checksum)", "different bytes": "media m2 original file differs"}[mode]
 			switch mode {
-			case "verified":
-				if err != nil || verification.VerifiedRecords != 3 || len(verification.SkippedRecords) != 0 || verification.RemainingMissingCount != 3 || !verification.MetadataVerified {
+			case "verified", "path kept":
+				if err != nil || verification.VerifiedRecords != 4 || len(verification.SkippedRecords) != 0 || verification.RemainingMissingCount != 3 || !verification.MetadataVerified {
 					t.Fatal("restored originals were not verified", verification, err)
 				}
 				return
 			case "rename skipped":
-				if err != nil || verification.VerifiedRecords != 2 || !slices.Equal(verification.SkippedRecords, []string{"m5"}) || verification.RemainingMissingCount != 4 {
+				if err != nil || verification.VerifiedRecords != 2 || !slices.Equal(verification.SkippedRecords, []string{"m5", "m8"}) || verification.RemainingMissingCount != 5 {
 					t.Fatal("a skipped file-name match was not reported", verification, err)
 				}
 				return
@@ -270,7 +280,7 @@ func TestNativeArchiveImportPartialJobFailureRetainsFence(t *testing.T) {
 				t.Fatal("archive import lost its receipt or repeated dispatch", readErr, server.dispatches)
 			}
 			if state != "FAILURE" {
-				if err != nil || !result.Outcome.Verified || receipt.State != ReceiptVerified || !errors.Is(fenceErr, os.ErrNotExist) || len(result.Outcome.Affected) != 3 {
+				if err != nil || !result.Outcome.Verified || receipt.State != ReceiptVerified || !errors.Is(fenceErr, os.ErrNotExist) || len(result.Outcome.Affected) != 4 {
 					t.Fatal("successful archive import was not verified", result.Outcome, receipt.State, err, fenceErr)
 				}
 				if skipped := result.Outcome.Affected[2]; skipped.Handle != "m5" || (skipped.Outcome == "unchanged") != (state == "SKIPPED") {
@@ -287,7 +297,7 @@ func TestNativeArchiveImportPartialJobFailureRetainsFence(t *testing.T) {
 					t.Fatal("partially restored media reported as verified", failure.Result.Affected)
 				}
 			}
-			if len(failure.Result.Affected) != 3 || server.files["m1"] != "alpha original" {
+			if len(failure.Result.Affected) != 4 || server.files["m1"] != "alpha original" {
 				t.Fatal("partial failure lost its affected media", failure.Result.Affected)
 			}
 			if _, err := Import(t.Context(), runtime, options); err == nil || server.dispatches != 1 {

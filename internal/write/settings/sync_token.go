@@ -167,7 +167,7 @@ func applySyncToken(ctx context.Context, session *write.Session, plan SyncTokenP
 		request, status = gramps.Request{Method: "POST", Path: endpoint.SyncTokenPath, Body: body, RedactResponse: true}, planmodel.Created
 	}
 	// Revocation returns 204 once deleted and creation the stored row with its
-	// one-time secret (gramps-web-api 3.26.0 api/resources/access_tokens.py:221-247),
+	// one-time secret (pinned gramps-web-api api/resources/access_tokens.py:221-247),
 	// so neither is read back.
 	apply := &settingsApply{
 		Requests: []gramps.Request{request},
