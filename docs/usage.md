@@ -40,7 +40,7 @@ Sessions are stored as plain text with owner-only permissions (mode 0600 on Unix
 
 `permissions` shows which administration actions the current token allows. Device sync tokens (`auth sync-token`) and calendar feed tokens (`anniversaries token`) are separate credentials; creating one writes the one-time secret to a new private file, which cannot be retrieved from the server later. Revoking a sync token stops future exchanges, but already issued short-lived logins stay valid until they expire.
 
-`api` calls any endpoint with the current session. It does not redact arbitrary bodies, so keep its previews and output private and pass secrets with `--data @FILE`. It refuses native transaction and bulk deletion endpoints, and the native jobs that import, restore, undo, import media archives and repair or migrate a tree; use `sync`, `TYPE delete`, `import file`, `tree restore` (Gramps XML only), `history undo`, `media import-archive`, `tree repair` and `tree migrate`.
+`api` calls any endpoint with the current session; `grmps help api` lists what it refuses and the commands to use instead.
 
 ## AI assistants
 

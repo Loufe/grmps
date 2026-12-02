@@ -35,7 +35,7 @@ type apiOptions struct {
 	body   []byte
 }
 
-const apiHelp = "PATH is relative to /api/. Send JSON with --data or a file with --file, and save the response unchanged with --output; --dry-run shows the request without sending it. Previews and output are not redacted, so pass credentials with --data @FILE or @- and keep output private. A PUT replaces the whole record, so its body is first checked for missing fields. Transactions (POST transactions/), bulk edits, deletion and server jobs are refused; use sync, TYPE edit or delete, import file, tree restore, history undo, media import-archive, tree repair or tree migrate. Writes sent this way are unverified; prefer typed commands."
+const apiHelp = "PATH is relative to /api/. Send JSON with --data or a file with --file; --output saves the response unchanged and --dry-run previews the request without sending it. Nothing is redacted, so pass credentials with --data @FILE or @- and keep output private. A PUT replaces the whole record, so its body is first checked for missing fields. Refused: POST transactions/, bulk edits, bulk deletion and the server jobs that import, restore, import media archives, undo, repair or migrate; use sync, TYPE edit or delete, import file, tree restore, media import-archive, history undo, tree repair or migrate. Its writes are unverified."
 
 const apiExample = "  grmps api GET metadata/\n  grmps api GET people/ -q page=1 -q pagesize=10\n  grmps api POST people/query/ --data '{\"select\":[\"handle\",\"gramps_id\"],\"limit\":10}'\n  grmps api GET openapi.json --no-auth\n  grmps api PUT people/HANDLE --data @person.json --dry-run"
 
