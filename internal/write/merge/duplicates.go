@@ -461,7 +461,7 @@ func duplicateMember(record resource.Object) DuplicateMember {
 	return DuplicateMember{Handle: record.Str("handle"), GrampsID: record.Str("gramps_id")}
 }
 
-// DuplicateSurvivor is a group's survivor and the stored fields, null when absent, that identify a record of its type: a citation's page, a source's title, a media record's description and MIME type, a note's type.
+// DuplicateSurvivor is a group's survivor and the stored fields, null when absent, that identify a record of its type: a citation's page, a source's title, a media record's description and MIME type, a note's type and text.
 type DuplicateSurvivor struct {
 	DuplicateMember
 	Fields resource.Object `json:",embed"`
@@ -469,7 +469,7 @@ type DuplicateSurvivor struct {
 }
 
 // duplicateSummaryFields identify a survivor in previews.
-var duplicateSummaryFields = map[resource.Type][]string{resource.Citations: {"page"}, resource.Sources: {"title"}, resource.Media: {"desc", "mime"}, resource.Notes: {"type"}}
+var duplicateSummaryFields = map[resource.Type][]string{resource.Citations: {"page"}, resource.Sources: {"title"}, resource.Media: {"desc", "mime"}, resource.Notes: {"type", "text"}}
 
 func duplicateSurvivor(kind resource.Type, record resource.Object) DuplicateSurvivor {
 	fields := resource.Object{}
