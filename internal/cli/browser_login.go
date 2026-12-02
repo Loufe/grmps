@@ -133,6 +133,15 @@ func (b *browserSignIn) submit(w http.ResponseWriter, r *http.Request) {
 		Server: strings.TrimSpace(r.PostForm.Get("server")),
 		User:   strings.TrimSpace(r.PostForm.Get("username")),
 	}
+	// The terminal warns before sending a password over plain HTTP; a page
+	// cannot warn before the password is typed, so it asks the user to
+	// confirm the address it warned about before sending it.
+	view.Warning = connect.InsecureLogin(view.Server)
+	view.Confirmed = r.PostForm.Get("insecure") == view.Server
+	if view.Warning != "" && !view.Confirmed {
+		renderBrowserSignIn(w, http.StatusBadRequest, view)
+		return
+	}
 	if err := b.signIn(r.Context(), view.Server, view.User, r.PostForm.Get("password")); err != nil {
 		view.Error = err.Error()
 		renderBrowserSignIn(w, http.StatusBadRequest, view)
@@ -164,8 +173,8 @@ func (b *browserSignIn) signIn(ctx context.Context, address, username, password 
 }
 
 type browserSignInView struct {
-	Server, User, Error string
-	Connected           bool
+	Server, User, Error, Warning string
+	Connected, Confirmed         bool
 }
 
 func renderBrowserSignIn(w http.ResponseWriter, status int, view browserSignInView) {
@@ -189,6 +198,7 @@ var browserSignInPage = template.Must(template.New("sign-in").Parse(`<!doctype h
   label { display: block; margin: 1rem 0; }
   input, button { box-sizing: border-box; font: inherit; padding: .55rem .7rem; }
   input { display: block; margin-top: .25rem; width: 100%; }
+  [type="checkbox"] { display: inline; width: auto; }
   [role="alert"] { border-inline-start: .25rem solid currentColor; padding-inline-start: .75rem; }
 </style>
 <main>
@@ -208,7 +218,9 @@ var browserSignInPage = template.Must(template.New("sign-in").Parse(`<!doctype h
 <label>Password
 <input type="password" name="password" autocomplete="current-password" required>
 </label>
-<button>Sign in</button>
+{{if .Warning}}<p role="alert">{{.Warning}}</p>
+<label><input type="checkbox" name="insecure" value="{{.Server}}"{{if .Confirmed}} checked{{end}}> Send my password over HTTP anyway</label>
+{{end}}<button>Sign in</button>
 </form>
 {{end}}
 </main>
