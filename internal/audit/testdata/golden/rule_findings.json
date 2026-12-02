@@ -414,7 +414,7 @@
         {
           "gramps_id": "N1",
           "handle": "n1",
-          "label": "The inspected marriage entry identifies Anne as Robert's wife and names both parents. The exact bir…",
+          "label": "The inspected marriage entry identifies Anne as Robert's wife and names both parents. The exact birthday remains unproved.",
           "path": "text.string",
           "record_hash": "sha256:19829ee3420757021683c5192e04568b218a37b02dce9ce7825463610589870e",
           "type": "note"
@@ -422,7 +422,7 @@
         {
           "gramps_id": "N2",
           "handle": "n2",
-          "label": "The inspected marriage entry identifies Anne as Robert's wife and names both parents. The exact bir…",
+          "label": "The inspected marriage entry identifies Anne as Robert's wife and names both parents. The exact birthday remains unproved.",
           "path": "text.string",
           "record_hash": "sha256:63a5dd418c09fa6e5c286984e402926c661139fcfd1d70770f784873a9b16926",
           "type": "note"

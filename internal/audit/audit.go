@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/Loufe/grmps/internal/collection"
-	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
@@ -510,28 +509,14 @@ func (d *auditData) inspected(types ...resource.Type) iter.Seq[resource.RecordSn
 	}
 }
 
-// RecordLabel names a record with a short label: a person's name, an event's type and date, or a note's first line.
+// RecordLabel names a record with its one-line title from resource.Type.Title.
 type RecordLabel struct {
 	resource.RecordRef
 	Label string `json:"label"`
 }
 
 func auditRecord(kind resource.Type, record resource.Object) RecordLabel {
-	label := record.Str("title")
-	switch kind {
-	case resource.People:
-		label = resource.PersonSummary(record).Str("name")
-	case resource.Media:
-		label = record.Str("desc")
-	case resource.Events:
-		label = record.Str("type") + " " + dates.DateText(record.Obj("date"))
-	case resource.Notes:
-		label, _, _ = strings.Cut(strings.TrimSpace(record.Obj("text").Str("string")), "\n")
-		label = resource.Shorten(label, 100)
-	case resource.Citations:
-		label = resource.Shorten(record.Str("page"), 100)
-	}
-	return RecordLabel{RecordRef: resource.RefOf(kind, record), Label: strings.TrimSpace(label)}
+	return RecordLabel{RecordRef: resource.RefOf(kind, record), Label: kind.Title(record)}
 }
 
 // annotateTasks marks note findings whose note describes a native task, so a

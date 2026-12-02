@@ -127,7 +127,7 @@ func TestAuditNoteTypeVariantsAndLabels(t *testing.T) {
 	if len(entities) != 1 || resource.List(entities[0]["records"])[0].Str("gramps_id") != "N3" {
 		t.Fatalf("entity note missed or another note flagged: %#v", entities)
 	}
-	if label := resource.List(entities[0]["records"])[0].Str("label"); label != "Smith &amp; Sons ledger." {
+	if label := resource.List(entities[0]["records"])[0].Str("label"); label != "Smith &amp; Sons ledger. Second line" {
 		t.Fatal("note label", label)
 	}
 }
