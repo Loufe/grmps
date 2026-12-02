@@ -70,7 +70,8 @@ func TestNativeMisleadingRefusals(t *testing.T) {
 		{"negative tile", gramps.Request{Method: "GET", Path: "media/" + media.Str("handle") + "/tile/0/-1/0"}, http.StatusNotFound},
 		{"missing filter rule", gramps.Request{Method: "GET", Path: "people/", Query: url.Values{"rules": {`{"rules":[{"name":"SyntheticMissingRule"}]}`}}}, http.StatusNotFound},
 	} {
-		_, err := s.writer.Do(t.Context(), tc.request)
+		// Each request only reads, so the read client sends it.
+		_, err := s.client.Do(t.Context(), tc.request)
 		var refused *gramps.APIError
 		if !errors.As(err, &refused) || refused.StatusCode != tc.status || refused.Message != http.StatusText(tc.status) || len(refused.Fields) != 0 {
 			t.Fatal("pinned API no longer sends this refusal without its cause", tc.name, err)
