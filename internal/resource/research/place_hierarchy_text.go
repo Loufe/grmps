@@ -28,6 +28,9 @@ func (h Hierarchy) WriteText(w io.Writer) error {
 		if !h.Complete {
 			p.Linef("Incomplete: %d unread beyond the hierarchy boundary. Increase --hierarchy-depth or --linked-limit.", len(h.Boundary))
 		}
+		if len(h.OtherParents) > 0 {
+			p.Linef("Other parents of enclosed places, outside this hierarchy: %d.", len(h.OtherParents))
+		}
 	})
 	return p.Err()
 }

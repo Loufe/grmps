@@ -93,7 +93,8 @@ func assertExpandedResearchText(t *testing.T, base []string) {
 
 // A place's hierarchy follows its parents up and its enclosed places down, so
 // a town leaves out its sibling and the county holds both; an enclosed
-// place's other parent, which is not walked, is listed in the boundary.
+// place's other parent, which no bound would walk, is listed apart from the
+// boundary and leaves the hierarchy complete.
 func TestPlaceHierarchyFollowsParentsUpAndEnclosedPlacesDown(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
@@ -102,18 +103,20 @@ func TestPlaceHierarchyFollowsParentsUpAndEnclosedPlacesDown(t *testing.T) {
 	fake.SeedJSON(t, "places", `{"handle":"town","gramps_id":"P3","title":"Town","placeref_list":[{"ref":"county"}]}`)
 	fake.SeedJSON(t, "places", `{"handle":"village","gramps_id":"P4","title":"Village","placeref_list":[{"ref":"county"},{"ref":"parish"}]}`)
 	for _, test := range []struct {
-		root, nodes, boundary string
+		root, nodes, others string
 	}{{"P3", "P1,P3", ""}, {"P1", "P1,P3,P4", "parish"}} {
-		hierarchy := executeImport(t, base, "places", "show", test.root, "--sections", "hierarchy").Obj("hierarchy")
+		result := executeImport(t, base, "places", "show", test.root, "--sections", "hierarchy")
+		hierarchy := result.Obj("hierarchy")
 		ids := []string{}
 		for _, node := range resource.List(hierarchy["nodes"]) {
 			ids = append(ids, node.Str("gramps_id"))
 		}
-		boundary := strings.Join(resource.HandleValues(hierarchy, "boundary"), ",")
-		if slices.Sort(ids); strings.Join(ids, ",") != test.nodes || boundary != test.boundary || hierarchy["complete"] != (test.boundary == "") {
-			t.Fatal("place hierarchy crossed to a sibling, lost an enclosed place or hid an unwalked parent", test.root, hierarchy)
+		others := strings.Join(resource.HandleValues(hierarchy, "other_parents"), ",")
+		if slices.Sort(ids); strings.Join(ids, ",") != test.nodes || others != test.others || len(resource.List(hierarchy["boundary"])) != 0 || hierarchy["complete"] != true || result["sections_complete"] != true {
+			t.Fatal("place hierarchy crossed to a sibling, lost an enclosed place or counted an unwalked parent as unread", test.root, result)
 		}
 	}
+	assertViewText(t, base, []string{"places", "show", "P1", "--sections", "hierarchy"}, []string{"Other parents of enclosed places, outside this hierarchy: 1."})
 }
 
 func TestResearchSectionsAvoidUnusedReadsAndRawViewBypassesExpansion(t *testing.T) {
