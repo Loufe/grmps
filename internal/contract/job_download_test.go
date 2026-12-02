@@ -23,6 +23,10 @@ func TestJobDownloadContract(t *testing.T) {
 	if id == "" {
 		t.Fatal("native job dispatch missing ID", started)
 	}
+	// A lost job observed by ID is classified by this name (job.readOnlyTasks).
+	if status := s.command(t, "", "server-job", "get", id); status.Str("name") != "gramps_webapi.api.tasks.export_media" {
+		t.Fatal("native job name changed; update the read-only task names", status)
+	}
 	destination := filepath.Join(t.TempDir(), "archive.zip")
 	result := s.command(t, "", "server-job", "download", id, "--output", destination, "--wait")
 	if result["downloaded"] != true || result.Str("job_id") != id || result.Str("state") != "SUCCESS" {

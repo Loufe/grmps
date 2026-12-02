@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +16,7 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/nativeimportfixture"
+	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write/native"
 )
 
@@ -122,5 +126,44 @@ func assertInspectionJSON(t *testing.T, receipt native.ImportReceipt, path, got 
 	want, err := resource.Encode(legacy)
 	if err != nil || got != string(want) {
 		t.Fatalf("receipt inspection JSON changed: got %s, want %s (%v)", got, want, err)
+	}
+}
+
+func TestLostImportPreviewWasOnlyAbandoned(t *testing.T) {
+	t.Parallel()
+	for _, action := range []string{"import", "restore"} {
+		t.Run(action, func(t *testing.T) {
+			server, base := recordServer(t)
+			token := setupJWT("fake-tree")
+			server.AcceptTokens(token)
+			setEnv(t, "GRAMPS_TOKEN", token)
+			// The server names a dry run's job like a real one's (api/tasks.py:432,488).
+			name, args := "import_file", []string{"import", "file", "--extension", "gramps"}
+			if action == "restore" {
+				name, args = "restore_backup", []string{"tree", "restore"}
+			}
+			server.Override("GET /api/importers/{$}", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) {
+				testcheck.Check(t).Result(fmt.Fprint(w, `[{"extension":"gramps"}]`))
+			})
+			preview := func(w http.ResponseWriter, r *http.Request, _ http.HandlerFunc) {
+				if r.URL.Query().Get("dry_run") != "true" {
+					t.Error("preview dispatched a real import", r.URL)
+				}
+				w.WriteHeader(http.StatusAccepted)
+				testcheck.Check(t).Result(fmt.Fprint(w, `{"task":{"id":"t1"}}`))
+			}
+			server.Override("POST /api/importers/{extension}/file", preview)
+			server.Override("POST /api/importers/{extension}/file/restore", preview)
+			server.Override("GET /api/tasks/t1", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) {
+				testcheck.Check(t).Result(fmt.Fprintf(w, `{"task_id":"t1","name":"gramps_webapi.api.tasks.%s","state":"FAILURE","status":"lost","info":"worker stopped"}`, name))
+			})
+			file := filepath.Join(t.TempDir(), "input.gramps")
+			testcheck.Require(t).Error(os.WriteFile(file, []byte("synthetic upload"), 0600))
+			args = append(append(base, args...), file, "--target-tree", "fake-tree", "--dry-run")
+			_, _, err := execute(t, "", args...)
+			if err == nil || !strings.Contains(err.Error(), "job t1 was abandoned after it stopped responding: worker stopped") {
+				t.Fatal("lost import preview was reported as a possible change", err)
+			}
+		})
 	}
 }

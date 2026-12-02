@@ -60,7 +60,8 @@ func NativeOperation(ctx context.Context, client *gramps.Client, send Send, path
 		return nil, err
 	}
 	dispatch, cancel := context.WithTimeout(ctx, options.MaxWait)
-	response, err := send(dispatch, gramps.Request{Method: "POST", Path: path, Query: query})
+	request := gramps.Request{Method: "POST", Path: path, Query: query}
+	response, err := send(dispatch, request)
 	cancel()
 	if err != nil {
 		return nil, fmt.Errorf("native operation %s failed; inspect server-job list before repeating if dispatch was uncertain: %w", path, err)
@@ -70,7 +71,7 @@ func NativeOperation(ctx context.Context, client *gramps.Client, send Send, path
 		result.Complete, result.State, result.omitResult = true, Success, true
 		return result, nil
 	}
-	parsed, err := ParseNativeResponse(response.Body)
+	parsed, err := ParseNativeResponse(request, response.Body)
 	if err != nil {
 		return result, err
 	}

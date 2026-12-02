@@ -16,12 +16,12 @@ import (
 
 func TestResultURLsAndBinaryDestinationErrors(t *testing.T) {
 	for _, value := range []string{"/api/media/archive/a.zip", "/api/exporters/ged/file/processed/a.ged", "/api/reports/ancestors/file/processed/a.pdf"} {
-		if _, err := ResultPath(namedObject{"url": value}); err != nil {
+		if _, err := ResultRequest(namedObject{"url": value}); err != nil {
 			t.Fatal("native artifact rejected", value, err)
 		}
 	}
 	for _, value := range []string{"", "https://example.org/api/media/archive/a.zip", "//example.org/api/media/archive/a.zip", "/api/media/archive/../a.zip", "/api/media/archive/a.zip?jwt=token", "/api/media/archive/a.zip#fragment", "/api/people/abc", "/api/exporters/gramps/file", "/api/media/archive/a%2fb.zip"} {
-		if _, err := ResultPath(namedObject{"url": value}); err == nil {
+		if _, err := ResultRequest(namedObject{"url": value}); err == nil {
 			t.Fatal("unsafe or non-artifact URL accepted", value)
 		}
 	}

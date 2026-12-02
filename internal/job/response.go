@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
 )
 
@@ -19,6 +20,9 @@ type NativeResponse struct {
 	Result    any
 	Complete  bool
 	JobStatus map[string]any
+	// readOnly marks a job queued by a request that changes neither the tree
+	// nor its settings, which a lost job's error reports.
+	readOnly bool
 }
 
 // State is SUCCESS for a complete response, otherwise the last observed job
@@ -36,25 +40,27 @@ func (r NativeResponse) State() State {
 // Lost reports a job last observed as lost, like Status.Lost.
 func (r NativeResponse) Lost() bool { return lost(r.JobStatus) }
 
-func ParseNativeResponse(body []byte) (NativeResponse, error) {
+// ParseNativeResponse parses the body of the response to request.
+func ParseNativeResponse(request gramps.Request, body []byte) (NativeResponse, error) {
 	var result any
 	if err := jsoninput.DecodeStrict(body, &result); err != nil {
 		return NativeResponse{}, fmt.Errorf("invalid native operation response; inspect native jobs before repeating: %w", err)
 	}
-	return ParseNativeValue(result)
+	return ParseNativeValue(request, result)
 }
 
-// ParseNativeValue handles an already decoded response, including non-JSON text
-// from OCR. A synchronous null is valid here; callers decide whether their
-// operation requires a usable result. Only the native task.id envelope queues a job.
-func ParseNativeValue(result any) (NativeResponse, error) {
+// ParseNativeValue handles an already decoded response to request, including
+// non-JSON text from OCR. A synchronous null is valid here; callers decide
+// whether their operation requires a usable result. Only the native task.id
+// envelope queues a job.
+func ParseNativeValue(request gramps.Request, result any) (NativeResponse, error) {
 	if object := nativeObject(result); object != nil {
 		if task, present := object["task"]; present {
 			id, ok := nativeObject(task)["id"].(string)
 			if !ok || ValidateID(id) != nil {
 				return NativeResponse{}, errors.New("native operation returned no usable job ID; inspect native jobs before repeating")
 			}
-			return NativeResponse{JobID: id}, nil
+			return NativeResponse{JobID: id, readOnly: request.ReadOnly()}, nil
 		}
 	}
 	return NativeResponse{Result: result, Complete: true}, nil

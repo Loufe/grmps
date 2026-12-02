@@ -55,9 +55,22 @@ func (s Status) Lost() bool { return lost(s.Record) }
 func lost(record map[string]any) bool { return text(record, "status") == "lost" }
 
 // readOnlyTasks are the server jobs grmps observes that never change the tree,
-// by the task name a status reports (api/tasks.py:342,370,659,688,718,801,835):
-// a lost one of these was only abandoned, while any other may have written.
-var readOnlyTasks = map[string]bool{"search_reindex_full": true, "search_reindex_incremental": true, "export_db": true, "generate_report": true, "export_media": true, "media_ocr": true, "verify_database": true}
+// by the name a status reports, which is Celery's default name for each
+// unnamed shared_task in api/tasks.py:342,370,659,688,718,801,835 (the module
+// path and function name, recorded at api/tasks.py:153): a lost one of these
+// was only abandoned, while any other may have written. They classify a job
+// observed by ID; Await also knows whether the request that queued its job
+// was read only. import_file and restore_backup are absent because a dry run
+// carries the same name as a real import or restore.
+var readOnlyTasks = map[string]bool{
+	"gramps_webapi.api.tasks.search_reindex_full":        true,
+	"gramps_webapi.api.tasks.search_reindex_incremental": true,
+	"gramps_webapi.api.tasks.export_db":                  true,
+	"gramps_webapi.api.tasks.generate_report":            true,
+	"gramps_webapi.api.tasks.export_media":               true,
+	"gramps_webapi.api.tasks.media_ocr":                  true,
+	"gramps_webapi.api.tasks.verify_database":            true,
+}
 
 func text(record map[string]any, key string) string {
 	value, _ := record[key].(string)
@@ -82,6 +95,8 @@ type Runtime struct {
 	// OnStatus runs for each validated observation, before progress reporting
 	// or another poll. An error stops observation and retains the last status.
 	OnStatus func(Status) error
+	// readOnly marks a job Await observes for a read-only request.
+	readOnly bool
 }
 
 func (r Runtime) Get(ctx context.Context, id string) (Status, error) {
@@ -167,6 +182,7 @@ func (r Runtime) Await(ctx context.Context, response NativeResponse, limit time.
 	if response.Complete {
 		return response, nil
 	}
+	r.readOnly = response.readOnly
 	status, err := r.Wait(ctx, response.JobID, limit)
 	response.JobStatus = status.Record
 	if err != nil {
@@ -191,7 +207,7 @@ func (r Runtime) observe(ctx context.Context, id string, last *Status, status St
 	switch state := status.State(); {
 	case state == Success:
 		return true, nil
-	case status.Lost() && readOnlyTasks[text(status.Record, "name")]:
+	case status.Lost() && (r.readOnly || readOnlyTasks[text(status.Record, "name")]):
 		return true, fmt.Errorf("job %s was abandoned after it stopped responding: %s", id, shorten(status.Info()))
 	case status.Lost():
 		return true, fmt.Errorf("job %s was abandoned after it stopped responding and may have changed the tree: %s", id, shorten(status.Info()))
@@ -227,24 +243,27 @@ func ResultObject(value any) (map[string]any, error) {
 	return nil, errors.New("job did not return a result object")
 }
 
-// ResultPath permits only native artifact-download routes on the current API.
-// Result URLs cannot redirect credentials or name arbitrary record endpoints.
-func ResultPath(value any) (string, error) {
+// ResultRequest returns the download of a job result, permitting only native
+// artifact-download routes on the current API. Result URLs cannot redirect
+// credentials or name arbitrary record endpoints.
+func ResultRequest(value any) (gramps.Request, error) {
 	result, err := ResultObject(value)
 	if err != nil {
-		return "", err
+		return gramps.Request{}, err
 	}
 	u, err := url.Parse(text(result, "url"))
 	if err != nil || u.Scheme != "" || u.Host != "" || u.RawQuery != "" || u.Fragment != "" || !strings.HasPrefix(u.Path, "/api/") || path.Clean(u.Path) != u.Path {
-		return "", errors.New("job result must contain a native API artifact URL")
+		return gramps.Request{}, errors.New("job result must contain a native API artifact URL")
 	}
 	// A clean path has no empty, "." or ".." segments.
 	parts := strings.Split(strings.TrimPrefix(u.Path, "/api/"), "/")
-	allowed := len(parts) == 3 && parts[0] == "media" && parts[1] == "archive" || len(parts) == 5 && (parts[0] == "reports" || parts[0] == "exporters") && parts[2] == "file" && parts[3] == "processed"
-	if !allowed || strings.Contains(u.Path, "\\") {
-		return "", errors.New("job result URL is not a supported artifact endpoint")
+	archive := len(parts) == 3 && parts[0] == "media" && parts[1] == "archive"
+	processed := len(parts) == 5 && (parts[0] == "reports" || parts[0] == "exporters") && parts[2] == "file" && parts[3] == "processed"
+	if !archive && !processed || strings.Contains(u.Path, "\\") {
+		return gramps.Request{}, errors.New("job result URL is not a supported artifact endpoint")
 	}
-	return strings.TrimPrefix(u.EscapedPath(), "/api/"), nil
+	// Only the media archive redirects to storage.
+	return gramps.Request{Method: "GET", Path: strings.TrimPrefix(u.EscapedPath(), "/api/"), FollowRedirect: archive}, nil
 }
 
 // Download describes a job artifact copied by DownloadResult: its size, MIME type and the URL it was read from.
@@ -258,13 +277,14 @@ func (r Runtime) DownloadResult(ctx context.Context, value any, writer io.Writer
 	if writer == nil {
 		return Download{}, errors.New("artifact destination writer is required")
 	}
-	endpoint, err := ResultPath(value)
+	request, err := ResultRequest(value)
 	if err != nil {
 		return Download{}, err
 	}
-	response, err := r.Client.Do(ctx, gramps.Request{Method: "GET", Path: endpoint, Into: writer, FollowRedirect: strings.HasPrefix(endpoint, "media/archive/")})
+	request.Into = writer
+	response, err := r.Client.Do(ctx, request)
 	if err != nil {
 		return Download{}, err
 	}
-	return Download{Bytes: response.Size, MIME: response.Header.Get("Content-Type"), ResultURL: "/api/" + endpoint}, nil
+	return Download{Bytes: response.Size, MIME: response.Header.Get("Content-Type"), ResultURL: "/api/" + request.Path}, nil
 }
