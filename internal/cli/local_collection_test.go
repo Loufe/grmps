@@ -53,6 +53,10 @@ func TestCollectionCommandsAreOfflineAndUseSharedOutput(t *testing.T) {
 	if err != nil || !strings.Contains(out, "\n  \"raw\"") || strings.Contains(out, "\"families\"") {
 		t.Fatalf("raw person: %s %v", out, err)
 	}
+	out, _, err = execute(t, "", append(base, "collection", "show", file, "person:1", "--jq", "[.events[], .families[].events[]? | .ref + \" \" + .role]")...)
+	if err != nil || out != "[\"event:7 Primary\",\"event:9 Family\"]\n" {
+		t.Fatalf("event roles missing from JSON: %s %v", out, err)
+	}
 	out, stderr, err := execute(t, "", append(base, "collection", "inspect", file, "--progress", "--jq", ".counts.person")...)
 	if err != nil || out != "3\n" || !strings.Contains(stderr, "Read RootsMagic table") || len(server.Requests()) != 0 {
 		t.Fatalf("inspect progress: %s %s %v", out, stderr, err)
