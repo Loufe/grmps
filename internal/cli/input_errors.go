@@ -47,19 +47,24 @@ func ignoredFlags(cmd *cobra.Command, except string) *pflag.FlagSet {
 	return flags
 }
 
-// commandLookupError explains unavailable commands and unknown subcommands.
-// Cobra checks unknown words only at the root, and would answer with the
-// group's help and success.
+// commandLookupError distinguishes unknown commands from recognized commands
+// that need a folder.
 func commandLookupError(cmd *cobra.Command, args []string) error {
-	if cmd == nil {
-		return nil
+	if err := unknownSubcommand(cmd, args); err != nil {
+		return err
 	}
 	for target := cmd; target != nil; target = target.Parent() {
-		if advice := target.Annotations[missingFolderAnnotation]; advice != "" {
-			return fault.InvalidInput(fmt.Errorf("%s requires access to local files, but no folder is configured: %s", cmd.CommandPath(), advice))
+		if reason := target.Annotations[missingFolderAnnotation]; reason != "" {
+			return fault.InvalidInput(fmt.Errorf("%s requires access to local files, but %s", cmd.CommandPath(), reason))
 		}
 	}
-	if !cmd.HasParent() || cmd.Runnable() || !cmd.HasSubCommands() {
+	return nil
+}
+
+// Cobra checks unknown words only at the root, and would answer with the
+// group's help and success.
+func unknownSubcommand(cmd *cobra.Command, args []string) error {
+	if cmd == nil || !cmd.HasParent() || cmd.Runnable() || !cmd.HasSubCommands() {
 		return nil
 	}
 	flags := ignoredFlags(cmd, "")
@@ -79,7 +84,11 @@ func commandLookupError(cmd *cobra.Command, args []string) error {
 		} else {
 			message += "; see " + cmd.CommandPath() + " --help"
 		}
-		return invalidCommandLine(errors.New(message))
+		err := errors.New(message)
+		if cmd.Hidden {
+			return fault.InvalidInput(err)
+		}
+		return invalidCommandLine(err)
 	}
 	return nil
 }

@@ -32,6 +32,8 @@ type Scope struct {
 	Folder string
 	// browserSetup is available through the bundled plugin's setup tool.
 	browserSetup bool
+	// folderErr explains why a saved folder could not be used on this call.
+	folderErr error
 }
 
 // WriteScope is how far a run may change the tree.
@@ -164,7 +166,7 @@ func restrictRemote(group *cobra.Command, scope Scope) {
 			if cmd.Annotations == nil {
 				cmd.Annotations = map[string]string{}
 			}
-			cmd.Annotations[missingFolderAnnotation] = scope.folderAdvice()
+			cmd.Annotations[missingFolderAnnotation] = scope.folderRefusal()
 		}
 	}
 }
@@ -174,6 +176,13 @@ func (s Scope) folderAdvice() string {
 		return "open Gramps Web → Set up in Codex, or request the browser link with gramps_setup, and fill in Folder for files"
 	}
 	return "set Folder for files in the Gramps extension settings, or set GRAMPS_FOLDER in the MCP server configuration, then reconnect"
+}
+
+func (s Scope) folderRefusal() string {
+	if s.folderErr != nil {
+		return fmt.Sprintf("the saved folder is unavailable (%v). To restore file access, %s", s.folderErr, s.folderAdvice())
+	}
+	return "no folder is configured. To enable file access, " + s.folderAdvice()
 }
 
 // requiresFlag reports whether cmd requires a flag marked with annotation
@@ -274,7 +283,7 @@ func (s Scope) inFolder(name, path, advice string) (string, error) {
 		return "", fault.InvalidInput(fmt.Errorf("%s names no path", name))
 	}
 	if s.Folder == "" {
-		return "", fault.InvalidInput(fmt.Errorf("%s names a local file, which this caller cannot reach until the user sets a folder for grmps: %s%s", name, s.folderAdvice(), advice))
+		return "", fault.InvalidInput(fmt.Errorf("%s names a local file, but %s%s", name, s.folderRefusal(), advice))
 	}
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(s.Folder, path)

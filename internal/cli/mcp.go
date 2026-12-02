@@ -54,8 +54,10 @@ func (a *app) serveMCP(cmd *cobra.Command, browser bool) error {
 		return err
 	}
 	options.Run = func(ctx context.Context, class mcpserver.Class, args []string, input string) (out mcpserver.Output) {
-		env := toolEnvironment(a.env, class, folder(ctx))
+		path, folderErr := folder(ctx)
+		env := toolEnvironment(a.env, class, path)
 		env.Scope.browserSetup = browser
+		env.Scope.folderErr = folderErr
 		err := Run(ctx, a.version, args, Streams{In: strings.NewReader(input), Out: &out.Stdout, Err: &out.Stderr}, env)
 		out.Exit = ExitCode(err)
 		return out
@@ -63,7 +65,7 @@ func (a *app) serveMCP(cmd *cobra.Command, browser bool) error {
 	return mcpserver.Serve(ctx, cmd.InOrStdin(), cmd.OutOrStdout(), options)
 }
 
-func (a *app) mcpFolder(ctx context.Context, browser bool, options *mcpserver.Options) (func(context.Context) string, error) {
+func (a *app) mcpFolder(ctx context.Context, browser bool, options *mcpserver.Options) (func(context.Context) (string, error), error) {
 	if browser {
 		setup, err := a.mcpBrowserSetup()
 		if err != nil {
@@ -77,7 +79,7 @@ func (a *app) mcpFolder(ctx context.Context, browser bool, options *mcpserver.Op
 		named = ""
 	}
 	folder, err := checkToolFolder(a.connection(a.timeout), named, "GRAMPS_FOLDER")
-	return func(context.Context) string { return folder }, err
+	return func(context.Context) (string, error) { return folder, nil }, err
 }
 
 // toolWrites is how far each tool class may change the tree; an unknown

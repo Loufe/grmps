@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -216,6 +217,15 @@ func TestMCPBrowserSetupEnablesFileAccess(t *testing.T) {
 	if text, failed := callTool(t, session, "gramps_write", upload); failed || !strings.Contains(text, "Synthetic scan") || len(fake.Records(resource.Media)) != 1 {
 		t.Fatal("the active connection could not upload from the folder", text)
 	}
+	if err := os.Rename(folder, folder+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	if text, failed := callTool(t, session, "gramps_write", upload); !failed || !strings.Contains(text, "the saved folder is unavailable") || !strings.Contains(text, "gramps_setup") {
+		t.Fatal("upload did not explain why the saved folder stopped working", text)
+	}
+	if text, failed := callTool(t, session, "gramps_read", map[string]any{"args": []string{"status"}}); failed || !strings.Contains(text, "Fake tree") {
+		t.Fatal("a missing folder stopped unrelated reads", text)
+	}
 	end()
 
 	fake, session, _ = serveMCPWithArgs(t, args, settings...)
@@ -340,11 +350,14 @@ func TestMCPWithoutAFolderHasNoFileCommands(t *testing.T) {
 	if failed || strings.Contains(text, "\n  collection ") || strings.Contains(text, "\n  backup ") || !strings.Contains(text, "\n  export ") {
 		t.Fatal("help without a folder", failed, text)
 	}
-	if text, failed = callTool(t, session, "gramps_write", map[string]any{"args": []string{"--save", "saved.json", "status"}}); !failed || !strings.Contains(text, "until the user sets a folder") {
+	if text, failed = callTool(t, session, "gramps_write", map[string]any{"args": []string{"--save", "saved.json", "status"}}); !failed || !strings.Contains(text, "no folder is configured") {
 		t.Fatal("saved a file without a folder", failed, text)
 	}
 	if text, failed = callTool(t, session, "gramps_read", map[string]any{"args": []string{"collection", "people", "family.ged"}}); !failed || !strings.Contains(text, "no folder is configured") || !strings.Contains(text, "GRAMPS_FOLDER") {
 		t.Fatal("collection did not explain the missing folder", failed, text)
+	}
+	if text, failed = callTool(t, session, "gramps_read", map[string]any{"args": []string{"collection", "typo"}}); !failed || !strings.Contains(text, "unknown command") || !strings.Contains(text, "typo") || strings.Contains(text, "no folder is configured") {
+		t.Fatal("the missing folder masked an unknown subcommand", failed, text)
 	}
 	if text, failed = callTool(t, session, "gramps_help", map[string]any{"command": []string{"media", "upload"}}); !failed || !strings.Contains(text, "Folder for files") {
 		t.Fatal("upload help did not direct the user to the folder setting", failed, text)
