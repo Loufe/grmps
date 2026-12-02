@@ -57,6 +57,7 @@ jobs:
           codex_bundle="$RUNNER_TEMP/codex-bundle"
           unzip -q "grmps_${RELEASE_TAG}_codex_windows_amd64.zip" -d "$codex_bundle"
           manifest="$codex_bundle/.codex-plugin/plugin.json"
+          jq -e '.interface | all(.displayName, .shortDescription, .longDescription, .developerName; type == "string" and test("\\S"))' "$manifest" > /dev/null
           test "$(jq -r .version "$manifest")" = "${RELEASE_TAG#v}"
           test -f "$codex_bundle/$(jq -r .mcpServers "$manifest")"
           test -f "$codex_bundle/$(jq -r .onboardingSkill "$manifest")"
