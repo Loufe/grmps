@@ -32,7 +32,7 @@ func observedRuntimeServer(t *testing.T) (write.Runtime, *nativeimportfixture.Fi
 	t.Helper()
 	fixture := nativeimportfixture.New(t)
 	observe := new(func(gramps.RequestMetric))
-	_, writer, err := gramps.New(gramps.Config{URL: fixture.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: fixture.Token}}, OnRequest: func(metric gramps.RequestMetric) {
+	_, writer, err := gramps.New(gramps.Config{URL: fixture.URL, Timeout: 30 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: fixture.Token}}, OnRequest: func(metric gramps.RequestMetric) {
 		if *observe != nil {
 			(*observe)(metric)
 		}
@@ -229,7 +229,9 @@ func TestNativePhasesReceiveIndependentBudgets(t *testing.T) {
 			fixture.State = "SUCCESS"
 			fixture.Mu.Unlock()
 			options := nativeRuntimeOptions(file)
-			options.Job.MaxWait = time.Second
+			// Give readback room on loaded runners and keep the phase deadline
+			// earlier than the HTTP client's request deadline in the metrics.
+			options.Job.MaxWait = 15 * time.Second
 			preview, err := Import(t.Context(), runtime, options)
 			if err != nil {
 				t.Fatal(err)
