@@ -111,6 +111,37 @@ func TestContentFingerprintReportsInvalidDependency(t *testing.T) {
 	}
 }
 
+// A source comparison reports a record or link value JSON cannot encode
+// instead of comparing a hash of empty input.
+func TestSourceComparisonReportsUnencodableValues(t *testing.T) {
+	snapshot := func(recordRaw, linkRaw collection.Row) *collection.Snapshot {
+		child, parent := fingerprintPlace("place:child"), fingerprintPlace("place:parent")
+		parent.Raw = recordRaw
+		link := fingerprintParent(child.Ref, parent.Ref)
+		link.Raw = linkRaw
+		s := &collection.Snapshot{Records: []collection.Record{child, parent}, Links: []collection.Link{link}}
+		if err := s.Index(); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	invalid := collection.Row{"Latitude": math.Inf(1)}
+	var unsupported *json.UnsupportedValueError
+	s := snapshot(invalid, nil)
+	if _, err := comparisonOf(s, s); !errors.As(err, &unsupported) || !strings.Contains(err.Error(), "place:parent") {
+		t.Fatalf("record token error = %v", err)
+	}
+	s = snapshot(nil, invalid)
+	p, err := comparisonOf(s, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, _ := s.Get("place:child")
+	if content, err := p.content(s, *child); content != nil || !errors.As(err, &unsupported) || !strings.Contains(err.Error(), "place:parent") {
+		t.Fatalf("link content = %v, %v", content, err)
+	}
+}
+
 func fingerprintPlace(ref string) collection.Record {
 	return collection.Record{Ref: ref, Kind: "place", Label: ref, Place: &collection.Place{}}
 }
