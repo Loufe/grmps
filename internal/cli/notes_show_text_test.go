@@ -48,7 +48,7 @@ func TestNotesShowTextRepeatsCompleteSingleViews(t *testing.T) {
 		{"file", "", "", []string{"@" + file}, []int{1, 0}},
 		{"stdin repeats", "N2 N1 N2", "", []string{"@-"}, []int{1, 0, 1}},
 		{"stdin single", "N1", "", []string{"@-"}, []int{0}},
-		{"limited", "", "1 of 2 records, incomplete; increase or remove --limit", []string{"N1", "N2", "--limit", "1"}, []int{0}},
+		{"limited", "", "1 of 2 records, incomplete\nRead more with a larger --limit or --limit 0.", []string{"N1", "N2", "--limit", "1"}, []int{0}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			args := append(slices.Clone(base), "notes", "show")

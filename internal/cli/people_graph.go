@@ -58,6 +58,8 @@ func (a *app) peopleGraphCommand(direction string) *cobra.Command {
 	}
 	intRangeFlag(cmd.Flags(), &options.Generations, "generations", 5, 1, 20, "must be 1–20", "Maximum generations/relationship steps (1–20)")
 	intRangeFlag(cmd.Flags(), &options.MaxPeople, "max-people", 500, 1, 10000, "must be 1–10000", "Maximum people returned/read (1–10000)")
+	boundFlag(cmd, "generations", "complete")
+	boundFlag(cmd, "max-people", "complete")
 	return cmd
 }
 

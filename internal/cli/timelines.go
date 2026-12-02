@@ -94,6 +94,7 @@ func (a *app) placeTimelineCommand() *cobra.Command {
 	attachTimelineFilter(cmd, &options.Filter)
 	cmd.Flags().BoolVar(&options.Descendants, "descendants", false, "Include events at child locations recursively")
 	intRangeFlag(cmd.Flags(), &options.MaxPlaces, "max-places", 1000, 1, 10000, "must be 1–10000", "Maximum places inspected (1–10000)")
+	boundFlag(cmd, "max-places", "scope_complete")
 	countLimitFlag(cmd, &options.Limit, "Maximum events expanded after filtering and sorting; 0 is unbounded")
 	cmd.Flags().BoolVar(&view.NativeDates, "native-dates", false, nativeDatesHelp)
 	enumFlag(cmd, &view.Evidence, "evidence", "repositories", "Evidence expansion", research.EvidenceLevels())

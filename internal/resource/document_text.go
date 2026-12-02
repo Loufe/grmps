@@ -23,7 +23,8 @@ func (r RecordRef) WriteText(w io.Writer) error {
 	return p.Err()
 }
 
-// RenderText shares the section layout, table and completeness line across listings.
+// RenderText shares the section layout, table and completeness line across
+// listings; more continues a section that its command's result does not bound.
 func (l Listing[T]) RenderText(p *output.Layout, label, more string, headers []string, row func(T) []string) {
 	render := func(p *output.Layout) {
 		rows := make([][]string, len(l.Records))
@@ -31,7 +32,7 @@ func (l Listing[T]) RenderText(p *output.Layout, label, more string, headers []s
 			rows[i] = row(record)
 		}
 		p.Table(headers, rows)
-		l.Completeness(p, more)
+		l.summary(p, more)
 	}
 	if label == "" {
 		render(p)
@@ -40,7 +41,11 @@ func (l Listing[T]) RenderText(p *output.Layout, label, more string, headers []s
 	}
 }
 
-func (l Listing[T]) Completeness(p *output.Layout, more string) {
+// Completeness summarizes a listing its command bounds; the command says how
+// to read more.
+func (l Listing[T]) Completeness(p *output.Layout) { l.summary(p, "") }
+
+func (l Listing[T]) summary(p *output.Layout, more string) {
 	if !l.Complete {
 		p.Line(output.Incomplete(l.Count, l.Total, more))
 	}
@@ -51,7 +56,7 @@ func (l Listing[T]) WriteText(w io.Writer) error {
 	if err := l.recordSection(p, false); err != nil {
 		return err
 	}
-	l.Completeness(p, "increase or remove --limit")
+	l.Completeness(p)
 	return p.Err()
 }
 
@@ -100,18 +105,15 @@ func (c Page[T]) WriteText(w io.Writer) error {
 	if err := c.recordSection(p, c.Detailed); err != nil {
 		return err
 	}
-	c.Completeness(p, "use --all or increase --limit")
+	c.Completeness(p)
 	return p.Err()
 }
 
-func (c Page[T]) Completeness(p *output.Layout, more string) {
+func (c Page[T]) Completeness(p *output.Layout) {
 	if c.Complete {
 		return
 	}
-	if c.NextPage != nil {
-		more = fmt.Sprintf("next page %d (--page %d)", *c.NextPage, *c.NextPage)
-	}
-	summary := output.Incomplete(c.Count, c.Total, more)
+	summary := output.Incomplete(c.Count, c.Total, "")
 	if c.Page != nil {
 		summary = fmt.Sprintf("Page %d: %s", *c.Page, summary)
 	}

@@ -33,7 +33,7 @@ func TestCollectionCommandsAreOfflineAndUseSharedOutput(t *testing.T) {
 		t.Fatalf("full/filter: %s %v", out, err)
 	}
 	out, _, err = execute(t, "", append(base, "collection", "people", file, "--page-size", "1", "--format", "text")...)
-	if err != nil || !strings.Contains(out, "Alice Example") || !strings.Contains(out, "1 of 3 records, incomplete; next page 2 (--page 2)") {
+	if err != nil || !strings.Contains(out, "Alice Example") || !strings.Contains(out, "1 of 3 records, incomplete\nRead more with a larger --limit, --all or --page 2.\n") {
 		t.Fatalf("text list: %s %v", out, err)
 	}
 	out, _, err = execute(t, "", append(base, "collection", "people", file, "--search", "ally", "--jq", "[.count, .total, .complete, .records[0].name]")...)

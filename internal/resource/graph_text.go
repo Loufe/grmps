@@ -56,7 +56,7 @@ func generationText(value any) string {
 
 func graphBoundary(p *output.Layout, complete bool, size int) {
 	if !complete {
-		p.Linef("Incomplete: boundary size %d. Increase --generations or --max-people to search further.", size)
+		p.Linef("Incomplete: boundary size %d.", size)
 	}
 }
 

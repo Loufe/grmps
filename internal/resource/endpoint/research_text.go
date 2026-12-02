@@ -43,7 +43,7 @@ func (r NativeTimelineView) WriteText(w io.Writer) error {
 	kind, _ := resource.Find(r.AnchorType)
 	p.Line(r.Anchor.Str("gramps_id"), cmp.Or(kind.Title(r.Anchor), r.AnchorType))
 	p.Fields(output.Field("Date range", r.Dates))
-	r.RenderText(p, "Events", "increase or remove --limit",
+	r.RenderText(p, "Events", "",
 		[]string{"ID", "Event", "Date", "Place", "Person", "Age", "Category", "Description"}, nativeTimelineRow)
 	return p.Err()
 }
@@ -104,7 +104,7 @@ func (l AnniversaryList) WriteText(w io.Writer) error {
 		}
 	}
 	list := resource.ListingOf(entries, l.Total, l.Complete)
-	list.RenderText(p, "Anniversaries", "increase --limit", []string{"ID", "Event", "Date", "Years since"}, func(a Anniversary) []string {
+	list.RenderText(p, "Anniversaries", "", []string{"ID", "Event", "Date", "Years since"}, func(a Anniversary) []string {
 		years := ""
 		if a.YearsSince != nil {
 			years = fmt.Sprint(*a.YearsSince)

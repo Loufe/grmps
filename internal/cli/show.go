@@ -95,6 +95,6 @@ func (v noteSelection) WriteText(w io.Writer) error {
 		}
 		p.Document(record)
 	}
-	v.Completeness(p, "increase or remove --limit")
+	v.Completeness(p)
 	return p.Err()
 }

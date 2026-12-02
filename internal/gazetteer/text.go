@@ -27,7 +27,7 @@ func (r SearchResult) WriteText(w io.Writer) error {
 		p.Table([]string{"ID", "Name", "Type", "Province", "Status", "Latitude", "Longitude"}, rows)
 	})
 	if !r.Complete {
-		p.Line("More candidates may exist. Increase --limit or narrow the name search.")
+		p.Line("More candidates may exist.")
 	}
 	return p.Err()
 }
