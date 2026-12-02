@@ -125,8 +125,8 @@ func renderEvents(p *output.Layout, events []EventView) {
 	p.Section("Events", len(events), func(p *output.Layout) {
 		for _, event := range events {
 			role := ""
-			if event.role != "" {
-				role = "(" + event.role + ")"
+			if event.Role != "" {
+				role = "(" + event.Role + ")"
 			}
 			p.Line(event.Ref, event.Type, displayDate(event.Date), role, event.Details)
 			p.Indent(func(p *output.Layout) {
@@ -143,7 +143,7 @@ func renderEvents(p *output.Layout, events []EventView) {
 func renderFamilies(p *output.Layout, families []FamilyView) {
 	p.Section("Families", len(families), func(p *output.Layout) {
 		for _, family := range families {
-			p.Line(family.Ref, family.relationship, family.Membership)
+			p.Line(family.Ref, family.Relationship, family.Membership)
 			p.Indent(func(p *output.Layout) {
 				p.Section("Members", len(family.Members), func(p *output.Layout) {
 					for _, member := range family.Members {
