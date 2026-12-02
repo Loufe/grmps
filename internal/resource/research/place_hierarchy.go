@@ -6,16 +6,17 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-// Hierarchy is the places around a root place: the places read, the parent links between them with each reference's historical date, and the unread boundary within the depth and place bounds.
+// Hierarchy is the places around a root place: the places read, the parent links between them with each reference's historical date, the unread boundary the depth and place bounds cut, and the other parents of enclosed places, which no bound would read.
 type Hierarchy struct {
-	Root      string            `json:"root"`
-	Nodes     []resource.Object `json:"nodes"`
-	Links     []HierarchyLink   `json:"links"`
-	Count     int               `json:"count"`
-	Complete  bool              `json:"complete"`
-	Boundary  []string          `json:"boundary"`
-	Depth     int               `json:"depth"`
-	MaxPlaces int               `json:"max_places"`
+	Root         string            `json:"root"`
+	Nodes        []resource.Object `json:"nodes"`
+	Links        []HierarchyLink   `json:"links"`
+	Count        int               `json:"count"`
+	Complete     bool              `json:"complete"`
+	Boundary     []string          `json:"boundary"`
+	OtherParents []string          `json:"other_parents"`
+	Depth        int               `json:"depth"`
+	MaxPlaces    int               `json:"max_places"`
 }
 
 // HierarchyLink is a place's native reference to its enclosing place.
@@ -45,9 +46,10 @@ func (l *Reader) PlaceHierarchy(ctx context.Context, root string) (Hierarchy, er
 			links = append(links, HierarchyLink{Child: place.Str("handle"), Parent: parent.Str("ref"), Reference: parent})
 		}
 	}
-	// An enclosed place's other parents are not walked, so they join the
-	// boundary: every link names a place read or listed there.
-	listed := map[string]bool{}
+	// An enclosed place's other parents are never walked at any depth, so
+	// they are listed apart from the boundary and leave the hierarchy
+	// complete: every link names a place read or listed in one of the two.
+	listed, others := map[string]bool{}, []string{}
 	for _, handle := range walk.boundary {
 		listed[handle] = true
 	}
@@ -57,10 +59,10 @@ func (l *Reader) PlaceHierarchy(ctx context.Context, root string) (Hierarchy, er
 	for _, link := range links {
 		if !listed[link.Parent] {
 			listed[link.Parent] = true
-			walk.boundary = append(walk.boundary, link.Parent)
+			others = append(others, link.Parent)
 		}
 	}
-	return Hierarchy{Root: root, Nodes: nodes, Links: links, Count: len(nodes), Complete: len(walk.boundary) == 0, Boundary: walk.boundary, Depth: l.view.HierarchyDepth, MaxPlaces: l.view.LinkedLimit}, nil
+	return Hierarchy{Root: root, Nodes: nodes, Links: links, Count: len(nodes), Complete: len(walk.boundary) == 0, Boundary: walk.boundary, OtherParents: others, Depth: l.view.HierarchyDepth, MaxPlaces: l.view.LinkedLimit}, nil
 }
 
 // placeNode is a place to read and the directions to follow from it: the root
