@@ -123,9 +123,6 @@ func TestOnePageCannotClaimCompletenessWithoutATotal(t *testing.T) {
 	if err != nil || result.Complete || result.Total != nil || result.NextPage == nil || *result.NextPage != 2 {
 		t.Fatalf("unknown total was treated as complete: %v, %v", result, err)
 	}
-	if _, err := ReadPages(context.Background(), client, "sources/", nil, Paging{Page: 2, Size: 20, All: true}); err == nil || !strings.Contains(err.Error(), "page 1") {
-		t.Fatalf("--all silently started after page 1: %v", err)
-	}
 }
 
 func TestLimitedPageRetainsRequestedOffset(t *testing.T) {

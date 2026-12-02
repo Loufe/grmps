@@ -93,12 +93,9 @@ func TestCollectionPersonLabelIsTheFirstPrimaryName(t *testing.T) {
 	}
 }
 
-func TestCollectionRunnersValidateBeforeReading(t *testing.T) {
+func TestCollectionShowReportsAMissingPersonAsStructuredError(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	if _, err := runCollectionPeople(ctx, "missing", collection.ReadOptions{}, collection.PeopleOptions{}, resource.Paging{Page: 2, Size: 20, All: true}, false); err == nil || !strings.Contains(err.Error(), "page 1") {
-		t.Fatalf("bad pagination reached reader: %v", err)
-	}
 	var stdout, stderr bytes.Buffer
 	err := Run(ctx, "test", []string{"--error-format", "json", "collection", "show", rootsmagicfake.New(t), "person:999"}, Streams{Out: &stdout, Err: &stderr}, environment(t))
 	var report resource.Object

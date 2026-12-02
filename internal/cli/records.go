@@ -135,7 +135,8 @@ const defaultPageSize = 50
 
 // pageFlags are the flags of every paged read, under the one stop rule of
 // resource.Paging: one page by default, pages until --limit records or the
-// end, or every page with --all.
+// end, or every page with --all. They are the one home of valid paging: a
+// positive page and page size, and --all with neither --page nor --limit.
 type pageFlags struct{ resource.Paging }
 
 // attach declares the flags; noun names what a page holds and numbered adds
