@@ -37,9 +37,6 @@ func (o Outcome) RenderText(p *output.Layout, diff []RecordDiff) {
 	if len(o.Recovery) > 0 {
 		p.Section("Recovery", len(o.Recovery), func(p *output.Layout) {
 			for _, step := range o.Recovery {
-				if step == o.RecoveryText.Instruction && o.RecoveryText.Display != "" {
-					step = o.RecoveryText.Display
-				}
 				p.Line(step)
 			}
 		})

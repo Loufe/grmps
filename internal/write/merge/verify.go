@@ -32,7 +32,7 @@ func (v *mergeVerification) uncertain() planmodel.Outcome {
 	plan, kind := v.plan, v.plan.Type
 	survivor, other := plan.Survivor.Str("handle"), plan.Other.Str("handle")
 	recovery := []string{
-		"Inspect " + kind.Name + " get " + survivor + ", " + kind.Name + " get " + other + " and the reviewed incoming records",
+		"Inspect both records with " + output.Command(kind.Name+" get", nil, survivor, other) + ", then the reviewed incoming records",
 		"Use history list to inspect related transactions",
 	}
 	result := planmodel.Outcome{Outcome: planmodel.Uncertain, Verified: false, Affected: []planmodel.Record{{Type: kind.Singular, Handle: survivor, GrampsID: plan.Survivor.Str("gramps_id"), Outcome: planmodel.Uncertain}, {Type: kind.Singular, Handle: other, GrampsID: plan.Other.Str("gramps_id"), Outcome: planmodel.Uncertain}}, Recovery: recovery}

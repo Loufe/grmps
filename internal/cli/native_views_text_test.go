@@ -70,7 +70,7 @@ func TestReviewedApplyUsesOriginalCredentialFileFlag(t *testing.T) {
 	args := append(slices.Clone(base), "--format", "text", "server-settings", "set", "EMAIL_HOST_PASSWORD", "--value", "@"+path, "--dry-run")
 	out, diag, err := execute(t, "", args...)
 	if err != nil || !strings.Contains(out, "server-settings set EMAIL_HOST_PASSWORD") || !strings.Contains(out, "--value='@"+path+"'") ||
-		!strings.Contains(out, "--expect ") || strings.Contains(out+diag, "synthetic-hidden-password") {
+		!strings.Contains(out, "--expect=") || strings.Contains(out+diag, "synthetic-hidden-password") {
 		t.Fatal(out, diag, err)
 	}
 }

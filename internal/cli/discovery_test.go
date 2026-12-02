@@ -44,7 +44,7 @@ func TestNativeFilterConveniencesAndTextCompleteness(t *testing.T) {
 		}
 		http.Error(w, `{"code":404,"status":"Not Found"}`, http.StatusNotFound)
 	})
-	if _, _, err := execute(t, "", append(append(base, "sources", "list"), "--filter-rules", `{"rules":[{"name":"MadeUp"}]}`)...); err == nil || !strings.Contains(err.Error(), "inspect filters rules sources") {
+	if _, _, err := execute(t, "", append(append(base, "sources", "list"), "--filter-rules", `{"rules":[{"name":"MadeUp"}]}`)...); err == nil || !strings.Contains(err.Error(), "inspect with grmps filters rules sources") {
 		t.Fatal("unknown rule was not explained", err)
 	}
 	start := len(server.Requests())

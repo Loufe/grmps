@@ -9,6 +9,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -80,7 +81,7 @@ func (s *Session) deleteUnlinked(ctx context.Context, change Change, kind resour
 		return deleteResult(kind, before, effects, false), nil
 	}
 	if err := checkUnlinkedEffects(kind, handle, planned, effects); err != nil {
-		recovery := "Inspect " + kind.Name + " get " + handle + ", its owners and history list before another deletion"
+		recovery := "Inspect with " + output.Command(kind.Name+" get", nil, handle) + ", then its owners and history list, before another deletion"
 		return Result{}, Unknown(kind, before, recovery, fmt.Errorf("the deletion was committed, but %w", err))
 	}
 	for _, effect := range effects {
@@ -229,7 +230,7 @@ func (s *Session) sendDelete(ctx context.Context, change Change, kind resource.T
 	}
 	effects = []planmodel.RecordEffect{{Type: kind, Handle: handle, Before: before}}
 	unknown := func(err error) error {
-		return Unknown(kind, before, "Inspect "+kind.Name+" get "+handle+" and history list for related changes before retrying deletion", err)
+		return Unknown(kind, before, "Inspect with "+output.Command(kind.Name+" get", nil, handle)+" and history list for related changes before retrying deletion", err)
 	}
 	err = ResolveLost(ctx, err, unknown, func(ctx context.Context) (bool, bool, error) {
 		current, err := resource.Stored(ctx, s.client, kind, handle)

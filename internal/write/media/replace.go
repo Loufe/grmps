@@ -63,7 +63,7 @@ func replaceMediaOriginal(ctx context.Context, session *write.Session, before re
 		return write.Result{}, refusal
 	}
 	failure := func(err error) (write.Result, error) {
-		unknown := write.Unknown(kind, before, "Inspect media get "+before.Str("handle")+" and run media verify with the intended local file before repeating replacement", err)
+		unknown := write.Unknown(kind, before, "Inspect with "+output.Command("media get", nil, before.Str("handle"))+" and run media verify with the intended local file before repeating replacement", err)
 		details := recovery
 		details.Handle, details.ExpectedFile = before.Str("handle"), original.FileDigest
 		details.PreviousFile = map[string]string{"path": before.Str("path"), "checksum": before.Str("checksum"), "mime": before.Str("mime")}

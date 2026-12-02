@@ -61,28 +61,27 @@ func (a *app) withApplyCommand(cmd *cobra.Command, value any) any {
 }
 
 // replayFlags snapshots the original arguments before handlers open input files.
-func replayFlags(cmd *cobra.Command) []string {
-	var words []string
+func replayFlags(cmd *cobra.Command) []output.Flag {
+	var flags []output.Flag
 	cmd.Flags().Visit(func(flag *pflag.Flag) {
 		switch flag.Name {
 		case "dry-run", "expect", "format", "pretty", "jq", "jq-exit-status", "jq-raw-output", "result", "save":
 			return
 		}
-		name := "--" + flag.Name + "="
 		if values, ok := flag.Value.(pflag.SliceValue); ok {
 			if flag.Value.Type() == "stringArray" {
 				for _, item := range values.GetSlice() {
-					words = append(words, name+output.ShellWord(item))
+					flags = append(flags, output.Flag{Name: flag.Name, Value: item})
 				}
 			} else {
 				csv := strings.TrimSuffix(strings.TrimPrefix(flag.Value.String(), "["), "]")
-				words = append(words, name+output.ShellWord(csv))
+				flags = append(flags, output.Flag{Name: flag.Name, Value: csv})
 			}
 			return
 		}
-		words = append(words, name+output.ShellWord(replayValue(flag)))
+		flags = append(flags, output.Flag{Name: flag.Name, Value: replayValue(flag)})
 	})
-	return words
+	return flags
 }
 
 func replayValue(flag *pflag.Flag) string {
@@ -111,29 +110,14 @@ func containsSecret(value any) bool {
 }
 
 func (a *app) applyCommand(cmd *cobra.Command, hash string, missing []string) string {
-	words := []string{cmd.CommandPath()}
-	specialArgs := slices.ContainsFunc(a.commandArgs, func(arg string) bool { return strings.HasPrefix(arg, "-") })
-	if !specialArgs {
-		words = appendShellWords(words, a.commandArgs)
-	}
-	words = append(words, a.applyFlags...)
+	flags := slices.Clone(a.applyFlags)
 	for _, name := range missing {
 		if flag := cmd.Flags().Lookup(name); flag != nil && !flag.Changed {
-			words = append(words, "--"+name, strings.ToUpper(name)+"_FILE")
+			flags = append(flags, output.Flag{Name: name, Value: strings.ToUpper(name) + "_FILE"})
 		}
 	}
 	if hash != "" && cmd.Flags().Lookup("expect") != nil {
-		words = append(words, "--expect", output.ShellWord(hash))
+		flags = append(flags, output.Flag{Name: "expect", Value: hash})
 	}
-	if specialArgs {
-		words = appendShellWords(append(words, "--"), a.commandArgs)
-	}
-	return strings.Join(words, " ")
-}
-
-func appendShellWords(words, args []string) []string {
-	for _, arg := range args {
-		words = append(words, output.ShellWord(arg))
-	}
-	return words
+	return output.Command(strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()+" "), flags, a.commandArgs...)
 }

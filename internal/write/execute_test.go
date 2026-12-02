@@ -122,7 +122,7 @@ func TestUncertainCreationHasRecoveryHandleAndIsNotReplayed(t *testing.T) {
 				t.Fatalf("no generated handle in request: %q", actualHandle)
 			}
 			var outcome *OutcomeError
-			if !errors.As(err, &outcome) || len(outcome.Result.Affected) != 1 || outcome.Result.Affected[0].Handle != actualHandle || !strings.Contains(strings.ToLower(strings.Join(outcome.Result.Recovery, "\n")), "inspect notes get "+actualHandle) {
+			if !errors.As(err, &outcome) || len(outcome.Result.Affected) != 1 || outcome.Result.Affected[0].Handle != actualHandle || !strings.Contains(strings.ToLower(strings.Join(outcome.Result.Recovery, "\n")), "grmps notes get "+actualHandle) {
 				t.Fatalf("no direct recovery instruction: %v", err)
 			}
 			if requestCount != 1 {

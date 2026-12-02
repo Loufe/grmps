@@ -14,6 +14,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 )
 
 var filterInteger = regexp.MustCompile(`^-?[0-9]+$`)
@@ -150,7 +151,7 @@ func normalizeSavedFilterRule(catalog Object, namespace string, index int, rule 
 	}
 	definition := filterRuleDefinition(catalog, namespace, name)
 	if definition == nil {
-		return fault.InvalidInput(fmt.Errorf("rules[%d]: rule %q is unavailable for %s; saved filters hold flat named rules (inspect filters rules %s)", index, name, namespace, namespace))
+		return fault.InvalidInput(fmt.Errorf("rules[%d]: rule %q is unavailable for %s; saved filters hold flat named rules (inspect with %s)", index, name, namespace, output.Command("filters rules", nil, namespace)))
 	}
 	labels, found, err := definition.ArrayField("labels")
 	if err != nil || !found {

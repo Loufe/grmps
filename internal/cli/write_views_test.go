@@ -137,7 +137,7 @@ func TestNativeImportTextViews(t *testing.T) {
 	commandText(t, base, append(slices.Clone(args), "--dry-run"), "restore one", "Records to", "Input SHA256", "Review hash:")
 	review := executeImport(t, base, append(slices.Clone(args), "--dry-run")...)
 	path := filepath.Join(t.TempDir(), "restore.json")
-	verifyCommand := "grmps receipt verify -- " + output.ShellWord(path)
+	verifyCommand := output.Command("receipt verify", nil, path)
 	commandText(t, base, append(slices.Clone(args), "--expect", review.Str("review_hash"), "--receipt", path, "--wait=false"),
 		"outcome:", "started", "restore one", "Receipt:", "Data verified:", verifyCommand)
 	commandText(t, base, []string{"receipt", "show", path}, "restore one", "Receipt:", "Review hash:", "running", verifyCommand)
@@ -162,11 +162,11 @@ func TestUndoTextViews(t *testing.T) {
 		t.Error("undo preview exposed a handle", out)
 	}
 	args := []string{"history", "undo", "42", "--wait=false"}
-	commandText(t, base, args, "outcome:", "started", "Undo transaction 42", "grmps server-job wait -- '--undo;job'")
+	const recovery = "Observe the job with grmps server-job wait -- '--undo;job' before repeating the undo"
+	commandText(t, base, args, "outcome:", "started", "Undo transaction 42", recovery)
 	jsonReceipt := executeImport(t, base, args...)
-	recovery, _, _ := jsonReceipt.ArrayField("recovery")
-	if want := resource.StringArray([]string{"Observe the job with server-job wait --undo;job before repeating the undo"}); !slices.Equal(recovery, want) {
-		t.Errorf("undo recovery JSON changed: %v", jsonReceipt["recovery"])
+	if steps, _, _ := jsonReceipt.ArrayField("recovery"); !slices.Equal(steps, resource.StringArray([]string{recovery})) {
+		t.Errorf("undo recovery JSON differs from its text: %v", jsonReceipt["recovery"])
 	}
 }
 
@@ -370,7 +370,7 @@ func TestMediaUploadRecoveryTextQuotesPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, _, err := execute(t, "", append(slices.Clone(base), "media", "upload", file, "--format", "text")...)
-	want := "Resume with grmps media upload --resume=media-1 -- '" + file + "'"
+	want := "Resume with grmps media upload '" + file + "' --resume=media-1 and"
 	if err == nil || !strings.Contains(out, want) {
 		t.Fatalf("media upload lost its shell-quoted resume command: %v\n%s", err, out)
 	}

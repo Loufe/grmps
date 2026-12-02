@@ -359,7 +359,7 @@ func applySavedFilter(ctx context.Context, session *write.Session, plan SavedFil
 		Affected: receipts,
 		Value:    value,
 		Diff:     []planmodel.RecordDiff{diff},
-		Recovery: fmt.Sprintf("Inspect filters list %s and filters get %s %q before retrying", plan.Namespace, plan.Namespace, plan.Name),
+		Recovery: "Inspect with " + output.Command("filters list", nil, plan.Namespace) + " and " + output.Command("filters get", nil, plan.Namespace, plan.Name) + " before retrying",
 		Details:  savedFilterIntent{settingIntent: settingIntent{Namespace: plan.Namespace, Name: plan.Name, Intended: plan.After}, Removed: plan.Removed},
 	})
 }

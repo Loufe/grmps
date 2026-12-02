@@ -176,10 +176,8 @@ func mediaWorkflowFailure(stage string, err error, outcome planmodel.Outcome, cr
 		result = result.Add(execution.Result)
 	}
 	result = result.Failed()
-	recovery := fmt.Sprintf("Resume media upload %q --resume %s with the same metadata and attachment flags", file, handle)
-	result.Recovery = []string{recovery}
-	command := "grmps media upload --resume=" + output.ShellWord(handle) + " -- " + output.ShellWord(file)
-	result.RecoveryText = planmodel.RecoveryText{Instruction: recovery, Display: "Resume with " + command + " and the same metadata and attachment flags"}
+	resume := output.Command("media upload", []output.Flag{{Name: "resume", Value: handle}}, file)
+	result.Recovery = []string{"Resume with " + resume + " and the same metadata and attachment flags"}
 	diff := write.ExecutionDiff(err)
 	if creation != nil {
 		_, diff = write.EffectResults(write.MergeEffects([]planmodel.RecordEffect{*creation}, effects))
@@ -188,7 +186,7 @@ func mediaWorkflowFailure(stage string, err error, outcome planmodel.Outcome, cr
 	if execution != nil {
 		details = execution.Details
 	}
-	return write.Result{Outcome: result, Diff: diff}, &write.OutcomeError{Result: result, Diff: diff, Details: details, Err: fmt.Errorf("media %s (handle %s) exists; %s failed: %w; inspect and resume with media upload %q --resume %s", media.Str("gramps_id"), handle, stage, err, file, handle)}
+	return write.Result{Outcome: result, Diff: diff}, &write.OutcomeError{Result: result, Diff: diff, Details: details, Err: fmt.Errorf("media %s (handle %s) exists; %s failed: %w; inspect and resume with %s", media.Str("gramps_id"), handle, stage, err, resume)}
 }
 
 // mediaWorkflowSteps plans the metadata update and the attachments that

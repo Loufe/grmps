@@ -3,7 +3,6 @@ package native
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"os"
@@ -102,7 +101,7 @@ func renderReceiptNext(p *output.Layout, file, jobID string, state ReceiptState)
 	}
 	switch state {
 	case ReceiptRunning, ReceiptCompletedUnverified, ReceiptCompletedWithoutResult:
-		p.Fields(output.Field("Verify receipt", "grmps receipt verify -- "+output.ShellWord(file)))
+		p.Fields(output.Field("Verify receipt", output.Command("receipt verify", nil, file)))
 	}
 }
 
@@ -415,7 +414,7 @@ func RecoverImport(ctx context.Context, runtime write.Runtime, path, file string
 	}
 	if receipt.JobID == "" && !receipt.State.Completed() {
 		if !noActive {
-			return write.Result{}, fault.PendingMutation(fmt.Errorf("unknown dispatch outcome: inspect native jobs/server, then explicitly use --no-active-job with receipt verify %s", path))
+			return write.Result{}, fault.PendingMutation(errors.New("unknown dispatch outcome: inspect native jobs/server, then run " + output.Command("receipt verify", []output.Flag{{Name: "no-active-job", Value: "true"}}, path)))
 		}
 		receipt.State = ReceiptCompletedUnverified
 	}

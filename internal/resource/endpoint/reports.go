@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
@@ -71,7 +72,7 @@ func reportParameters(profile, options resource.Object, locale string) (url.Valu
 	for _, key := range slices.Sorted(maps.Keys(options)) {
 		if _, ok := defaults[key]; !ok {
 			if _, ok := help[key]; !ok {
-				return nil, fmt.Errorf("unknown report option %q; inspect report options %s", key, profile.Str("id"))
+				return nil, fmt.Errorf("unknown report option %q; inspect with %s", key, output.Command("report options", nil, profile.Str("id")))
 			}
 		}
 	}

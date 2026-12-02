@@ -162,9 +162,7 @@ func undoResult(id string, value *job.OperationResult, err error) (write.Result,
 	pending := planmodel.Outcome{Outcome: planmodel.Started, Affected: []planmodel.Record{}, Recovery: []string{"Inspect history list before repeating the undo"}}
 	if jobID != "" {
 		details.JobID, details.State = jobID, string(value.State)
-		legacy := "Observe the job with server-job wait " + jobID + " before repeating the undo"
-		pending.Recovery[0] = legacy
-		pending.RecoveryText = planmodel.RecoveryText{Instruction: legacy, Display: "Observe the job with " + job.WaitCommand(jobID) + " before repeating the undo"}
+		pending.Recovery[0] = "Observe the job with " + job.WaitCommand(jobID) + " before repeating the undo"
 	}
 	if err != nil {
 		// Once the server has named a job the undo was accepted, so only the
