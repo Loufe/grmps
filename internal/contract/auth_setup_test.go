@@ -1,7 +1,6 @@
 package contract_test
 
 import (
-	"crypto/rand"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,10 +47,7 @@ func TestNativeTokenSetupAndTreeSelection(t *testing.T) {
 func TestNativeEnvironmentSignIn(t *testing.T) {
 	requireContract(t)
 	server := startContainer(t, 4, false)
-	password := rand.Text()
-	// Only the temporary container receives this generated password via stdin.
-	docker(t, password+"\n", 2*time.Minute, "exec", "--interactive", server.container, "sh", "-c",
-		`IFS= read -r password; exec python3 -m gramps_webapi user add Assistant "$password" --role 1`)
+	password := addUser(t, server.container, "Assistant", 1, "")
 	dir := t.TempDir()
 	values := map[string]string{"GRAMPS_CONFIG_DIR": dir, "GRAMPS_URL": server.client.BaseURL(), "GRAMPS_USERNAME": "Assistant", "GRAMPS_PASSWORD": password}
 	env := cli.ProcessEnvironment()
