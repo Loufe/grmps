@@ -479,6 +479,22 @@ func TestMCPCutsLongOutputWithNarrowingLine(t *testing.T) {
 	}
 }
 
+// TestMCPCutWriteKeepsItsReportInTheServerLog creates a note whose stored
+// record is too long to return; the server log keeps the whole report, so the
+// write need not be repeated to read it.
+func TestMCPCutWriteKeepsItsReportInTheServerLog(t *testing.T) {
+	t.Parallel()
+	_, session, end := serveMCP(t)
+	text := strings.Repeat("Synthetic register line for Alex Example.\n", 2000) + "Last synthetic line."
+	result, failed := callTool(t, session, "gramps_write", map[string]any{"args": []string{"notes", "create", "--text", "@-", "--result", "record"}, "input": text})
+	if failed || strings.Contains(result, "Last synthetic line.") || !strings.Contains(result, "the user can read the first") {
+		t.Fatal("long write result", failed, result[max(len(result)-300, 0):])
+	}
+	if log := end(); !strings.Contains(log, `gramps_write ["--error-format=json" "--lock-timeout=10s" "--deadline=2m" "notes" "create"`) || !strings.Contains(log, "Last synthetic line.") {
+		t.Fatal("cut write's report missing from the server log", len(log))
+	}
+}
+
 func TestMCPImageReturnsJPEGUnderSizeLimit(t *testing.T) {
 	t.Parallel()
 	fake, session := connectMCP(t)
@@ -519,9 +535,10 @@ func TestMCPRefusesOutputThatIsNotText(t *testing.T) {
 	t.Parallel()
 	fake, session := connectMCP(t)
 	fake.SeedJSON(t, "media", `{"handle":"m1","gramps_id":"O0001","mime":"image/png","path":"scan.png"}`)
-	fake.SeedFile(t, "m1", []byte{0x89, 'P', 'N', 'G', 0xff, 0xfe})
+	// Larger than a call keeps, so only its size is counted past that.
+	fake.SeedFile(t, "m1", slices.Concat([]byte{0x89, 'P', 'N', 'G', 0xff, 0xfe}, make([]byte, 2<<20)))
 	text, failed := callTool(t, session, "gramps_read", map[string]any{"args": []string{"media", "download", "O0001", "--output", "-"}})
-	if !failed || !strings.Contains(text, "6 bytes that are not text; use gramps_image") {
+	if !failed || !strings.Contains(text, "2097158 bytes that are not text; use gramps_image") {
 		t.Fatal("binary output returned as text", failed, text)
 	}
 }
@@ -557,7 +574,7 @@ func TestMCPStoppedCallLogsItsReport(t *testing.T) {
 	if _, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "gramps_write", Arguments: map[string]any{"args": []string{"notes", "create", "--text", "Synthetic note"}}}); err == nil {
 		t.Fatal("stopped call returned a result")
 	}
-	if log := end(); !strings.Contains(log, `"outcome":"uncertain"`) || !strings.Contains(log, "recovery") {
+	if log := end(); !strings.Contains(log, `gramps_write ["--error-format=json" "--lock-timeout=10s" "--deadline=2m" "notes" "create"`) || !strings.Contains(log, `"outcome":"uncertain"`) || !strings.Contains(log, "recovery") {
 		t.Fatal("stopped write's report missing from the server log", log)
 	}
 }

@@ -4,16 +4,22 @@ package mcpserver
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"runtime/debug"
 	"slices"
+	"strings"
+	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 // Output is what one command run printed and its exit code.
 type Output struct {
-	Stdout, Stderr []byte
+	Stdout, Stderr Capture
 	Exit           int
+	// logged is set when the server log keeps the output.
+	logged bool
 }
 
 // Runner runs one command line, without the program name, with input as its
@@ -31,6 +37,9 @@ type Options struct {
 	ShowEvidence []string
 	// Setup opens a local sign-in page and returns its URL when enabled.
 	Setup func() (string, error)
+	// Log is the server log, which keeps what a result may not deliver: a
+	// write's report when its call is stopped or its output cut, and a panic.
+	Log io.Writer
 }
 
 // callFlags come first in every call, so a later flag from the assistant
@@ -41,14 +50,10 @@ var callFlags = []string{"--error-format=json", "--lock-timeout=10s", "--deadlin
 // Serve answers requests on in and out until in ends or ctx is done.
 func Serve(ctx context.Context, in io.Reader, out io.Writer, options Options) error {
 	server := mcp.NewServer(&mcp.Implementation{Name: "grmps", Version: options.Version}, &mcp.ServerOptions{Instructions: options.Instructions})
+	calls := &dispatcher{Options: options}
 	for _, t := range tools {
 		definition := &mcp.Tool{Name: t.name, Description: t.description, InputSchema: schema(t.params), Annotations: annotations(t.class)}
-		mcp.AddTool(server, definition, func(ctx context.Context, _ *mcp.CallToolRequest, a arguments) (*mcp.CallToolResult, any, error) {
-			run := func(args []string, input string) Output {
-				return options.Run(ctx, t.class, slices.Concat(callFlags, args), input)
-			}
-			return t.handle(call{run: run, instructions: options.Instructions, showEvidence: options.ShowEvidence}, a), nil, nil
-		})
+		mcp.AddTool(server, definition, calls.handler(t))
 	}
 	if options.Setup != nil {
 		setup := &mcp.Tool{
@@ -61,10 +66,71 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, options Options) er
 			if err != nil {
 				return nil, nil, err
 			}
-			return textResult(Output{Stdout: []byte("Open this sign-in link in your browser.\n" + url)}), nil, nil
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Open this sign-in link in your browser.\n" + url}}}, nil, nil
 		})
 	}
 	return server.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(in), Writer: writeCloser{out}})
+}
+
+// dispatcher runs tool calls, which the SDK runs concurrently, and writes to
+// the server log what their results may not deliver.
+type dispatcher struct {
+	Options
+	logMu sync.Mutex
+}
+
+// handler runs one tool call. A panic ends only its own call, since ending
+// the server would also stop every call in flight, writes included.
+func (d *dispatcher) handler(t tool) mcp.ToolHandlerFor[arguments, any] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, a arguments) (result *mcp.CallToolResult, _ any, _ error) {
+		var line []string
+		defer func() {
+			if p := recover(); p != nil {
+				d.log(fmt.Sprintf("grmps mcp: %s %q panicked: %v\n%s", t.name, line, p, debug.Stack()))
+				message := "grmps stopped on an internal error, which the grmps server log records for the user."
+				if t.class != Read {
+					message += " Any write it began is uncertain: inspect the records it names and history list before repeating it."
+				}
+				result = failure(message)
+			}
+		}()
+		run := func(args []string, input string) Output {
+			line = slices.Concat(callFlags, args)
+			out := d.Run(ctx, t.class, line, input)
+			if t.class != Read {
+				out.logged = d.keep(ctx, t.name, line, out)
+			}
+			return out
+		}
+		return t.handle(call{run: run, instructions: d.Instructions, showEvidence: d.ShowEvidence}, a), nil, nil
+	}
+}
+
+// keep writes a write call's report to the server log when the assistant may
+// not receive it whole: the client stopped the call, or disconnected, or the
+// output is longer than a result returns.
+func (d *dispatcher) keep(ctx context.Context, name string, line []string, out Output) bool {
+	reason := "printed more than the assistant receives"
+	switch {
+	case ctx.Err() != nil:
+		reason = "was stopped by the client"
+	case out.Stdout.fits():
+		return false
+	}
+	entry := fmt.Sprintf("grmps mcp: %s %q %s; exit status %d:\n", name, line, reason, out.Exit)
+	for _, stream := range []Capture{out.Stdout, out.Stderr} {
+		if text := stream.String(); text != "" {
+			entry += strings.TrimSuffix(text, "\n") + "\n"
+		}
+	}
+	d.log(entry)
+	return true
+}
+
+func (d *dispatcher) log(entry string) {
+	d.logMu.Lock()
+	defer d.logMu.Unlock()
+	_, _ = io.WriteString(d.Log, entry)
 }
 
 // writeCloser leaves the stream open; its owner closes it.
