@@ -51,6 +51,30 @@ func nativeRefusalServer(t *testing.T, reads map[string]string, method, path str
 	return server, append(base, "--verbose", "--error-format", "json")
 }
 
+func TestRecordListRefusalPointsLegacyExpressionsToGOQL(t *testing.T) {
+	t.Parallel()
+	server, base := recordServer(t)
+	server.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1"}`)
+	server.Override("GET /api/people/{$}", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		for _, key := range []string{"gql", "oql"} {
+			if r.URL.Query().Has(key) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				testcheck.Check(t).Result(fmt.Fprintf(w, `{"messages":{"query":{%q:["Unknown field."]}}}`, key))
+				return
+			}
+		}
+		next(w, r)
+	})
+	for _, key := range []string{"gql", "oql"} {
+		_, diagnostic, err := execute(t, "", append(base, "people", "list", "-q", key+"=gramps_id == 'I1'")...)
+		assertServerRefusal(t, err, diagnostic, http.StatusUnprocessableEntity, "grmps people query --where-expr")
+	}
+	if out := executeImport(t, base, "people", "list", "-q", "gramps_id=I1"); out.Str("count") != "1" {
+		t.Fatal("a supported list parameter failed", out)
+	}
+}
+
 func TestReviewedWritesLeaveNativeRefusalsToServer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

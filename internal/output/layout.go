@@ -160,18 +160,34 @@ func (p *Layout) aligned(rows [][]string, padding int) {
 	var buf strings.Builder
 	table := tabwriter.NewWriter(&buf, 0, 4, padding, ' ', 0)
 	for _, row := range rows {
-		_, _ = io.WriteString(table, p.indent)
-		for i, cell := range row {
-			if i > 0 {
-				_, _ = io.WriteString(table, "\t")
-			}
-			_, _ = io.WriteString(table, Escape(cell))
-		}
-		_, _ = io.WriteString(table, "\n")
+		writeTableRow(table, p.indent, row)
 	}
 	_ = table.Flush() // The strings.Builder cannot fail.
 	for line := range strings.Lines(buf.String()) {
 		p.write(strings.TrimRight(line, " \n") + "\n")
+	}
+}
+
+// writeTableRow keeps continuation lines in their original column.
+func writeTableRow(table *tabwriter.Writer, indent string, row []string) {
+	columns := make([][]string, len(row))
+	lineCount := 1
+	for i, cell := range row {
+		cell = strings.ReplaceAll(cell, "\r\n", "\n")
+		columns[i] = strings.Split(strings.TrimSuffix(cell, "\n"), "\n")
+		lineCount = max(lineCount, len(columns[i]))
+	}
+	for line := range lineCount {
+		_, _ = io.WriteString(table, indent)
+		for i, column := range columns {
+			if i > 0 {
+				_, _ = io.WriteString(table, "\t")
+			}
+			if line < len(column) {
+				_, _ = io.WriteString(table, Escape(column[line]))
+			}
+		}
+		_, _ = io.WriteString(table, "\n")
 	}
 }
 

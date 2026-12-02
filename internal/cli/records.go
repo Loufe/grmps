@@ -230,7 +230,7 @@ func (a *app) resourceCommand(t resource.Type) *cobra.Command {
 	return cmd
 }
 
-const recordListHelp = "List one page of summaries; --limit reads pages until that many records and --all reads every page. The output reports the total and whether the result is complete. --result record returns complete records instead of summaries. In --filter-rules, a rule may instead be a sub-filter with its own rules and a namespace bridge; filters rules TYPE lists the rules. Use TYPE query for GOQL expressions."
+const recordListHelp = "List one page of summaries; --limit reads pages until that many records and --all reads every page. The output reports the total and whether the result is complete. --result record returns complete records instead of summaries. In --filter-rules, a rule may instead be a sub-filter with its own rules and a namespace bridge; filters rules TYPE lists the rules. Use TYPE query for GOQL expressions, or the MatchesQuery rule with --filter-rules."
 
 func recordListExample(t resource.Type) string {
 	name := t.Name
@@ -298,6 +298,9 @@ func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 			}
 			err = a.collection(cmd, name+"/", values, read)
 			var apiErr *gramps.APIError
+			if (values.Has("gql") || values.Has("oql")) && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnprocessableEntity {
+				return fmt.Errorf("%w (for GOQL, use grmps %s query --where-expr or the MatchesQuery rule with --filter-rules)", err, name)
+			}
 			if cmd.Flags().Changed("filter-rules") && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
 				// The server answers a rule its namespace lacks with a bare 404
 				// (gramps-web-api v3.26.0 api/resources/filters.py:491-493; see

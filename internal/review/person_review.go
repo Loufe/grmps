@@ -2,6 +2,7 @@ package review
 
 import (
 	"context"
+	"maps"
 	"slices"
 
 	"github.com/Loufe/grmps/internal/audit"
@@ -48,7 +49,7 @@ func warmPersonReviews(ctx context.Context, l *resource.Lookup, people []resourc
 // PersonReview is one person's profile digest: the person's summary, then names, events, families and notes with how complete each section is, open tasks and, with an audit, the person's findings.
 type PersonReview struct {
 	Summary          resource.Object                   `json:",embed"`
-	Citations        int                               `json:"citations"`
+	Citations        int                               `json:"citations"` // Distinct handles across the reviewed records and links.
 	Names            []nameRow                         `json:"names"`
 	Events           []eventRow                        `json:"events"`
 	Families         []familyRow                       `json:"families"`
@@ -115,12 +116,14 @@ type childReference struct {
 // event rows retain complete native participation metadata, and native dates
 // when nativeDates is set.
 func personReview(ctx context.Context, l *resource.Lookup, person resource.Object, nativeDates bool) (PersonReview, error) {
-	review := PersonReview{Summary: resource.PersonSummary(person), Citations: len(resource.HandleValues(person, "citation_list")), Names: []nameRow{reviewName(person.Obj("primary_name"), true)}, SectionsComplete: true}
+	citations := citationSet{}
+	citations.add(person)
+	review := PersonReview{Summary: resource.PersonSummary(person), Names: []nameRow{reviewName(person.Obj("primary_name"), true, citations)}, SectionsComplete: true}
 	for _, name := range resource.List(person["alternate_names"]) {
-		review.Names = append(review.Names, reviewName(name, false))
+		review.Names = append(review.Names, reviewName(name, false, citations))
 	}
 	var err error
-	if review.Events, err = reviewEvents(ctx, l, person, person.Str("gramps_id"), nativeDates); err != nil {
+	if review.Events, err = reviewEvents(ctx, l, person, nativeDates, citations); err != nil {
 		return PersonReview{}, err
 	}
 	review.Families = []familyRow{}
@@ -130,12 +133,12 @@ func personReview(ctx context.Context, l *resource.Lookup, person resource.Objec
 		if err != nil {
 			return PersonReview{}, err
 		}
-		row, err := reviewFamily(ctx, l, person, family, slices.Contains(parentFamilies, handle))
+		row, err := reviewFamily(ctx, l, person, family, slices.Contains(parentFamilies, handle), citations)
 		if err != nil {
 			return PersonReview{}, err
 		}
 		review.Families = append(review.Families, row)
-		familyEvents, err := reviewEvents(ctx, l, family, family.Str("gramps_id"), nativeDates)
+		familyEvents, err := reviewEvents(ctx, l, family, nativeDates, citations)
 		if err != nil {
 			return PersonReview{}, err
 		}
@@ -154,6 +157,7 @@ func personReview(ctx context.Context, l *resource.Lookup, person resource.Objec
 			review.UncitedEvents++
 		}
 	}
+	review.Citations = len(citations)
 	review.SectionStatus = map[string]resource.SectionCount{}
 	for section, rows := range map[string]int{"names": len(review.Names), "events": len(review.Events), "families": len(review.Families), "notes": len(review.Notes)} {
 		review.SectionStatus[section] = resource.SectionCount{Count: rows, Total: &rows, Complete: true}
@@ -161,13 +165,24 @@ func personReview(ctx context.Context, l *resource.Lookup, person resource.Objec
 	return review, nil
 }
 
-func reviewName(name resource.Object, primary bool) nameRow {
-	return nameRow{Name: resource.NameText(name), Type: name["type"], Primary: primary, Nickname: name["nick"], Citations: len(resource.HandleValues(name, "citation_list")), Notes: len(resource.HandleValues(name, "note_list"))}
+type citationSet map[string]struct{}
+
+// add gathers a record's citation handles and returns its own distinct count.
+func (s citationSet) add(record resource.Object) int {
+	handles := resource.HandleValues(record, "citation_list")
+	for _, handle := range handles {
+		s[handle] = struct{}{}
+	}
+	return len(handles)
+}
+
+func reviewName(name resource.Object, primary bool, citations citationSet) nameRow {
+	return nameRow{Name: resource.NameText(name), Type: name["type"], Primary: primary, Nickname: name["nick"], Citations: citations.add(name), Notes: len(resource.HandleValues(name, "note_list"))}
 }
 
 // reviewEvents lists an owner's referenced events with their role, primary
 // vital selection and citation counts on the event and its reference.
-func reviewEvents(ctx context.Context, l *resource.Lookup, owner resource.Object, ownerID string, nativeDates bool) ([]eventRow, error) {
+func reviewEvents(ctx context.Context, l *resource.Lookup, owner resource.Object, nativeDates bool, citations citationSet) ([]eventRow, error) {
 	rows := []eventRow{}
 	for i, ref := range resource.List(owner["event_ref_list"]) {
 		event, err := l.ByHandle(ctx, resource.Events, ref.Str("ref"))
@@ -178,9 +193,10 @@ func reviewEvents(ctx context.Context, l *resource.Lookup, owner resource.Object
 		if err != nil {
 			return nil, err
 		}
-		eventCitations, referenceCitations := resource.HandleValues(event, "citation_list"), resource.HandleValues(ref, "citation_list")
-		combined := resource.Object{"citation_list": resource.StringArray(append(eventCitations, referenceCitations...))}
-		row := eventRow{Owner: ownerID, GrampsID: event.Str("gramps_id"), Handle: event.Str("handle"), Type: event["type"], Date: resource.Events.Summary().Of(event)["date"], Description: event["description"], Role: ref["role"], Primary: resource.PrimaryEventAt(owner, i), Reference: metadata, Citations: len(eventCitations), ReferenceCitations: len(referenceCitations), CitationCount: len(resource.HandleValues(combined, "citation_list")), Notes: len(resource.HandleValues(event, "note_list"))}
+		eventEvidence := citationSet{}
+		eventCitations, referenceCitations := eventEvidence.add(event), eventEvidence.add(ref)
+		maps.Copy(citations, eventEvidence)
+		row := eventRow{Owner: owner.Str("gramps_id"), GrampsID: event.Str("gramps_id"), Handle: event.Str("handle"), Type: event["type"], Date: resource.Events.Summary().Of(event)["date"], Description: event["description"], Role: ref["role"], Primary: resource.PrimaryEventAt(owner, i), Reference: metadata, Citations: eventCitations, ReferenceCitations: referenceCitations, CitationCount: len(eventEvidence), Notes: len(resource.HandleValues(event, "note_list"))}
 		if nativeDates {
 			row.DateNative = event["date"]
 		}
@@ -191,7 +207,7 @@ func reviewEvents(ctx context.Context, l *resource.Lookup, owner resource.Object
 			}
 			row.Place = resource.PlaceName(place)
 		}
-		row.Uncited = row.Citations == 0 && row.ReferenceCitations == 0
+		row.Uncited = row.CitationCount == 0
 		rows = append(rows, row)
 	}
 	return rows, nil
@@ -200,13 +216,13 @@ func reviewEvents(ctx context.Context, l *resource.Lookup, owner resource.Object
 // reviewFamily summarizes a parent or spouse family. Relationship evidence
 // counts the family's citations and, for a parent family, the person's own
 // child-reference citations.
-func reviewFamily(ctx context.Context, l *resource.Lookup, person, family resource.Object, parent bool) (familyRow, error) {
-	row := familyRow{GrampsID: family.Str("gramps_id"), Handle: family.Str("handle"), Relation: "spouse", Relationship: family["type"], Children: len(resource.List(family["child_ref_list"])), Citations: len(resource.HandleValues(family, "citation_list"))}
+func reviewFamily(ctx context.Context, l *resource.Lookup, person, family resource.Object, parent bool, citations citationSet) (familyRow, error) {
+	row := familyRow{GrampsID: family.Str("gramps_id"), Handle: family.Str("handle"), Relation: "spouse", Relationship: family["type"], Children: len(resource.List(family["child_ref_list"])), Citations: citations.add(family)}
 	if parent {
 		row.Relation = "parents"
 		for _, ref := range resource.List(family["child_ref_list"]) {
 			if ref.Str("ref") == person.Str("handle") {
-				row.childReference = &childReference{ChildReferenceCitations: len(resource.HandleValues(ref, "citation_list")), FatherRelationship: ref["frel"], MotherRelationship: ref["mrel"]}
+				row.childReference = &childReference{ChildReferenceCitations: citations.add(ref), FatherRelationship: ref["frel"], MotherRelationship: ref["mrel"]}
 			}
 		}
 	}

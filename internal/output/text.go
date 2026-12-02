@@ -29,7 +29,11 @@ func renderServer(p *Layout, value any) {
 			renderServer(p, item)
 		}
 	default:
-		p.Line(textScalar(value))
+		if text := textScalar(value); text != "" {
+			p.Block(text)
+		} else {
+			p.Line()
+		}
 	}
 }
 

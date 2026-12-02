@@ -25,7 +25,7 @@ func (v PersonReview) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	p.Line(resource.PersonLabel(v.Summary))
 	p.Fields(output.Field("Gender", v.Summary.Str("gender")), output.Field("Birth", v.vitalDate("birth")),
-		output.Field("Death", v.vitalDate("death")), output.Field("Citations", v.Citations), output.Field("Uncited events", v.UncitedEvents))
+		output.Field("Death", v.vitalDate("death")), output.Field("Unique citations", v.Citations), output.Field("Uncited events", v.UncitedEvents))
 	resource.CompleteListing(v.Names).RenderText(p, "Names", "", []string{"Name", "Type", "Nickname", "Citations", "Notes"}, reviewNameRow)
 	resource.CompleteListing(v.Events).RenderText(p, "Events", "", []string{"ID", "Event", "Date", "Place", "Owner", "Role", "Primary vital", "Citations", "Notes"}, reviewEventRow)
 	resource.CompleteListing(v.Families).RenderText(p, "Families", "", []string{"ID", "Role in family", "Relationship", "Father", "Mother", "Children", "Citations", "Child link citations"}, reviewFamilyRow)

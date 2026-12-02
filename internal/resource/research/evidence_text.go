@@ -32,7 +32,7 @@ func repositoryURLs(p *output.Layout, links []resource.Object) {
 
 func (v SourceView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line(output.TypeName(v.GrampsID), output.TypeName(v.Title))
+	p.Block(joined(" ", output.TypeName(v.GrampsID), output.TypeName(v.Title)))
 	p.Fields(output.Field("Author", v.Author), output.Field("Publication", v.Publication), output.Field("Abbreviation", v.Abbreviation))
 	if len(v.Repositories) > 0 {
 		repositoryLocations(p, v.Repositories)

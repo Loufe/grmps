@@ -212,8 +212,7 @@ func (f *Formatter) writeJSON(writer io.Writer, data []byte) error {
 		case map[string]any, []any:
 			pretty = true
 		default:
-			_, err := io.WriteString(writer, Escape(textScalar(value))+"\n")
-			return err
+			return WriteServer(writer, value)
 		}
 	}
 	var out bytes.Buffer

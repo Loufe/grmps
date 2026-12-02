@@ -7,13 +7,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/write/lock"
 )
 
 func TestCommandDeadlineSpansMultipleRequests(t *testing.T) {
@@ -52,18 +52,43 @@ func TestCommandDeadlineSpansMultipleRequests(t *testing.T) {
 func TestWriteLockTimeoutAndCommandDeadline(t *testing.T) {
 	t.Parallel()
 	server, base := recordServer(t)
-	release, err := lock.Write(context.Background(), testSharedWriteLockPath(t), lock.Owner{}, 0, nil)
-	if err != nil {
-		t.Fatal(err)
+	entered, allow, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var firstRequest atomic.Bool
+	server.Override("POST /api/notes/{$}", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		if firstRequest.CompareAndSwap(false, true) {
+			close(entered)
+			select {
+			case <-allow:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		next(w, r)
+	})
+	var firstErr error
+	go func() {
+		defer close(done)
+		_, _, firstErr = execute(t, "", append(base, "notes", "create", "--text", "First writer", "--timeout", "1m")...)
+	}()
+	release := sync.OnceFunc(func() { close(allow) })
+	defer func() {
+		release()
+		<-done
+	}()
+	select {
+	case <-entered:
+	case <-done:
+		t.Fatal("first writer finished before reaching the server", firstErr)
+	case <-time.After(30 * time.Second):
+		t.Fatal("first writer never reached the server")
 	}
-	defer release()
 	for _, args := range [][]string{
 		{"--lock-timeout", "0"},
 		{"--lock-timeout", "20ms"},
 		{"--lock-timeout", "1s", "--deadline", "20ms"},
 	} {
 		out, diagnostic, err := execute(t, "", append(append(base, "notes", "create", "--text", "Research"), args...)...)
-		if err == nil || out != "" || len(mutations(server.Requests())) != 0 {
+		if err == nil || out != "" || len(mutations(server.Requests())) != 1 {
 			t.Fatalf("blocked writer escaped its timeout: %v: %s, %s, %v", args, out, diagnostic, err)
 		}
 		if args[1] == "0" && strings.Contains(diagnostic, "Waiting for") {
@@ -72,6 +97,11 @@ func TestWriteLockTimeoutAndCommandDeadline(t *testing.T) {
 		if args[1] != "0" && !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatal("lock lost timeout cause", err)
 		}
+	}
+	release()
+	<-done
+	if firstErr != nil || len(server.Records(resource.Notes)) != 1 {
+		t.Fatal("first writer did not finish successfully", firstErr, server.Records(resource.Notes))
 	}
 }
 

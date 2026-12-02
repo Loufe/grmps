@@ -96,6 +96,27 @@ func assertReviewParticipationEvidence(t *testing.T, events []resource.Object) {
 	}
 }
 
+func TestPeopleReviewCountsUniqueCitationsAcrossReviewedLinks(t *testing.T) {
+	t.Parallel()
+	fake, base := auditServer(t, false)
+	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Example","citation_list":["name"]},"event_ref_list":[{"ref":"e1","citation_list":["event","participation"]},{"ref":"e1"}],"parent_family_list":["f1"]}`)
+	fake.SeedJSON(t, "families", `{"handle":"f1","gramps_id":"F1","citation_list":["family"],"event_ref_list":[{"ref":"e2","citation_list":["family","family-participation"]}],"child_ref_list":[{"ref":"p1","citation_list":["child-link"]},{"ref":"sibling","citation_list":["excluded"]}]}`)
+	fake.SeedJSON(t, "events", `{"handle":"e1","gramps_id":"E1","type":"Birth","citation_list":["event","event"]}`)
+	fake.SeedJSON(t, "events", `{"handle":"e2","gramps_id":"E2","type":"Marriage","citation_list":["family-event"]}`)
+	args := []string{"people", "review", "I1", "--audit=false"}
+	result := executeImport(t, base, args...)
+	profile := resource.List(result["records"])[0]
+	if profile.Str("citations") != "7" || profile.Str("uncited_events") != "0" {
+		t.Fatal("review citation counts", profile)
+	}
+	commandText(t, base, args, "Unique citations: 7", "Uncited events:   0")
+	for _, request := range fake.Requests() {
+		if strings.HasPrefix(request.Path, "/api/citations/") {
+			t.Fatal("counting citations fetched citation records", request)
+		}
+	}
+}
+
 func TestPeopleReviewSelectionFilesOrderAndSummaryAcceptance(t *testing.T) {
 	t.Parallel()
 	fake, base := auditServer(t, false)

@@ -43,7 +43,7 @@ func TestDataTextPreservesCompositeValues(t *testing.T) {
 func TestDataTextKeepsReadableScalarEscaping(t *testing.T) {
 	for _, query := range []string{"", "."} {
 		for _, test := range []struct{ body, want string }{
-			{`"A\nB\u001b"`, "A\\u000aB\\u001b\n"},
+			{`"A\nB\u001b"`, "A\nB\\u001b\n"},
 			{`9007199254740993`, "9007199254740993\n"},
 			{`false`, "false\n"}, {`null`, "—\n"},
 		} {

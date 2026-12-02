@@ -16,7 +16,7 @@ import (
 func TestHelpWrappingPreservesParagraphsExamplesAndTokens(t *testing.T) {
 	t.Parallel()
 	prose := "Read René's complete records and preserve every citation."
-	example := "  grmps people list --query 'surname=Examford'"
+	example := "  grmps people list --query 'gramps_id=I0001'"
 	text := prose + "\n\n" + example + "\n" + "A second paragraph with several words."
 	for _, width := range []int{20, 40, 80} {
 		out := wrapHelpText(text, width)
