@@ -64,10 +64,7 @@ func TestBackupTransactionBoundariesAndMissingOriginals(t *testing.T) {
 			testcheck.Require(t).Result(fmt.Fprint(entry, "original"))
 			testcheck.Require(t).Error(zw.Close())
 			calls := 0
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if serveServerVersion(t, w, r) {
-					return
-				}
+			srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 				switch r.Method + " " + r.URL.Path {
 				case "GET /api/transactions/history/":
 					if r.URL.Query().Get("pagesize") != "1" || r.URL.Query().Get("sort") != "-id" {
@@ -119,10 +116,7 @@ func TestBackupRemovesInvalidTreeBeforeStartingMedia(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	requests := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		if r.URL.Path == "/api/transactions/history/" {
 			testcheck.Check(t).Result(fmt.Fprint(w, "[]"))
@@ -146,10 +140,7 @@ func TestBackupRemovesInvalidMediaAndKeepsValidTree(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/transactions/history/":
 			testcheck.Check(t).Result(fmt.Fprint(w, "[]"))
@@ -177,10 +168,7 @@ func TestBackupMaxWaitBoundsDownloadWithLongerHTTPTimeout(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/transactions/history/" {
 			testcheck.Check(t).Result(fmt.Fprint(w, "[]"))
 			return

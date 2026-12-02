@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write/lock"
 )
@@ -18,10 +19,7 @@ func TestVerificationNativeIssuesFiltersAndPolicy(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	var posts atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "POST /api/trees/-/verify":
 			posts.Add(1)
@@ -69,10 +67,7 @@ func TestMissingMediaUsesNativeCompletenessAndOwners(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" {
 			t.Error("inspection sent a write")
 		}

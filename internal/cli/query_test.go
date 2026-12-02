@@ -12,6 +12,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write/lock"
 )
@@ -21,10 +22,7 @@ func TestTypedQueryFlagsOverrideInputWithoutWriteLock(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	requests := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		body, _ := io.ReadAll(r.Body)
 		var query resource.StructuredQuery

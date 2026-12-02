@@ -14,6 +14,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -25,10 +26,7 @@ func TestMediaReplacementAuthorizesOverwriteAndKeepsRecoveryBackup(t *testing.T)
 	sum := md5.Sum(oldBytes)
 	record := resource.Object{"handle": "abc", "gramps_id": "O1", "path": "old.txt", "mime": "text/plain", "checksum": hex.EncodeToString(sum[:]), "desc": "Retained caption"}
 	requests, puts := 0, 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/users/-/":

@@ -17,6 +17,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -26,10 +27,7 @@ func TestJobDownloadWaitsForExistingWorkAndKeepsBinary(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	var requests, polls atomic.Int32
 	payload := []byte{0xff, 0, 10, 13, 0xfe}
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
 		if r.Method != "GET" {
 			t.Error("job command changed server work", r.Method)
@@ -109,10 +107,7 @@ func TestJobDownloadFollowsOnlyAMediaArchiveRedirectWithoutCredentials(t *testin
 			} else {
 				defer storage.Close()
 			}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if serveServerVersion(t, w, r) {
-					return
-				}
+			server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/api/tasks/t1" {
 					testcheck.Check(t).Result(fmt.Fprintf(w, `{"task_id":"t1","state":"SUCCESS","result_object":{"url":%q}}`, tc.artifact))
 					return
@@ -134,10 +129,7 @@ func TestJobDownloadTimeoutAndFailureNeverRestartWork(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			cleanEnvironment(t)
 			setEnv(t, "GRAMPS_TOKEN", "token")
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if serveServerVersion(t, w, r) {
-					return
-				}
+			server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.Method != "GET" {
 					t.Error("job monitoring mutated work", r.Method)
 				}
@@ -194,10 +186,7 @@ func TestJobDownloadStreamsPastRequestTimeoutWithinMaxWait(t *testing.T) {
 			cleanEnvironment(t)
 			setEnv(t, "GRAMPS_TOKEN", "token")
 			var downloads atomic.Int32
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if serveServerVersion(t, w, r) {
-					return
-				}
+			server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/api/tasks/t1" {
 					testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","state":"SUCCESS","result_object":{"url":"/api/media/archive/a.zip"}}`))
 					return

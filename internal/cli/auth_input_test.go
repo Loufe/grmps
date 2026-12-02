@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -48,10 +49,7 @@ func TestPasswordStdinPreservesWhitespaceAndAcceptsSizeBoundary(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	var received string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		var credentials map[string]string
 		if err := json.NewDecoder(r.Body).Decode(&credentials); err != nil {
 			t.Error(err)
@@ -74,10 +72,7 @@ func TestPasswordStdinPreservesWhitespaceAndAcceptsSizeBoundary(t *testing.T) {
 func TestRunLoginSavesSessionReportedByStatus(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"synthetic-access","refresh_token":"synthetic-refresh"}`))
 	}))
 	defer server.Close()

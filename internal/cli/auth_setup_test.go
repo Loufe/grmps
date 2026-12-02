@@ -14,6 +14,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/config"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write/lock"
 )
@@ -27,7 +28,7 @@ func TestTokenImportVerifiedTreeAccountAndSecretHandling(t *testing.T) {
 	cleanEnvironment(t)
 	token := setupJWT("tree-one")
 	wrong := false
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if wrong {
 			w.WriteHeader(403)
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"message":"SECRET_SIGNATURE echoed-secret"}`))
@@ -35,9 +36,6 @@ func TestTokenImportVerifiedTreeAccountAndSecretHandling(t *testing.T) {
 		}
 		if r.Header.Get("Authorization") != "Bearer "+token {
 			t.Error("incorrect token")
-		}
-		if serveServerVersion(t, w, r) {
-			return
 		}
 		switch r.URL.Path {
 		case "/api/users/-/":
@@ -108,10 +106,7 @@ func TestLoginTreeRequiresMatchingTokenClaim(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	token := setupJWT("tree-two")
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/token/":
 			testcheck.Check(t).Result(fmt.Fprintf(w, `{"access_token":%q,"refresh_token":"refresh"}`, token))

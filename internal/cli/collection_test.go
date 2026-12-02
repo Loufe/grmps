@@ -11,6 +11,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -19,10 +20,7 @@ func TestSearchAllPreservesFiltersAndDifferentRecordTypes(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "test-token")
 	var pages []string
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
 		pages = append(pages, query.Get("page"))
 		if query.Get("query") != "Register" || query.Get("type") != "person,source" || query.Get("profile") != "self" {

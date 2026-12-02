@@ -12,6 +12,7 @@ package grampsfake
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -90,6 +91,19 @@ func New(t testing.TB) *Server {
 	s.URL = httpServer.URL
 	t.Cleanup(httpServer.Close)
 	return s
+}
+
+// Handler serves a purpose-built handler behind the requests every client
+// makes before its own, answering metadata/server/, which a sign-in and a
+// refresh read, with APIVersion.
+func Handler(t testing.TB, handler http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/metadata/server/" {
+			testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, APIVersion))
+			return
+		}
+		handler(w, r)
+	})
 }
 
 // Client returns a new authenticated client for the fake.

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -34,10 +35,7 @@ func TestAPIRecordReplacementChecksFullStoredRecord(t *testing.T) {
 			cleanEnvironment(t)
 			setEnv(t, "GRAMPS_TOKEN", "token")
 			var requests []string
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if serveServerVersion(t, w, r) {
-					return
-				}
+			srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 				requests = append(requests, r.Method)
 				if r.URL.Path != "/api/people/h1" {
 					t.Errorf("unexpected path %s", r.URL.Path)
@@ -80,10 +78,7 @@ func TestAPIReplacementReadFailureNeverWrites(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	requests := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		if r.Method != "GET" {
 			t.Error("PUT sent after failed validation read")

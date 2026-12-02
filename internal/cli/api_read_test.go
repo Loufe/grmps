@@ -15,6 +15,7 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/schema"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write/lock"
 )
@@ -25,10 +26,7 @@ func TestAPIQueryReadsDuringWriteAndRetainsReadResults(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	requests := 0
 	response := `{"items":[{"handle":"p","gramps_id":"I1"}],"next_after":null}`
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		if r.Method != "POST" || !strings.HasSuffix(r.URL.Path, "/query/") {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -74,10 +72,7 @@ func TestAPIQueryFailureHasNoUncertainMutationReceipt(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	requests := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		w.WriteHeader(http.StatusServiceUnavailable)
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"message":"query unavailable"}`))
@@ -104,10 +99,7 @@ func TestAPIRejectsMalformedJSONBeforePreview(t *testing.T) {
 func TestRunAPIReadReturnsExactResponseBytes(t *testing.T) {
 	t.Parallel()
 	const response = "{\"b\": 1,  \"a\":[]}\n"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" || r.URL.Path != "/api/metadata/" || r.URL.Query().Get("locale") != "fr" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL)
 		}

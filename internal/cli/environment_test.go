@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"fmt"
-	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -10,8 +8,6 @@ import (
 
 	"github.com/Loufe/grmps/internal/config"
 	"github.com/Loufe/grmps/internal/gramps"
-	"github.com/Loufe/grmps/internal/testutil/grampsfake"
-	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
 // testEnvironment is one test's injected environment, so tests that run
@@ -73,16 +69,6 @@ func ownEnv(t *testing.T) *testEnvironment {
 	environments.Store(t.Name(), copied)
 	t.Cleanup(func() { environments.Delete(t.Name()) })
 	return copied
-}
-
-// serveServerVersion answers metadata/server/, which a sign-in and a refresh
-// read, with the pinned API version, and reports whether it did.
-func serveServerVersion(t *testing.T, w http.ResponseWriter, r *http.Request) bool {
-	if r.URL.Path != "/api/metadata/server/" {
-		return false
-	}
-	testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, grampsfake.APIVersion))
-	return true
 }
 
 // setEnv sets an injected environment variable for t's commands.
