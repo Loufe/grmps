@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -158,6 +159,36 @@ func execute(t *testing.T, stdin string, args ...string) (string, string, error)
 	var out, diagnostics bytes.Buffer
 	err := Run(t.Context(), "test", args, Streams{In: strings.NewReader(stdin), Out: &out, Err: &diagnostics}, environment(t))
 	return out.String(), diagnostics.String(), err
+}
+
+// executeText runs a command with text output and refuses what no text view
+// prints: a quoted handle key, which means a JSON dump, and the section_status
+// and date_native fields JSON adds.
+func executeText(t *testing.T, stdin string, args ...string) (string, string, error) {
+	t.Helper()
+	out, diagnostic, err := execute(t, stdin, append([]string{"--format", "text"}, args...)...)
+	for _, native := range []string{`"handle"`, "section_status", "date_native"} {
+		if strings.Contains(out, native) {
+			t.Errorf("%v: native field or value %q in\n%s", args, native, out)
+		}
+	}
+	return out, diagnostic, err
+}
+
+// commandText runs a command that must succeed through executeText and
+// requires each fragment in its view.
+func commandText(t *testing.T, base, args []string, fragments ...string) string {
+	t.Helper()
+	out, diagnostic, err := executeText(t, "", append(slices.Clone(base), args...)...)
+	if err != nil {
+		t.Fatalf("%v: %v\n%s\n%s", args, err, diagnostic, out)
+	}
+	for _, fragment := range fragments {
+		if !strings.Contains(out, fragment) {
+			t.Errorf("%v: missing %q in\n%s", args, fragment, out)
+		}
+	}
+	return out
 }
 
 func TestRecordCommandsAndSearch(t *testing.T) {

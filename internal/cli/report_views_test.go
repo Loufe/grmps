@@ -62,7 +62,7 @@ func TestServerStatusAndCapabilityViews(t *testing.T) {
 	if err != nil || out != metadata+"\n" {
 		t.Fatalf("status changed the native JSON: %v\n%s", err, out)
 	}
-	out, _, err = execute(t, "", append(slices.Clone(base), "--format", "text", "--jq", ".future", "status")...)
+	out, _, err = executeText(t, "", append(slices.Clone(base), "--jq", ".future", "status")...)
 	if err != nil || out != "9007199254740993\n" {
 		t.Fatalf("status projection lost the exact value: %v\n%s", err, out)
 	}
@@ -108,8 +108,7 @@ func TestAuthenticationReportViews(t *testing.T) {
 	const providers = `{"enabled":true,"providers":[{"id":"demo","name":"Demo","login_url":"https://gramps.example.org/api/oidc/login/?provider=demo"}]}`
 	reportResponse(t, fake, "GET /api/oidc/config/{$}", providers)
 	base := []string{"--url", fake.URL, "--config", filepath.Join(t.TempDir(), "session.json")}
-	args := append(slices.Clone(base), "auth", "import-token", "--token", "@-", "--kind", "jwt", "--format", "text")
-	out, diagnostic, err := execute(t, token, args...)
+	out, diagnostic, err := executeText(t, token, append(slices.Clone(base), "auth", "import-token", "--token", "@-", "--kind", "jwt")...)
 	if err != nil || !strings.Contains(out, "Example") || !strings.Contains(out, "Verified") || strings.Contains(out+diagnostic, token) {
 		t.Fatalf("import token: %v\n%s\n%s", err, diagnostic, out)
 	}
@@ -212,7 +211,7 @@ func TestBackupDocumentViews(t *testing.T) {
 	testcheck.Require(t).Error(zipWriter.Close())
 	reportResponse(t, fake, "GET /api/media/archive/{filename}", archive.String())
 	root := t.TempDir()
-	out, _, err := execute(t, "", append(slices.Clone(base), "--format", "text", "backup", filepath.Join(root, "tree"))...)
+	out, _, err := executeText(t, "", append(slices.Clone(base), "backup", filepath.Join(root, "tree"))...)
 	if err == nil || !strings.Contains(out, "Media archive") || !strings.Contains(out, "missing.jpg (1 references) O2") ||
 		!strings.Contains(out, "unchanged during backup") || strings.Contains(out, "private-missing") {
 		t.Fatalf("partial backup lost saved paths, evidence or consistency: %v\n%s", err, out)
@@ -220,7 +219,7 @@ func TestBackupDocumentViews(t *testing.T) {
 	fake.SeedJSON(t, "media", `{"handle":"hidden-file","gramps_id":"O1","path":"example.jpg"}`)
 	fake.SeedJSON(t, "media", `{"handle":"private-missing","gramps_id":"O2","path":"missing.jpg","checksum":"0"}`)
 	fake.SeedFile(t, "hidden-file", []byte("example"))
-	out, _, err = execute(t, "", append(slices.Clone(base), "--format", "text", "backup", "media", filepath.Join(root, "media"))...)
+	out, _, err = executeText(t, "", append(slices.Clone(base), "backup", "media", filepath.Join(root, "media"))...)
 	if err == nil || !strings.Contains(out, "example.jpg (server checksum unavailable)") || !strings.Contains(out, "O2 missing.jpg Download returned HTTP 404") ||
 		strings.Contains(out, "private-missing") || strings.Contains(out, "hidden-file") {
 		t.Fatalf("partial media mirror lost its actions or leaked handles: %v\n%s", err, out)

@@ -283,7 +283,7 @@ func checkFamilyMerge(plan *planmodel.MergePlan) {
 	for _, field := range []string{"father_handle", "mother_handle"} {
 		first, second := plan.Survivor.Str(field), plan.Other.Str(field)
 		if first != "" && second != "" && first != second {
-			plan.Blockers = append(plan.Blockers, field+" differs; review and merge parent people explicitly before merging families")
+			plan.Blockers = append(plan.Blockers, resource.Families.Kind().FieldLabel(field)+" differs; review and merge parent people explicitly before merging families")
 			continue
 		}
 		selected := first

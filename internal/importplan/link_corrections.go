@@ -271,6 +271,7 @@ func (p *sourceComparison) childCorrection(c LinkCorrection, oldLink collection.
 // CorrectionEffect is what one selected link correction changes in its owner's planned record and, for a family, whose membership it changes.
 type CorrectionEffect struct {
 	Key         string                   `json:"key"`
+	Type        string                   `json:"type"`
 	Changes     []resource.Object        `json:"changes"`
 	Memberships []planmodel.FamilyPerson `json:"memberships,omitzero"`
 }
@@ -395,7 +396,7 @@ func composeEventCorrection(ctx context.Context, lookup *resource.Lookup, plan *
 	if err := lookup.Remember(kind, after); err != nil {
 		return CorrectionEffect{}, err
 	}
-	return CorrectionEffect{Key: c.Key, Changes: resource.Changes(combined, after)}, nil
+	return CorrectionEffect{Key: c.Key, Type: kind.Singular, Changes: resource.Changes(combined, after)}, nil
 }
 
 // composeFamilyCorrection applies a parent, child or relationship correction
@@ -460,5 +461,5 @@ func composeFamilyCorrection(ctx context.Context, client *gramps.Client, plan *p
 		}
 		plan.Guards = append(plan.Guards, resource.RecordSnapshot{Type: resource.People, Record: stored})
 	}
-	return CorrectionEffect{Key: c.Key, Changes: resource.Changes(before, after), Memberships: family.People}, nil
+	return CorrectionEffect{Key: c.Key, Type: resource.Families.Singular, Changes: resource.Changes(before, after), Memberships: family.People}, nil
 }

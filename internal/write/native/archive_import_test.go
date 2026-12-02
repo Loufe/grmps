@@ -234,7 +234,7 @@ func TestNativeArchiveVerificationChecksMetadataAndOriginals(t *testing.T) {
 				server.files["m2"] = "Beta original"
 			}
 			verification, err := verifyNativeArchive(t.Context(), client, plan, map[string]any{"failures": server.failures})
-			want := map[string]string{"rename skipped by a failure": "reported 1 failed uploads, so skipped media m5, m8 may have failed", "still missing": "m1 is still missing", "metadata changed": "m1 metadata differs", "checksum changed": "m2 metadata differs after import (field checksum)", "different bytes": "media m2 original file differs"}[mode]
+			want := map[string]string{"rename skipped by a failure": "reported 1 failed uploads, so skipped media m5, m8 may have failed", "still missing": "m1 is still missing", "metadata changed": "m1 metadata differs", "checksum changed": "m2 metadata differs after import (field Checksum)", "different bytes": "media m2 original file differs"}[mode]
 			switch mode {
 			case "verified", "path kept":
 				if err != nil || verification.VerifiedRecords != 4 || len(verification.SkippedRecords) != 0 || verification.RemainingMissingCount != 3 || !verification.MetadataVerified {

@@ -81,7 +81,7 @@ func TestEarlyFamilyRecoveryPreservesLinksBeforeUnrelatedRecords(t *testing.T) {
 			edited.Obj("future")["keep"] = "intervening edit"
 			fake.Seed(t, "people", edited)
 			start := len(fake.Requests())
-			if _, _, err := execute(t, "", append(base, "reconcile", "apply", path, "--batch-size", "1")...); err == nil || !strings.Contains(err.Error(), "future.keep") || len(mutations(fake.Requests()[start:])) != 0 {
+			if _, _, err := execute(t, "", append(base, "reconcile", "apply", path, "--batch-size", "1")...); err == nil || !strings.Contains(err.Error(), "(field future › keep)") || len(mutations(fake.Requests()[start:])) != 0 {
 				t.Fatal("recovery of early memberships concealed an intervening participant edit", err)
 			}
 			fake.Seed(t, "people", originalChild)

@@ -50,7 +50,7 @@ func (plan MergePlan) ValidateDiscard(accepted []string) error {
 	}
 	for _, field := range plan.Discarded {
 		if !slices.Contains(accepted, field) {
-			return fault.InvalidInput(fmt.Errorf("merge would discard nonempty field %s; preserve it first or explicitly supply --accept-discard %s", field, field))
+			return fault.InvalidInput(fmt.Errorf("merge would discard nonempty field %s; preserve it first or explicitly supply --accept-discard %s", plan.Type.Kind().FieldLabel(field), field))
 		}
 	}
 	return nil
@@ -92,7 +92,7 @@ func (saved SavedMerge) Reviewed(review MergePlan) error {
 	}
 	for _, field := range review.Discarded {
 		if !slices.Contains(saved.Accepted, field) {
-			return fault.StaleReview(fmt.Errorf("merging %s into %s would now discard unreviewed field %s", saved.OtherID, saved.SurvivorID, field))
+			return fault.StaleReview(fmt.Errorf("merging %s into %s would now discard unreviewed field %s", saved.OtherID, saved.SurvivorID, review.Type.Kind().FieldLabel(field)))
 		}
 	}
 	return nil

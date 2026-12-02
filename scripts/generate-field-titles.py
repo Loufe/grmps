@@ -52,6 +52,10 @@ def titles():
         "Repository", "Note", "Media", "Tag",
     ):
         visit(getattr(lib, name).get_schema())
+    # Gramps titles both child relationships "Type"; its child reference editor
+    # (gui/glade/editchildref.glade) names them by parent, as a field list must.
+    classes["ChildRef"]["frel"]["title"] = "Relationship to Father"
+    classes["ChildRef"]["mrel"]["title"] = "Relationship to Mother"
     return {"gramps_version": VERSION, "classes": classes}
 
 

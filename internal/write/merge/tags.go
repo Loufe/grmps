@@ -75,7 +75,7 @@ func prepareTagMerge(ctx context.Context, client *gramps.Client, survivorRef, ot
 			return plan, err
 		}
 		if !slices.Contains(list, any(other)) {
-			return plan, fmt.Errorf("%s %s refers to tag %s outside its tag_list", ref.Type.Singular, ref.Handle, other)
+			return plan, fmt.Errorf("%s %s refers to tag %s but its %s do not list it", ref.Type.Singular, ref.Handle, other, ref.Type.Kind().FieldLabel("tag_list"))
 		}
 		moved := []any{}
 		for _, handle := range list {

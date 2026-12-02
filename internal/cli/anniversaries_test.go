@@ -284,7 +284,7 @@ func TestCalendarTokenStatusText(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		testcheck.Check(t).Result(fmt.Fprintf(w, `{"active":true,"token":%q}`, secret))
 	})
-	text, diag, err := execute(t, "", append(base, "anniversaries", "token", "status", "--format", "text")...)
+	text, diag, err := executeText(t, "", append(base, "anniversaries", "token", "status")...)
 	if err != nil || !strings.Contains(text, "Active:") || !strings.Contains(text, "true") || strings.Contains(text+diag, secret) {
 		t.Fatalf("calendar status did not report only token metadata: %q %q %v", text, diag, err)
 	}

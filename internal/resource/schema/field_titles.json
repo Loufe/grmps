@@ -71,11 +71,11 @@
       },
       "frel": {
         "class": "ChildRefType",
-        "title": "Type"
+        "title": "Relationship to Father"
       },
       "mrel": {
         "class": "ChildRefType",
-        "title": "Type"
+        "title": "Relationship to Mother"
       },
       "note_list": {
         "title": "Notes"

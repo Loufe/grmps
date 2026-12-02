@@ -168,7 +168,7 @@ func TestGuardBatchesRetainMissingAndUnknownFieldConflicts(t *testing.T) {
 	}
 	fake.Seed(t, "notes", resource.Object{"handle": "note-129", "custom": resource.Object{"value": "edited"}})
 	checks, conflicts, err := checkReconciliationGuards(t.Context(), fake.Client(), guards)
-	if err != nil || len(conflicts) != 2 || len(checks) != 130 || checks[65].State != "conflict" || !strings.Contains(checks[65].Message, "missing") || checks[129].State != "conflict" || !strings.Contains(checks[129].Message, "custom.value") {
+	if err != nil || len(conflicts) != 2 || len(checks) != 130 || checks[65].State != "conflict" || !strings.Contains(checks[65].Message, "missing") || checks[129].State != "conflict" || !strings.Contains(checks[129].Message, "custom › value") {
 		t.Fatal("missing or intervening edits lost during batched guard check", checks, err)
 	}
 	requests := fake.Requests()

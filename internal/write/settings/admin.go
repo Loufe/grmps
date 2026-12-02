@@ -358,7 +358,7 @@ type adminPreview struct {
 func (v adminPreview) RenderText(p *output.Layout) {
 	p.Line(v.Action, v.Kind, v.Target)
 	p.Fields(output.Field("Changes planned", v.Changed))
-	p.Document(planmodel.RecordDiff{Changes: resource.Changes(adminTextValues(v.Before), adminTextValues(v.After))})
+	planmodel.RecordDiff{Changes: resource.Changes(adminTextValues(v.Before), adminTextValues(v.After))}.RenderChanges(p)
 	v.PreviewHead.RenderText(p)
 }
 

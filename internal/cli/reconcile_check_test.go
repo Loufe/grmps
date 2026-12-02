@@ -113,7 +113,7 @@ func TestNoOpPrimarySelectionIsGuardedAgainstLaterChanges(t *testing.T) {
 	changed["type"] = "Death"
 	fake.Seed(t, "events", changed)
 	result, err := checkPlan(t, base, file)
-	if err == nil || result["ready"] != false || result["complete"] != true || !strings.Contains(err.Error(), "type") || len(mutations(fake.Requests())) != 0 {
+	if err == nil || result["ready"] != false || result["complete"] != true || !strings.Contains(err.Error(), "(field Type)") || len(mutations(fake.Requests())) != 0 {
 		t.Fatal("no-op selected event silently changed", result, err)
 	}
 	if _, _, err := execute(t, "", append(base, "reconcile", "apply", file)...); err == nil || len(mutations(fake.Requests())) != 0 {

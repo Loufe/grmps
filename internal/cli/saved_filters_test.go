@@ -187,10 +187,11 @@ func TestSavedFilterConflictChecksAndFailureRecovery(t *testing.T) {
 			case "multi-tree":
 				state.reject = 405
 			}
+			run := execute
 			if mode == "lost response text" {
-				args = append(args, "--format", "text")
+				run = executeText
 			}
-			out, diagnostic, err := execute(t, "", append(base, args...)...)
+			out, diagnostic, err := run(t, "", append(base, args...)...)
 			if err == nil {
 				t.Fatal("failure accepted", mode, out)
 			}

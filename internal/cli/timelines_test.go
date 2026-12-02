@@ -119,14 +119,10 @@ func TestNativeTimelineExactCategoryUnionPaginationAndProfiles(t *testing.T) {
 	if plain := executeImport(t, base, "families", "timeline", "F1", "--event-classes", "family,travel"); resource.List(plain["records"])[0]["date_native"] != nil {
 		t.Fatal("native dates shown without --native-dates", plain)
 	}
-	text, _, err := execute(t, "", append(base, "families", "timeline", "F1", "--event-classes", "family,travel", "--format", "text")...)
-	if err != nil || !strings.HasPrefix(text, "F1 family\nEvents (3):") {
-		t.Fatalf("native timeline text does not lead with the anchor and event count: %v\n%s", err, text)
-	}
-	for _, want := range []string{"Marriage License", "1890", "Naturalization", "1900", "I1 Alex Example (father)", "P1 Example town", "36", "Petition granted", "Divorce"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("native timeline omitted %q:\n%s", want, text)
-		}
+	text := commandText(t, base, []string{"families", "timeline", "F1", "--event-classes", "family,travel"},
+		"Marriage License", "1890", "Naturalization", "1900", "I1 Alex Example (father)", "P1 Example town", "36", "Petition granted", "Divorce")
+	if !strings.HasPrefix(text, "F1 family\nEvents (3):") {
+		t.Fatalf("native timeline text does not lead with the anchor and event count:\n%s", text)
 	}
 	for _, flags := range [][]string{{"--event-classes", "invented"}, {"--dates", "1880/2/31-"}} {
 		_, _, err := execute(t, "", append(append(slices.Clone(base), "people", "relative-timeline", "I1"), flags...)...)

@@ -113,7 +113,7 @@ func (plan DeletePlan) Validate() error {
 				return fault.InvalidInput(fmt.Errorf("note %s is linked from note %s, which deletion does not clean; edit that note first", id, owner.GrampsID))
 			}
 			if list := repeatedList(owner.Paths); list != "" {
-				return fault.InvalidInput(fmt.Errorf("%s %s lists note %s more than once in %s, and the server removes only one; edit it to list the note once first", owner.Type, owner.GrampsID, id, list))
+				return fault.InvalidInput(fmt.Errorf("%s %s lists note %s more than once in %s, and the server removes only one; edit it to list the note once first", owner.Type, owner.GrampsID, id, owner.FieldLabels(list)))
 			}
 		}
 	}

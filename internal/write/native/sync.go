@@ -122,7 +122,7 @@ func verifyNativeSync(ctx context.Context, client *gramps.Client, plan ImportPla
 			return nil, err
 		}
 		if field != "" {
-			return nil, fmt.Errorf("native synchronized record %s differs at %s; inspect job/history before retrying", key, field)
+			return nil, fmt.Errorf("native synchronized record %s differs at %s; inspect job/history before retrying", key, actual.Type.Kind().FieldLabel(field))
 		}
 	}
 	fresh, err := resource.FingerprintTree(ctx, client)
@@ -234,7 +234,7 @@ func checkSyncVitalIndexes(records map[string]resource.RecordSnapshot, keys []st
 			}
 			index, err := strconv.Atoi(record.Str(field))
 			if err != nil || index < -1 || index >= len(refs) {
-				return fmt.Errorf("native synchronization has invalid %s on %s", field, record.Str("handle"))
+				return fmt.Errorf("native synchronization has invalid %s on %s", resource.People.Kind().FieldLabel(field), record.Str("handle"))
 			}
 		}
 	}
@@ -313,7 +313,7 @@ func checkSyncFamilyMemberships(records map[string]resource.RecordSnapshot, keys
 				return err
 			}
 			if !slices.Contains(list, any(record.Str("handle"))) {
-				return fmt.Errorf("native synchronization requires reciprocal %s on %s", field, handle)
+				return fmt.Errorf("native synchronization requires person %s's %s to list family %s", handle, people.Kind().FieldLabel(field), record.Str("handle"))
 			}
 		}
 	}

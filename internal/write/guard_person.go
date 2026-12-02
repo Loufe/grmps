@@ -42,7 +42,7 @@ func personPUTChangesVitals(ctx context.Context, lookup *resource.Lookup, person
 		}
 		index, err := strconv.Atoi(person.Str(field))
 		if err != nil || index < -1 || index >= len(refs) {
-			return false, fmt.Errorf("person has invalid %s", field)
+			return false, fmt.Errorf("person has invalid %s", resource.People.Kind().FieldLabel(field))
 		}
 		required = required || index != indices[field]
 	}
@@ -60,7 +60,7 @@ func CheckUnsetPrimary(ctx context.Context, lookup *resource.Lookup, person reso
 		}
 		index, err := strconv.Atoi(person.Str(field))
 		if err != nil || index < -1 {
-			return fmt.Errorf("person %s has invalid %s", person.Str("handle"), field)
+			return fmt.Errorf("person %s has invalid %s", person.Str("handle"), resource.People.Kind().FieldLabel(field))
 		}
 		if index == -1 {
 			unset = append(unset, field)
@@ -75,7 +75,7 @@ func CheckUnsetPrimary(ctx context.Context, lookup *resource.Lookup, person reso
 	}
 	for _, field := range unset {
 		if indices[field] >= 0 {
-			return fmt.Errorf("person %s has unset %s but a Primary %s reference; native PUT would select it implicitly; the typed API cannot preserve that unset choice; explicitly review the selection before editing", person.Str("handle"), field, field[:len(field)-len("_ref_index")])
+			return fmt.Errorf("person %s has unset %s but a Primary %s reference; native PUT would select it implicitly; the typed API cannot preserve that unset choice; explicitly review the selection before editing", person.Str("handle"), resource.People.Kind().FieldLabel(field), field[:len(field)-len("_ref_index")])
 		}
 	}
 	return nil

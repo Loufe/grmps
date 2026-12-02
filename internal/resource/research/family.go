@@ -62,7 +62,7 @@ func (l *Reader) familyParents(family resource.Object) ([]resource.Object, int, 
 		value, found := family[field]
 		handle, ok := value.(string)
 		if found && !ok {
-			return nil, 0, fmt.Errorf("family %s must be a record handle", field)
+			return nil, 0, fmt.Errorf("family %s must be a record handle", resource.Families.Kind().FieldLabel(field))
 		}
 		if found && handle != "" {
 			parents = append(parents, resource.Object{"role": role, "handle": handle})

@@ -106,7 +106,7 @@ func checkReconciliationGuards(ctx context.Context, client *gramps.Client, guard
 				return checks, conflicts, compareErr
 			}
 			if field != "" {
-				err = fault.StaleReview(fmt.Errorf("guarded %s %s changed since preparation (field %s)", kind.Singular, handle, field))
+				err = fault.StaleReview(fmt.Errorf("guarded %s %s changed since preparation (field %s)", kind.Singular, handle, kind.Kind().FieldLabel(field)))
 			}
 		} else {
 			err = fmt.Errorf("guarded %s %s is missing", kind.Singular, handle)
@@ -240,7 +240,7 @@ func checkReconciliationSteps(ctx context.Context, client *gramps.Client, plan p
 				return steps, conflicts, err
 			}
 			if field != "" {
-				conflict = fault.StaleReview(fmt.Errorf("step %d changed since preparation (field %s)", i+1, field))
+				conflict = fault.StaleReview(fmt.Errorf("step %d changed since preparation (field %s)", i+1, kind.Kind().FieldLabel(field)))
 			}
 		}
 		if conflict == nil && check.State == "ready" && step.Before != nil && kind == resource.People {

@@ -35,7 +35,7 @@ func checkUnchanged(kind resource.Type, before, current resource.Object) error {
 		return err
 	}
 	if field != "" {
-		return fault.StaleReview(fmt.Errorf("%s %s (handle %s) changed since it was read (field %s)", kind.Singular, before.Str("gramps_id"), handle, field))
+		return fault.StaleReview(fmt.Errorf("%s %s (handle %s) changed since it was read (field %s)", kind.Singular, before.Str("gramps_id"), handle, kind.Kind().FieldLabel(field)))
 	}
 	return nil
 }

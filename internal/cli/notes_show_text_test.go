@@ -29,7 +29,7 @@ func TestNotesShowTextRepeatsCompleteSingleViews(t *testing.T) {
 	base, _ := noteShowFixture(t)
 	var singles []string
 	for _, id := range []string{"N1", "N2"} {
-		out, _, err := execute(t, "", append(slices.Clone(base), "notes", "show", id, "--format", "text")...)
+		out, _, err := executeText(t, "", append(slices.Clone(base), "notes", "show", id)...)
 		if err != nil || !strings.HasPrefix(out, id+" Research\n") || !strings.Contains(out, "ending.") || strings.ContainsRune(out, '\x1b') {
 			t.Fatal("single note text was not complete", out, err)
 		}
@@ -51,9 +51,7 @@ func TestNotesShowTextRepeatsCompleteSingleViews(t *testing.T) {
 		{"limited", "", "1 of 2 records, incomplete\nRead more with a larger --limit or --limit 0.", []string{"N1", "N2", "--limit", "1"}, []int{0}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			args := append(slices.Clone(base), "notes", "show")
-			args = append(args, test.args...)
-			out, _, err := execute(t, test.stdin, append(args, "--format", "text")...)
+			out, _, err := executeText(t, test.stdin, append(append(slices.Clone(base), "notes", "show"), test.args...)...)
 			var records []string
 			for _, i := range test.want {
 				records = append(records, singles[i])

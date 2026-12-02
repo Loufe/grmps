@@ -73,7 +73,7 @@ func faceCrop(raw []json.Number) ([]int, error) {
 func checkFaceOriginal(before resource.Object, current resource.Object) error {
 	for _, field := range []string{"handle", "checksum", "path", "mime"} {
 		if before.Str(field) != current.Str(field) {
-			return fmt.Errorf("media %s changed; detect/review faces again before tagging", field)
+			return fmt.Errorf("media %s changed; detect/review faces again before tagging", resource.Media.Kind().FieldLabel(field))
 		}
 	}
 	return nil

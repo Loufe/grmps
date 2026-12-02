@@ -134,7 +134,7 @@ func TestBatchFailureTextShowsPendingAndUnfinishedRecords(t *testing.T) {
 		http.Error(w, "rejected", http.StatusForbidden)
 	})
 	args := confirmedArgs(t, base, "notes", "delete", "N1", "N2", "N3")
-	out, _, err := execute(t, "", append(append(base, "--format", "text"), args...)...)
+	out, _, err := executeText(t, "", append(base, args...)...)
 	for _, want := range []string{"outcome:", "partial", "note N1 deleted", "Completed 1 of 3 steps", "Remaining steps (2):", "delete note N2", "delete note N3"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in partial receipt:\n%s", want, out)

@@ -124,7 +124,7 @@ func TestTextJQFailureBuffersWriteOutputAndKeepsReceipt(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
 	fake.SeedJSON(t, "sources", `{"handle":"s1","gramps_id":"S1","title":"Original"}`)
-	out, diagnostic, err := execute(t, "", append(base, "sources", "edit", "S1", "--title", "Changed", "--format", "text", "--jq", `{status_code:422}, error("stop")`, "--error-format", "json")...)
+	out, diagnostic, err := executeText(t, "", append(base, "sources", "edit", "S1", "--title", "Changed", "--jq", `{status_code:422}, error("stop")`, "--error-format", "json")...)
 	var report resource.Object
 	if err == nil || out != "" || jsoninput.Decode([]byte(diagnostic), &report) != nil || report.Str("outcome") != "updated" || report["execution_completed"] != true || report["verified"] != true {
 		t.Fatal("partial jq text escaped the write buffer or lost its receipt", out, diagnostic, err)

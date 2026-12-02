@@ -135,10 +135,13 @@ func (i Issue) RenderText(p *output.Layout) {
 }
 
 func (e CorrectionEffect) RenderText(p *output.Layout) {
-	p.Document(planmodel.RecordDiff{Action: e.Key, Changes: e.Changes})
-	if len(e.Memberships) > 0 {
-		p.Fields(output.Field("Reciprocal memberships", len(e.Memberships)))
-	}
+	p.Line(e.Key)
+	p.Indent(func(p *output.Layout) {
+		planmodel.RecordDiff{RecordRef: resource.RecordRef{Type: e.Type}, Changes: e.Changes}.RenderChanges(p)
+		if len(e.Memberships) > 0 {
+			p.Fields(output.Field("Reciprocal memberships", len(e.Memberships)))
+		}
+	})
 }
 
 func (c Comparison) RenderText(p *output.Layout) {
@@ -164,11 +167,14 @@ func (c SourceChange) renderText(p *output.Layout) {
 		if c.ReviewRequired {
 			p.Fields(output.Field("Review key", c.Key))
 		}
+		// Source changes compare import fields, which have no Gramps titles.
 		if len(c.SourceChanges) > 0 {
-			p.Document(planmodel.RecordDiff{Action: "Source field changes", Changes: c.SourceChanges})
+			p.Line("Source field changes:")
+			p.Indent(planmodel.RecordDiff{Changes: c.SourceChanges}.RenderChanges)
 		}
 		if len(c.TargetChanges) > 0 {
-			p.Document(planmodel.RecordDiff{Action: "Target field changes", Changes: c.TargetChanges})
+			p.Line("Target field changes:")
+			p.Indent(planmodel.RecordDiff{RecordRef: resource.RecordRef{Type: string(c.Kind)}, Changes: c.TargetChanges}.RenderChanges)
 		}
 	})
 }

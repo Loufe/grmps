@@ -21,7 +21,7 @@ func mergeVitalIndex(person resource.Object, field string) (int, error) {
 	index, err := strconv.Atoi(person.Str(field))
 	refs, _, listErr := person.ObjectsField("event_ref_list")
 	if err != nil || listErr != nil || index < 0 || index >= len(refs) || refs[index].Str("ref") == "" {
-		return 0, fmt.Errorf("person %s has invalid %s; repair the selection before merging", person.Str("handle"), field)
+		return 0, fmt.Errorf("person %s has invalid %s; repair the selection before merging", person.Str("handle"), resource.People.Kind().FieldLabel(field))
 	}
 	return index, nil
 }
@@ -101,7 +101,7 @@ func checkEventMerge(ctx context.Context, lookup *resource.Lookup, plan *planmod
 			for _, field := range resource.PrimaryEventFields {
 				if at, ok := collapsed[field]; ok {
 					if reselected[field] != at {
-						plan.Blockers = append(plan.Blockers, fmt.Sprintf("native event merge would move person %s's selected %s from the merged reference to the first Primary %s reference; no typed operation preserves the selection; no merge can be sent", entry.Record.Str("handle"), field, field[:len(field)-len("_ref_index")]))
+						plan.Blockers = append(plan.Blockers, fmt.Sprintf("native event merge would move person %s's selected %s from the merged reference to the first Primary %s reference; no typed operation preserves the selection; no merge can be sent", entry.Record.Str("handle"), resource.People.Kind().FieldLabel(field), field[:len(field)-len("_ref_index")]))
 					}
 					predicted[field] = reselected[field]
 				}

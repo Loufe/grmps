@@ -72,8 +72,8 @@ func TestNativeSyncRules(t *testing.T) {
 			records       []string
 		}{
 			{"unset and selected", "", []string{`people {"handle":"p1","gramps_id":"I1","event_ref_list":[{"ref":"e1"}],"birth_ref_index":0,"death_ref_index":-1}`}},
-			{"out of range", "invalid birth_ref_index on p1", []string{`people {"handle":"p1","gramps_id":"I1","event_ref_list":[{"ref":"e1"}],"birth_ref_index":1}`}},
-			{"below unset", "invalid death_ref_index on p1", []string{`people {"handle":"p1","gramps_id":"I1","event_ref_list":[],"death_ref_index":-2}`}},
+			{"out of range", "invalid Birth reference index on p1", []string{`people {"handle":"p1","gramps_id":"I1","event_ref_list":[{"ref":"e1"}],"birth_ref_index":1}`}},
+			{"below unset", "invalid Death reference index on p1", []string{`people {"handle":"p1","gramps_id":"I1","event_ref_list":[],"death_ref_index":-2}`}},
 		}},
 		{"person memberships", checkSyncPersonMemberships, []struct {
 			name, failure string
@@ -91,8 +91,8 @@ func TestNativeSyncRules(t *testing.T) {
 		}{
 			{"reciprocal", "", []string{person("p1", "I1", `,"family_list":["f1"]`), person("p2", "I2", `,"parent_family_list":["f1"]`), family("f1", "F1", `,"mother_handle":"p1","child_ref_list":[{"ref":"p2"}]`)}},
 			{"missing member", "dangling person reference p1", []string{family("f1", "F1", `,"child_ref_list":[{"ref":"p2"}],"father_handle":"p1"`)}},
-			{"lost parent", "reciprocal family_list on p1", []string{person("p1", "I1", ""), person("p2", "I2", ""), family("f1", "F1", `,"father_handle":"p2","mother_handle":"p1"`)}},
-			{"lost child", "reciprocal parent_family_list on p2", []string{person("p2", "I2", ""), family("f1", "F1", `,"child_ref_list":[{"ref":"p2"}]`)}},
+			{"lost parent", "person p1's Families to list family f1", []string{person("p1", "I1", ""), person("p2", "I2", ""), family("f1", "F1", `,"father_handle":"p2","mother_handle":"p1"`)}},
+			{"lost child", "person p2's Parent families to list family f1", []string{person("p2", "I2", ""), family("f1", "F1", `,"child_ref_list":[{"ref":"p2"}]`)}},
 		}},
 	} {
 		for _, tc := range rule.cases {

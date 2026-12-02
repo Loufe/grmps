@@ -50,7 +50,7 @@ func (r PrimaryRepair) RenderText(p *output.Layout) {
 	p.Line("Repair primary events", r.Person.GrampsID, r.Person.Title)
 	p.Fields(output.Field("Plan", r.Plan), output.Field("Step", r.Step), output.Field("Saved plan updated", r.SavedPlanUpdated))
 	p.Fields(output.Field("Birth event", r.PrimaryEvents["birth"].GrampsID), output.Field("Death event", r.PrimaryEvents["death"].GrampsID))
-	p.Document(planmodel.RecordDiff{Changes: r.Changes})
+	planmodel.RecordDiff{RecordRef: resource.RecordRef{Type: resource.People.Singular}, Changes: r.Changes}.RenderChanges(p)
 	r.PreviewHead.RenderText(p)
 }
 
@@ -114,7 +114,7 @@ func normalizePlannedPrimaryEvents(ctx context.Context, client *gramps.Client, a
 		index, err := strconv.Atoi(after.Str(field))
 		refs := resource.List(after["event_ref_list"])
 		if err != nil || index < -1 || index >= len(refs) {
-			return nil, fmt.Errorf("planned %s is invalid", field)
+			return nil, fmt.Errorf("planned %s is invalid", resource.People.Kind().FieldLabel(field))
 		}
 		if index == -1 {
 			continue
@@ -166,7 +166,7 @@ func checkPrimaryRepairState(ctx context.Context, lookup *resource.Lookup, step 
 		return err
 	}
 	if beforeField != "" && committedField != "" && normalizedField != "" {
-		return fmt.Errorf("person changed outside the planned primary-index normalization (field %s); plan unchanged", committedField)
+		return fmt.Errorf("person changed outside the planned primary-index normalization (field %s); plan unchanged", resource.People.Kind().FieldLabel(committedField))
 	}
 	if beforeField != "" && normalizedField != "" {
 		indices, err := write.NativePrimaryIndices(ctx, lookup, current)
@@ -175,7 +175,7 @@ func checkPrimaryRepairState(ctx context.Context, lookup *resource.Lookup, step 
 		}
 		for field, index := range indices {
 			if current.Str(field) != strconv.Itoa(index) {
-				return fmt.Errorf("person primary choice changed outside native index recalculation (field %s); plan unchanged", field)
+				return fmt.Errorf("person primary choice changed outside native index recalculation (field %s); plan unchanged", resource.People.Kind().FieldLabel(field))
 			}
 		}
 	}
@@ -189,7 +189,7 @@ func checkRepairedPrimaryIndices(ctx context.Context, lookup *resource.Lookup, a
 	}
 	for field, index := range indices {
 		if after[field] != nil && after.Str(field) != strconv.Itoa(index) {
-			return fmt.Errorf("native person updates cannot retain the planned %s; select the intended event or clear its Primary roles before repair", field)
+			return fmt.Errorf("native person updates cannot retain the planned %s; select the intended event or clear its Primary roles before repair", resource.People.Kind().FieldLabel(field))
 		}
 	}
 	return nil
