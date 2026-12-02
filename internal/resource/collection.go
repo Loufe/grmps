@@ -26,25 +26,11 @@ type Collection struct {
 
 // Paging is the one stop rule of every paged read: one page from Page by
 // default, pages from Page until Limit records or the end, and every page from
-// page 1 with All, which a Limit still bounds.
+// page 1 with All, which a Limit still bounds. The page flags in internal/cli
+// own which paging is valid; the reads grmps composes itself use constants.
 type Paging struct {
 	Page, Size, Limit int
 	All               bool
-}
-
-// Validate refuses paging that no read can follow.
-func (p Paging) Validate() error {
-	switch {
-	case p.Page < 1:
-		return fault.InvalidInput(errors.New("page must be positive"))
-	case p.Size < 1:
-		return fault.InvalidInput(errors.New("page size must be positive"))
-	case p.Limit < 0:
-		return fault.InvalidInput(errors.New("limit must be nonnegative"))
-	case p.All && p.Page != 1:
-		return fault.InvalidInput(errors.New("--all reads from page 1; remove the page override"))
-	}
-	return nil
 }
 
 // Several reports whether the read may go past its first page.
@@ -95,7 +81,8 @@ func (p Paging) settle(total *int, read int, more bool) (complete bool, next *in
 }
 
 // PageOf returns the items paging selects from a complete list, whether they
-// are the whole list and the page that continues them.
+// are the whole list and the page that continues them. Paging is numbered and
+// valid, as the page flags build it.
 func PageOf[T any](items []T, p Paging) (selected []T, complete bool, next *int) {
 	start := len(items) - p.remaining(len(items))
 	end := start
@@ -122,9 +109,6 @@ func ReadCollection(ctx context.Context, client *gramps.Client, path string, que
 // several pages checks stable totals and distinct records instead of silently
 // returning a truncated, overlapping or repeated page sequence.
 func ReadPages(ctx context.Context, client *gramps.Client, path string, query url.Values, paging Paging) (Collection, error) {
-	if err := paging.Validate(); err != nil {
-		return Collection{}, err
-	}
 	size := paging.PageSize()
 	request := maps.Clone(query)
 	if request == nil {

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"io"
 
 	"github.com/Loufe/grmps/internal/atomicfile"
@@ -144,7 +143,7 @@ func runCollectionInspect(ctx context.Context, path string, read collection.Read
 // runCollectionPeople pages the matching people of a file: their summaries, or
 // their records when full.
 func runCollectionPeople(ctx context.Context, path string, read collection.ReadOptions, o collection.PeopleOptions, paging resource.Paging, full bool) (any, error) {
-	if err := errors.Join(o.Validate(), paging.Validate()); err != nil {
+	if err := o.Validate(); err != nil {
 		return nil, err
 	}
 	s, err := readers.Read(ctx, path, read)

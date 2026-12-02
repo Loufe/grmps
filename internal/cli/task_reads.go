@@ -16,9 +16,6 @@ import (
 
 // validateTaskList rejects invalid filters before any server read.
 func validateTaskList(o resource.TaskListOptions) error {
-	if err := o.Paging.Validate(); err != nil {
-		return err
-	}
 	for _, subject := range o.Subjects {
 		if _, _, err := resource.EvidenceSubject(resource.Notes, subject); err != nil {
 			return fault.InvalidInput(err)
