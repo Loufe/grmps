@@ -77,8 +77,8 @@ func TestMediaRenditionRejectsInvalidAndOversizedImages(t *testing.T) {
 
 func TestMediaRenditionInputLimitCannotBeBypassedByCopy(t *testing.T) {
 	var buffer renditionBuffer
-	_, err := io.Copy(&buffer, io.LimitReader(zeroRenditionReader{}, maxRenditionBytes+1))
-	if err == nil || buffer.data.Len() > maxRenditionBytes || !strings.Contains(err.Error(), "preview exceeds") {
+	_, err := io.Copy(&buffer, io.LimitReader(zeroRenditionReader{}, MaxRenditionBytes+1))
+	if err == nil || buffer.data.Len() > MaxRenditionBytes || !strings.Contains(err.Error(), "preview exceeds") {
 		t.Fatal("conversion input limit bypassed", buffer.data.Len(), err)
 	}
 }

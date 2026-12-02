@@ -118,7 +118,7 @@ func (a *app) reconcileRepairPrimaryCommand() *cobra.Command {
 	return repair
 }
 
-const reconcileApplyHelp = `Writes the plan's records in order, verifying each and saving progress, so running it again with the same file resumes where it stopped. Media files are uploaded first and merges run last. Apply rechecks each fresh merge review after saving it and only verifies an interrupted merge on resume. Preview the remaining work with --dry-run and follow progress with --progress.`
+const reconcileApplyHelp = `Writes the plan's records in order, verifying each and saving progress, so running it again with the same file resumes where it stopped. Media files are uploaded first and merges run last. Apply rechecks each fresh merge review after saving it and only verifies an interrupted merge on resume. Apply can tighten the plan's saved limits but never relax them, and refuses an oversized plan before its first write. Preview the remaining work with --dry-run and follow progress with --progress.`
 
 const reconcileApplyExample = "  grmps reconcile apply plan.json --progress"
 

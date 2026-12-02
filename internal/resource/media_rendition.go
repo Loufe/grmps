@@ -15,11 +15,15 @@ import (
 	"github.com/gen2brain/gav1d/avif"
 )
 
-const maxRenditionBytes = 64 << 20
-const maxRenditionPixels = 32_000_000
+// MaxRenditionBytes and MaxRenditionPixels bound a server rendition converted
+// locally to PNG or JPEG.
+const (
+	MaxRenditionBytes  = 64 << 20
+	MaxRenditionPixels = 32_000_000
+)
 
-// jpegQuality keeps text in scanned documents legible at a fraction of PNG's size.
-const jpegQuality = 85
+// JPEGQuality keeps text in scanned documents legible at a fraction of PNG's size.
+const JPEGQuality = 85
 
 // MediaFileResult describes the bytes actually written, independently of the
 // destination's extension. Source fields describe the server's rendition.
@@ -146,12 +150,12 @@ func DownloadMediaFile(ctx context.Context, client *gramps.Client, view MediaFil
 	if err != nil {
 		return MediaFileResult{}, fmt.Errorf("decode preview dimensions: %w", err)
 	}
-	if config.Width <= 0 || config.Height <= 0 || config.Width > maxRenditionPixels/config.Height {
-		return MediaFileResult{}, fmt.Errorf("preview exceeds %d decoded pixels", maxRenditionPixels)
+	if config.Width <= 0 || config.Height <= 0 || config.Width > MaxRenditionPixels/config.Height {
+		return MediaFileResult{}, fmt.Errorf("preview exceeds %d decoded pixels", MaxRenditionPixels)
 	}
 	var img image.Image
 	if imageFormat == "avif" {
-		img, err = avif.Decode(bytes.NewReader(data.Bytes()), avif.Options{FrameSizeLimit: maxRenditionPixels})
+		img, err = avif.Decode(bytes.NewReader(data.Bytes()), avif.Options{FrameSizeLimit: MaxRenditionPixels})
 	} else {
 		img, _, err = image.Decode(bytes.NewReader(data.Bytes()))
 	}
@@ -164,7 +168,7 @@ func DownloadMediaFile(ctx context.Context, client *gramps.Client, view MediaFil
 	counted := &renditionWriter{Writer: output}
 	result.MIME = "image/" + format
 	if format == "jpeg" {
-		err = jpeg.Encode(counted, onWhite(img), &jpeg.Options{Quality: jpegQuality})
+		err = jpeg.Encode(counted, onWhite(img), &jpeg.Options{Quality: JPEGQuality})
 	} else {
 		err = png.Encode(counted, img)
 	}
@@ -180,8 +184,8 @@ type renditionBuffer struct{ data bytes.Buffer }
 func (b *renditionBuffer) Bytes() []byte { return b.data.Bytes() }
 
 func (b *renditionBuffer) Write(p []byte) (int, error) {
-	if len(p) > maxRenditionBytes-b.data.Len() {
-		return 0, fmt.Errorf("preview exceeds %d bytes for conversion", maxRenditionBytes)
+	if len(p) > MaxRenditionBytes-b.data.Len() {
+		return 0, fmt.Errorf("preview exceeds %d bytes for conversion", MaxRenditionBytes)
 	}
 	return b.data.Write(p)
 }

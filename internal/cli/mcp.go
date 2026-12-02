@@ -22,7 +22,7 @@ var mcpCommands = []string{
 	"capabilities", "backup", "collection", "export", "report",
 }
 
-const mcpHelp = "Serves the tree to an AI assistant, such as Claude Desktop, over the Model Context Protocol on standard input and output. The app's server entry holds its configuration, as below: GRAMPS_URL, GRAMPS_USERNAME and GRAMPS_PASSWORD sign in without auth login, GRAMPS_FOLDER names the one folder whose files a tool call may read and save, and a write may change 25 records unless GRAMPS_MAX_RECORD_CHANGES sets another limit. Each tool call runs one command in this process, so mcp takes no global flags; grmps help assistant is the orientation it sends."
+const mcpHelp = "Serves the tree to an AI assistant, such as Claude Desktop, over the Model Context Protocol on standard input and output. The app's server entry holds its configuration, as below: GRAMPS_URL, GRAMPS_USERNAME and GRAMPS_PASSWORD sign in without auth login, GRAMPS_FOLDER names the one folder whose files a tool call may read and save, and a write may change " + toolRecordChanges + " records unless GRAMPS_MAX_RECORD_CHANGES sets another limit. Each tool call runs one command in this process, so mcp takes no global flags; grmps help assistant is the orientation it sends."
 
 const mcpExample = `  grmps mcp
   {"mcpServers": {"gramps": {"command": "grmps", "args": ["mcp"], "env": {"GRAMPS_URL": "https://gramps.example.com", "GRAMPS_USERNAME": "assistant", "GRAMPS_PASSWORD": "PASSWORD"}}}}`

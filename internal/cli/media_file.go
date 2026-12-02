@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"math"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -89,7 +90,7 @@ func (a *app) mediaDownloadCommand(variant string) *cobra.Command {
 		}
 	} else if variant != "original" {
 		cmd.Long += mediaRenditionHelp
-		enumFlag(cmd, &imageFormat, "image-format", "native", "Image encoding; png and jpeg (quality 85) are local renditions of the native server bytes", []string{"native", "png", "jpeg"})
+		enumFlag(cmd, &imageFormat, "image-format", "native", fmt.Sprintf("Image encoding; png and jpeg (quality %d) convert locally, up to %d MiB and %d million pixels", resource.JPEGQuality, resource.MaxRenditionBytes>>20, resource.MaxRenditionPixels/1_000_000), []string{"native", "png", "jpeg"})
 		cmd.Flags().IntVar(&view.Size, "size", size, "Longest side in pixels; crop accepts 0 for original cropped dimensions")
 		cmd.Flags().StringVar(&region, "region", "", "Crop X1,Y1,X2,Y2 in integer percentages before resizing")
 		cmd.Flags().BoolVar(&view.Square, "square", false, "Return a centered square image")

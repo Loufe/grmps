@@ -62,11 +62,11 @@ Sessions are stored as plain text with owner-only permissions (mode 0600 on Unix
 {"mcpServers": {"gramps": {"command": "/path/to/grmps", "args": ["mcp"], "env": {"GRAMPS_URL": "https://gramps.example.com", "GRAMPS_USERNAME": "assistant", "GRAMPS_PASSWORD": "PASSWORD"}}}}
 ```
 
-Give the assistant its own Gramps Web account with the role that fits what it should do; the server enforces that role whatever the assistant asks. An entry in a configuration file holds the password as plain text, so protect the file as a password. A write may change at most 25 records unless `GRAMPS_MAX_RECORD_CHANGES` in the entry sets another limit (0 for none). To use a session saved with `auth login` instead of a password, set `GRAMPS_ACCOUNT` in the entry.
+Give the assistant its own Gramps Web account with the role that fits what it should do; the server enforces that role whatever the assistant asks. An entry in a configuration file holds the password as plain text, so protect the file as a password. `grmps help mcp` describes the entry's settings, including its default write limit. To use a session saved with `auth login` instead of a password, set `GRAMPS_ACCOUNT` in the entry.
 
 The assistant searches, reads and edits records, evidence, media, tasks and history with the same previews, limits and verification as a terminal. It has three kinds of tool, which the app can approve separately: tools that only read, which are safe to always allow; a tool for writes that need no review hash; and a tool for deletions, merges and other writes confirmed with `--expect`, which is worth approving each time.
 
-`grmps help` lists the commands it has: not `api`, authentication, users, server settings, imports, `reconcile` or `sync`, among others. It reaches no file on the computer running grmps unless it is given a folder, through the extension's "Folder for files" setting or `GRAMPS_FOLDER` in other entries. There it can read genealogy files with `collection`, upload pictures and save backups, exports and long output; importing a file into the tree still runs from a terminal. It sees images through `media preview`.
+`grmps help` lists the commands it has: not `api`, authentication, users, server settings, imports, `reconcile` or `sync`, among others. It reaches no file on the computer running grmps unless it is given a folder, through the extension's "Folder for files" setting or `GRAMPS_FOLDER` in other entries; `grmps help assistant` says what it can do there. It sees images through `media preview`.
 
 ## Writing
 
@@ -76,7 +76,7 @@ The assistant searches, reads and edits records, evidence, media, tasks and hist
 
 ## Reading and research
 
-`TYPE get` returns full records and `TYPE show` research views; several references keep input order and return `records/count/total/complete`. References are Gramps IDs, native handles, `id:ID` or `handle:HANDLE`. `get` and `list` share one projection vocabulary: `--keys` selects fields (nested through arrays, such as `events.date`) and refuses one the record type lacks, `--omit-keys` drops top-level fields, `--profile` adds the API's readable profile sections and `--extend` adds linked records. Research views choose `--sections` and evidence depth (`none`, `citations`, `sources` or `repositories`); unselected data is not fetched; `--jq` selects their fields. Every paged command reads one page by default and reports whether it is complete; `--limit N` reads pages until N records or the end and `--all` reads every page.
+`TYPE get` returns full records and `TYPE show` research views; several references keep input order and return `records/count/total/complete`. References are Gramps IDs, native handles, `id:ID` or `handle:HANDLE`. `get` and `list` share one projection vocabulary (`--keys`, `--omit-keys`, `--profile` and `--extend`), and paged commands share `--limit` and `--all`; `TYPE list --help` describes both. Research views choose `--sections` and evidence depth (`none`, `citations`, `sources` or `repositories`); unselected data is not fetched; `--jq` selects their fields.
 
 `schema TYPE` lists the fields a record type accepts, with examples and readable values, and `query-schema TYPE` the columns, hops and collections `query` accepts. Both work offline from the pinned API, so they need no login.
 
@@ -162,7 +162,7 @@ A specific locator is `page`, `p.`, `folio`, `fol.`, `entry`, `act`, `image`, `r
 
 ## Media
 
-`media download` saves the unchanged original for preservation and byte checks. `media preview`, `thumbnail` and `crop` download server renditions, which the pinned API returns as AVIF; add `--image-format png` or `jpeg` for a locally converted copy (at most 64 MiB of server image bytes and 32 million pixels; use a smaller `--size` for larger images).
+`media download` saves the unchanged original for preservation and byte checks. `media preview`, `thumbnail` and `crop` download server renditions, which the pinned API returns as AVIF; add `--image-format png` or `jpeg` for a locally converted copy.
 
 `backup DIR` saves the tree as Gramps XML with its media archive. `backup media DIR` mirrors every original into a plain directory, downloading only missing or changed files and deleting others only with `--prune`; point a versioning backup tool at that directory.
 
@@ -193,7 +193,7 @@ grmps import match next-branch.json --mapping applied-plan.json --output next-ma
 grmps import prepare next-branch.json --mapping next-matches.json --dry-run
 ```
 
-`reconcile prepare` builds a plan from hand-written operations instead ([format](design.md#reconciliation-operations)). `reconcile prepare` and `import prepare` save the write limits (`grmps help writes`) as the plan's total record changes and image uploads, completed steps included; `reconcile apply` can tighten them but never relax them, refuses an oversized plan rather than applying part of it, and `--batch-size` only groups creations into transactions. `--staging-dir` moves media staging elsewhere.
+`reconcile prepare` builds a plan from hand-written operations instead ([format](design.md#reconciliation-operations)). `reconcile prepare` and `import prepare` save the write limits in the plan (`grmps help reconcile apply`). `--staging-dir` moves media staging elsewhere.
 
 Resume an interrupted plan by running `reconcile apply` on the same file; it continues from its saved progress and never repeats an uncertain write. `reconcile check` audits the plan against live records without writing, and `reconcile status` reads its progress and who holds the write lock offline. An interrupted merge remains pending until apply verifies the survivor, removal and reviewed backlinks. If check reports it as uncertain, inspect the named records and `history list`. An upload whose response lost its handle needs `reconcile recover-media` with the record you identified on the server.
 
