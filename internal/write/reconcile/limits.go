@@ -3,7 +3,6 @@ package reconcile
 import (
 	"context"
 	"fmt"
-	"slices"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
@@ -12,37 +11,22 @@ import (
 	"github.com/Loufe/grmps/internal/write"
 )
 
-// checkCurrentPlanLimits requires complete backlink visibility before trusting an event
-// effect bound. Native writes also reject private proxies, but their filtered
-// reads cannot prove a complete count during preparation or after a role change.
-func checkCurrentPlanLimits(ctx context.Context, client *gramps.Client, limits planmodel.PlanLimits, plan planmodel.Reconciliation) error {
+// checkCurrentPlanLimits checks the plan's saved bounds against limits. A
+// bound read without ViewPrivate may miss private backlinks, but such an
+// account cannot write (pinned gramps-web-api api/util.py:378-383), and apply
+// bounds each event-type edit again from live backlinks before any write.
+func checkCurrentPlanLimits(limits planmodel.PlanLimits, plan planmodel.Reconciliation) error {
 	if err := limits.Validate(); err != nil {
-		return err
-	}
-	if err := requireEventVisibility(ctx, client, limits, plan); err != nil {
 		return err
 	}
 	return limits.Check(plan)
 }
 
-func requireEventVisibility(ctx context.Context, client *gramps.Client, limits planmodel.PlanLimits, plan planmodel.Reconciliation) error {
-	if limits.MaxRecordChanges == 0 || !slices.ContainsFunc(plan.Steps, planmodel.ChangesEventPrimaries) {
-		return nil
-	}
-	return write.RequireEventEffectVisibility(ctx, client)
-}
-
-// SetLimits checks a bounded plan under the verified full privacy scope
-// before publishing it. It never changes a saved plan.
-func SetLimits(ctx context.Context, client *gramps.Client, plan *planmodel.Reconciliation, limits planmodel.PlanLimits) error {
+// SetLimits checks a bounded plan before publishing it. It never changes a
+// saved plan.
+func SetLimits(plan *planmodel.Reconciliation, limits planmodel.PlanLimits) error {
 	plan.Limits = limits
-	if err := limits.Validate(); err != nil {
-		return err
-	}
-	if err := requireEventVisibility(ctx, client, limits, *plan); err != nil {
-		return err
-	}
-	return limits.Check(*plan)
+	return checkCurrentPlanLimits(limits, *plan)
 }
 
 // boundEventRecordChanges stores the record-change bound of each event-type

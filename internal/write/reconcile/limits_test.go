@@ -1,7 +1,6 @@
 package reconcile
 
 import (
-	"encoding/base64"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/Loufe/grmps/internal/fault"
-	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
@@ -89,7 +87,7 @@ func TestReconciliationEventBoundsSurviveCompletion(t *testing.T) {
 
 func TestReconciliationLimitsRejectChangedBacklinksBeforeAnyWrite(t *testing.T) {
 	fake, plan := eventLimitPlan(t)
-	grampsWriter := eventScopeClient(t, fake)
+	grampsWriter := fake.Writer()
 	client := grampsWriter.Client()
 	plan.Server = client.BaseURL()
 	plan.Limits = planmodel.PlanLimits{MaxRecordChanges: 25}
@@ -108,62 +106,6 @@ func TestReconciliationLimitsRejectChangedBacklinksBeforeAnyWrite(t *testing.T) 
 		if request.Method != "GET" {
 			t.Fatal("changed scope dispatched work", request)
 		}
-	}
-}
-
-func eventScopeToken(viewPrivate bool) string {
-	permissions := `"EditObject"`
-	if viewPrivate {
-		permissions += `,"ViewPrivate"`
-	}
-	claims := base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"fake-tree","permissions":[` + permissions + `]}`))
-	return "e30." + claims + ".synthetic"
-}
-
-func eventScopeClient(t *testing.T, fake *grampsfake.Server) gramps.Writer {
-	t.Helper()
-	fake.AcceptTokens(eventScopeToken(true), eventScopeToken(false))
-	return fake.WriterWith(gramps.Tokens{Access: eventScopeToken(true)})
-}
-
-func TestCappedEventBoundsRequireCompletePrivacyVisibility(t *testing.T) {
-	for _, phase := range []string{"prepare", "resume"} {
-		t.Run(phase, func(t *testing.T) {
-			fake, plan := eventLimitPlan(t)
-			grampsWriter := eventScopeClient(t, fake)
-			client := grampsWriter.Client()
-			plan.Server = client.BaseURL()
-			limits := planmodel.PlanLimits{MaxRecordChanges: 5}
-			if phase == "prepare" {
-				err := SetLimits(t.Context(), fake.WriterWith(gramps.Tokens{Access: eventScopeToken(false)}).Client(), &plan, limits)
-				var permission *gramps.PermissionError
-				if !errors.As(err, &permission) || !strings.Contains(err.Error(), "ViewPrivate") {
-					t.Fatal("filtered event bound was accepted", err)
-				}
-			} else {
-				if err := SetLimits(t.Context(), client, &plan, limits); err != nil {
-					t.Fatal(err)
-				}
-				path := filepath.Join(t.TempDir(), "plan.json")
-				if err := saveReconciliationPlan(t.Context(), path, plan, planFiles{}); err != nil {
-					t.Fatal(err)
-				}
-				before, _ := os.ReadFile(path)
-				var permission *gramps.PermissionError
-				if _, _, err := loadAndApply(t.Context(), fake.WriterWith(gramps.Tokens{Access: eventScopeToken(false)}), path, ApplyOptions{BatchSize: 1}); !errors.As(err, &permission) || !strings.Contains(err.Error(), "ViewPrivate") {
-					t.Fatal("resume trusted counts after permission changed", err)
-				}
-				after, _ := os.ReadFile(path)
-				if string(before) != string(after) {
-					t.Fatal("permission failure changed reviewed scope or saved progress")
-				}
-			}
-			for _, request := range fake.Requests() {
-				if request.Method != "GET" {
-					t.Fatal("incomplete privacy scope dispatched a write", request)
-				}
-			}
-		})
 	}
 }
 
