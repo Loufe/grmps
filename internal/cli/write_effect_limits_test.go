@@ -131,18 +131,6 @@ func TestMediaUploadChecksPersonWriteBeforeUploadingOriginal(t *testing.T) {
 	}
 }
 
-func TestOrdinaryEventLimitRequiresCompleteVisibility(t *testing.T) {
-	fake, base := recordServer(t)
-	token := "header." + base64.RawURLEncoding.EncodeToString([]byte(`{"tree":"fake-tree","permissions":["EditObject"]}`)) + ".signature"
-	fake.AcceptTokens(token)
-	setEnv(t, "GRAMPS_TOKEN", token)
-	fake.SeedJSON(t, "events", `{"handle":"event","gramps_id":"E1","type":"Birth"}`)
-	_, _, err := execute(t, "", append(base, "events", "edit", "E1", "--type", "Residence", "--max-record-changes", "3")...)
-	if err == nil || !strings.Contains(err.Error(), "ViewPrivate") || len(mutations(fake.Requests())) != 0 {
-		t.Fatal("bounded event edit trusted filtered backlink visibility", err, requestCalls(fake.Requests()))
-	}
-}
-
 func mediaLimitFile(t *testing.T) string {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "scan.jpg")

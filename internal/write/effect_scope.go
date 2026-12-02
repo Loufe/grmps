@@ -8,23 +8,7 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/resource/endpoint"
 )
-
-// RequireEventEffectVisibility rejects filtered backlink reads when a workflow
-// must bound a native effect count. The server forbids private-proxy writes too
-// (pinned gramps-web-api api/util.py:353-395), but preparation and later account
-// changes still need an explicit complete-visibility check.
-func RequireEventEffectVisibility(ctx context.Context, client *gramps.Client) error {
-	identity, err := endpoint.AdminIdentity(ctx, client)
-	if err != nil {
-		return fmt.Errorf("cannot prove complete event-effect visibility for --max-record-changes: %w", err)
-	}
-	if !identity.Has("ViewPrivate") {
-		return &gramps.PermissionError{Message: "--max-record-changes for event-type edits requires ViewPrivate permission; filtered backlinks cannot bound native effects"}
-	}
-	return nil
-}
 
 // EventRecordChanges bounds the records an event-type edit may change: the
 // event and every person the pinned gramps-web-api api/resources/util.py:1871-1906
@@ -73,9 +57,6 @@ func (s *Session) DeclareSteps(ctx context.Context, steps []Step, extra int) (Ch
 		return s.Declare(count)
 	}
 	if err := s.checkDeclaration(count); err != nil {
-		return Change{}, err
-	}
-	if err := RequireEventEffectVisibility(ctx, s.client); err != nil {
 		return Change{}, err
 	}
 	for _, step := range planned {

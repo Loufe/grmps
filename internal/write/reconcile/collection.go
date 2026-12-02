@@ -118,7 +118,7 @@ func PrepareLoadedCollection(ctx context.Context, client *gramps.Client, input i
 		}
 	}
 	report.CorrectionEffects = effects
-	limitErr := SetLimits(ctx, client, &plan, o.Limits)
+	limitErr := SetLimits(&plan, o.Limits)
 	work, limits := plan.Work(), plan.Limits
 	report.Work, report.Limits = &work, &limits
 	if limitErr != nil {

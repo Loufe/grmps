@@ -36,7 +36,7 @@ func applySavedReconciliation(ctx context.Context, s *write.Session, path string
 		return plan, planmodel.Outcome{}, err
 	}
 	limits := plan.Limits.Tighten(options.Limits)
-	if err := checkCurrentPlanLimits(ctx, s.Client(), limits, plan); err != nil {
+	if err := checkCurrentPlanLimits(limits, plan); err != nil {
 		plan.Limits = limits
 		return plan, planmodel.Outcome{}, err
 	}

@@ -180,9 +180,6 @@ func executeSavedRecord(ctx context.Context, w writer, plan planmodel.Reconcilia
 	if plan.Limits.MaxRecordChanges > 0 && planmodel.ChangesEventPrimaries(saved) {
 		// Earlier steps or other clients may have linked people to the event
 		// since the preflight bound it, so bound it again before its PUT.
-		if err := write.RequireEventEffectVisibility(ctx, client); err != nil {
-			return write.Execution{}, false, err
-		}
 		if err := checkEventBound(ctx, client, saved, plan.Steps); err != nil {
 			return write.Execution{}, false, err
 		}

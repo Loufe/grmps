@@ -205,7 +205,7 @@ func runReconcilePrepare(ctx context.Context, client *gramps.Client, operations 
 	if err != nil {
 		return nil, err
 	}
-	limitErr := reconcile.SetLimits(ctx, client, &plan, limits)
+	limitErr := reconcile.SetLimits(&plan, limits)
 	preview, err := reconcile.Preview(plan)
 	if err != nil {
 		return nil, err
