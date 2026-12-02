@@ -79,7 +79,7 @@ type Config struct {
 	// VerifiedVersion is the MAJOR.MINOR Gramps Web API release grmps is
 	// verified against; New refuses any other form. A refresh reads the
 	// server's version and refuses an older one, and request-shape errors name
-	// a server version of another release (noteVersion).
+	// a server version of another release (sendRequest).
 	VerifiedVersion string
 	// OnRefresh saves the refreshed session.
 	OnRefresh func(Session) error
@@ -364,7 +364,7 @@ func (c *Client) Login(ctx context.Context, username, password string) (Tokens, 
 		return Tokens{}, errors.New("username and password are required")
 	}
 	body, _ := json.Marshal(map[string]string{"username": username, "password": password})
-	resp, err := c.send(ctx, Request{Method: http.MethodPost, Path: "token/", Body: body, RedactResponse: true}, "")
+	resp, err := c.send(ctx, Request{Method: http.MethodPost, Path: "token/", Body: body, RedactResponse: true}, "", "")
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -380,7 +380,7 @@ func (c *Client) Login(ctx context.Context, username, password string) (Tokens, 
 // are redacted.
 func (c *Client) ExchangeOIDCCode(ctx context.Context, code string) (Tokens, error) {
 	body, _ := json.Marshal(map[string]string{"code": code})
-	resp, err := c.send(ctx, Request{Method: http.MethodPost, Path: "oidc/tokens/", Body: body, RedactResponse: true}, "")
+	resp, err := c.send(ctx, Request{Method: http.MethodPost, Path: "oidc/tokens/", Body: body, RedactResponse: true}, "", "")
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -411,7 +411,7 @@ func (c *Client) refresh(ctx context.Context) error {
 		request.Path = "token/sync/"
 		request.Body, _ = json.Marshal(map[string]string{"token": c.tokens.Sync})
 	}
-	resp, err := c.send(ctx, request, c.tokens.Refresh)
+	resp, err := c.send(ctx, request, c.tokens.Refresh, "")
 	if refreshRefused(err) && c.config.SignIn != nil && !c.signedIn {
 		return c.signIn(ctx)
 	}
@@ -541,16 +541,9 @@ func (w Writer) Do(ctx context.Context, r Request) (*Response, error) {
 	return w.client.do(ctx, r)
 }
 
-// do sends one request and notes the server's version in a 400 or 422 error.
+// do sends one request. An authenticated 401 can replay with a newer saved
+// session, then refresh once if needed. Other failures are never retried.
 func (c *Client) do(ctx context.Context, r Request) (*Response, error) {
-	resp, err := c.exchange(ctx, r)
-	c.noteVersion(err)
-	return resp, err
-}
-
-// exchange sends one request. An authenticated 401 can replay with a newer
-// saved session, then refresh once if needed. Other failures are never retried.
-func (c *Client) exchange(ctx context.Context, r Request) (*Response, error) {
 	if r.OpenBody != nil && (r.Body != nil || r.ContentLength < -1) {
 		return nil, &BeforeDispatchError{errors.New("streaming requests require no Body and ContentLength >= -1")}
 	}
@@ -559,7 +552,7 @@ func (c *Client) exchange(ctx context.Context, r Request) (*Response, error) {
 		return nil, &BeforeDispatchError{fmt.Errorf("unsupported HTTP method %q", r.Method)}
 	}
 	if r.NoAuth {
-		return c.send(ctx, r, "")
+		return c.sendRequest(ctx, r, "")
 	}
 	if c.tokens == (Tokens{}) {
 		return nil, &BeforeDispatchError{&SessionError{Message: NoSession}}
@@ -575,7 +568,7 @@ func (c *Client) exchange(ctx context.Context, r Request) (*Response, error) {
 	if err := c.readVersion(ctx); err != nil {
 		return nil, &BeforeDispatchError{err}
 	}
-	resp, err := c.send(ctx, r, c.tokens.Access)
+	resp, err := c.sendRequest(ctx, r, c.tokens.Access)
 	if !unauthorizedAttempt(err) {
 		return resp, err
 	}
@@ -586,7 +579,14 @@ func (c *Client) exchange(ctx context.Context, r Request) (*Response, error) {
 	if err := c.refresh(ctx); err != nil {
 		return nil, &BeforeDispatchError{err}
 	}
-	return c.send(ctx, r, c.tokens.Access)
+	return c.sendRequest(ctx, r, c.tokens.Access)
+}
+
+// sendRequest sends a caller's request, whose 400 or 422 refusal, where a
+// server's API drift shows, carries VersionNote. Sign-in, refresh and version
+// reads send with no note: their refusals concern the session.
+func (c *Client) sendRequest(ctx context.Context, r Request, token string) (*Response, error) {
+	return c.send(ctx, r, token, VersionNote(c.serverVersion, c.config.VerifiedVersion))
 }
 
 // replaySavedSession retries an unauthorized request only when saved credentials
@@ -612,7 +612,7 @@ func (c *Client) replaySavedSession(ctx context.Context, r Request, resp *Respon
 	if c.tokens.Access == "" {
 		return resp, cause, false
 	}
-	resp, err = c.send(ctx, r, c.tokens.Access)
+	resp, err = c.sendRequest(ctx, r, c.tokens.Access)
 	return resp, err, !unauthorizedAttempt(err)
 }
 
@@ -667,7 +667,7 @@ func (c *Client) endpoint(path string, query url.Values) (*url.URL, error) {
 	return &u, nil
 }
 
-func (c *Client) send(ctx context.Context, r Request, token string) (response *Response, resultErr error) {
+func (c *Client) send(ctx context.Context, r Request, token, note string) (response *Response, resultErr error) {
 	u, err := c.endpoint(r.Path, r.Query)
 	if err != nil {
 		return nil, &BeforeDispatchError{err}
@@ -741,7 +741,7 @@ func (c *Client) send(ctx context.Context, r Request, token string) (response *R
 	if err != nil {
 		return nil, a.fail(err)
 	}
-	return c.receive(a, resp, r, streamed, cancel)
+	return c.receive(a, resp, r, streamed, cancel, note)
 }
 
 // followRedirect fetches the presigned URL a media archive download on S3
@@ -767,7 +767,7 @@ func (c *Client) followRedirect(ctx context.Context, a *requestAttempt, resp *ht
 	return c.http.Do(req)
 }
 
-func (c *Client) receive(a *requestAttempt, resp *http.Response, r Request, streamed bool, cancel context.CancelCauseFunc) (*Response, error) {
+func (c *Client) receive(a *requestAttempt, resp *http.Response, r Request, streamed bool, cancel context.CancelCauseFunc, note string) (*Response, error) {
 	a.trace.advance(requestRead)
 	defer func() { _ = resp.Body.Close() }()
 	a.metric.Status = resp.StatusCode
@@ -778,7 +778,7 @@ func (c *Client) receive(a *requestAttempt, resp *http.Response, r Request, stre
 		responseBody = &idleReader{Reader: resp.Body, timer: idle, idle: c.timeout}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, a.readAPIError(resp, responseBody, r.RedactResponse)
+		return nil, a.readAPIError(resp, responseBody, r.RedactResponse, note)
 	}
 	if r.Into != nil {
 		return a.copyBody(resp, responseBody, r.Into)
@@ -836,8 +836,9 @@ func (c *Client) newRequest(ctx context.Context, r Request, u *url.URL, stream i
 }
 
 // readAPIError reads a bounded unsuccessful response body into an APIError,
-// keeping the server's explanation unless the response is redacted.
-func (a *requestAttempt) readAPIError(resp *http.Response, body io.Reader, redact bool) error {
+// keeping the server's explanation unless the response is redacted. A 400 or
+// 422 refusal carries note.
+func (a *requestAttempt) readAPIError(resp *http.Response, body io.Reader, redact bool, note string) error {
 	data, readErr := io.ReadAll(io.LimitReader(body, maxAPIErrorBytes))
 	if readErr == nil {
 		a.trace.advance(requestComplete)
@@ -858,7 +859,10 @@ func (a *requestAttempt) readAPIError(resp *http.Response, body io.Reader, redac
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		message = "redirect refused; use the endpoint's exact path (including any trailing slash)"
 	}
-	apiErr := &APIError{StatusCode: resp.StatusCode, Method: a.metric.Method, Path: a.metric.Path, Message: message, Fields: fields, LockHolder: lockHolder(data)}
+	if resp.StatusCode != http.StatusBadRequest && resp.StatusCode != http.StatusUnprocessableEntity {
+		note = ""
+	}
+	apiErr := &APIError{StatusCode: resp.StatusCode, Method: a.metric.Method, Path: a.metric.Path, Message: message, Fields: fields, LockHolder: lockHolder(data), Note: note}
 	if readErr != nil {
 		return errors.Join(apiErr, a.fail(readErr))
 	}
