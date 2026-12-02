@@ -42,15 +42,22 @@ func (f *contentFingerprinter) content(r collection.Record) (string, error) {
 		for _, record := range f.snapshot.Names(r.Ref) {
 			content = append(content, []any{record.Name, record.Private})
 		}
-		data, _ := json.Marshal(content)
-		return fmt.Sprintf("%x", sha256.Sum256(data)), f.ctx.Err()
+		hash, err := fingerprintHash(r.Ref, content)
+		if err != nil {
+			return "", err
+		}
+		return hash, f.ctx.Err()
 	}
-	return f.dependency(r.Ref, 0).hash, f.ctx.Err()
+	result, err := f.dependency(r.Ref, 0)
+	if err != nil {
+		return "", err
+	}
+	return result.hash, f.ctx.Err()
 }
 
-func (f *contentFingerprinter) dependency(ref string, depth int) dependencyFingerprint {
+func (f *contentFingerprinter) dependency(ref string, depth int) (dependencyFingerprint, error) {
 	if f.ctx.Err() != nil || depth > fingerprintDepthLimit || f.active[ref] {
-		return dependencyFingerprint{}
+		return dependencyFingerprint{}, nil
 	}
 	// A successful hash is reusable wherever its full dependency height fits.
 	// An ancestor intersection implies a reachable cycle from ref, which
@@ -58,37 +65,37 @@ func (f *contentFingerprinter) dependency(ref string, depth int) dependencyFinge
 	if cached, ok := f.memo[ref]; ok {
 		if cached.hash != "" {
 			if depth+cached.height > fingerprintDepthLimit {
-				return dependencyFingerprint{}
+				return dependencyFingerprint{}, nil
 			}
-			return cached
+			return cached, nil
 		}
 		if depth >= cached.failedAt {
-			return cached
+			return cached, nil
 		}
 	}
 	f.active[ref] = true
-	result := f.hashDependency(ref, depth)
+	result, err := f.hashDependency(ref, depth)
 	delete(f.active, ref)
-	if f.ctx.Err() == nil {
+	if err == nil && f.ctx.Err() == nil {
 		result.failedAt = depth
 		f.memo[ref] = result
 	}
-	return result
+	return result, err
 }
 
-func (f *contentFingerprinter) hashDependency(ref string, depth int) dependencyFingerprint {
+func (f *contentFingerprinter) hashDependency(ref string, depth int) (dependencyFingerprint, error) {
 	record, err := f.snapshot.Get(ref)
 	if err != nil {
-		return dependencyFingerprint{}
+		return dependencyFingerprint{}, nil
 	}
 	if record.Kind == "person" {
 		ids := identityKeys(*record)
 		if len(ids) == 0 {
-			return dependencyFingerprint{}
+			return dependencyFingerprint{}, nil
 		}
 		slices.Sort(ids)
-		data, _ := json.Marshal(ids)
-		return dependencyFingerprint{hash: fmt.Sprintf("%x", sha256.Sum256(data))}
+		hash, err := fingerprintHash(ref, ids)
+		return dependencyFingerprint{hash: hash}, err
 	}
 	raw := comparisonRow(record.Raw)
 	for key := range raw {
@@ -103,9 +110,9 @@ func (f *contentFingerprinter) hashDependency(ref string, depth int) dependencyF
 		if !slices.Contains([]string{"name", "attribute", "address", "association", "citation", "event", "media", "note", "url"}, link.Kind) {
 			continue
 		}
-		owner := f.dependency(link.From, depth+1)
-		if owner.hash == "" {
-			return dependencyFingerprint{}
+		owner, err := f.dependency(link.From, depth+1)
+		if err != nil || owner.hash == "" {
+			return dependencyFingerprint{}, err
 		}
 		height = max(height, owner.height+1)
 		parts = append(parts, "owner/"+link.Kind+"/"+owner.hash)
@@ -114,20 +121,28 @@ func (f *contentFingerprinter) hashDependency(ref string, depth int) dependencyF
 		if !slices.Contains([]string{"source", "place", "site", "parent_place", "repository", "template", "father", "mother", "child"}, link.Kind) {
 			continue
 		}
-		target := f.dependency(link.To, depth+1)
-		if target.hash == "" {
-			return dependencyFingerprint{}
+		target, err := f.dependency(link.To, depth+1)
+		if err != nil || target.hash == "" {
+			return dependencyFingerprint{}, err
 		}
 		height = max(height, target.height+1)
 		parts = append(parts, "target/"+link.Kind+"/"+target.hash)
 	}
 	if file, ok := f.snapshot.MediaFile(ref); ok && record.Kind == "media" {
 		if file.SHA256 == "" {
-			return dependencyFingerprint{}
+			return dependencyFingerprint{}, nil
 		}
 		parts = append(parts, "bytes/"+file.SHA256)
 	}
 	slices.Sort(parts)
-	data, _ := json.Marshal([]any{record.Kind, record.Label, raw, record.Fields, record.Date, typedContent(*record), parts})
-	return dependencyFingerprint{hash: fmt.Sprintf("%x", sha256.Sum256(data)), height: height}
+	hash, err := fingerprintHash(ref, []any{record.Kind, record.Label, raw, record.Fields, record.Date, typedContent(*record), parts})
+	return dependencyFingerprint{hash: hash, height: height}, err
+}
+
+func fingerprintHash(ref string, value any) (string, error) {
+	data, err := json.Marshal(value)
+	if err != nil {
+		return "", fmt.Errorf("encode fingerprint for %s: %w", ref, err)
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(data)), nil
 }

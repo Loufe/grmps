@@ -279,17 +279,7 @@ func (p *sourceComparison) align(ctx context.Context) error {
 		}
 		return nil
 	}, true)
-	fingerprints := map[*collection.Snapshot]*contentFingerprinter{p.old: newContentFingerprinter(ctx, p.old), p.current: newContentFingerprinter(ctx, p.current)}
-	p.pairUnique(func(s *collection.Snapshot, r collection.Record) []string {
-		if r.Kind == "person" { // Equal names/content never prove person identity.
-			return nil
-		}
-		if fingerprint := fingerprints[s].dependency(r.Ref, 0).hash; fingerprint != "" {
-			return []string{r.Kind + "/content/" + fingerprint}
-		}
-		return nil
-	}, true)
-	if err := ctx.Err(); err != nil {
+	if err := p.pairFingerprints(ctx); err != nil {
 		return err
 	}
 	p.pairUnique(func(_ *collection.Snapshot, r collection.Record) []string {
@@ -335,6 +325,26 @@ func (p *sourceComparison) align(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func (p *sourceComparison) pairFingerprints(ctx context.Context) error {
+	fingerprints := map[*collection.Snapshot]*contentFingerprinter{p.old: newContentFingerprinter(ctx, p.old), p.current: newContentFingerprinter(ctx, p.current)}
+	var fingerprintErr error
+	p.pairUnique(func(s *collection.Snapshot, r collection.Record) []string {
+		if fingerprintErr != nil || r.Kind == "person" { // Equal names/content never prove person identity.
+			return nil
+		}
+		var hash string
+		hash, fingerprintErr = fingerprints[s].content(r)
+		if fingerprintErr != nil || hash == "" {
+			return nil
+		}
+		return []string{r.Kind + "/content/" + hash}
+	}, true)
+	if fingerprintErr != nil {
+		return fingerprintErr
+	}
+	return ctx.Err()
 }
 
 // readLiveTargets reads every previous target, reusing the matched live

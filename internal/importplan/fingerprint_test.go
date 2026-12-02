@@ -2,8 +2,11 @@ package importplan
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"strings"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/collection"
@@ -88,6 +91,23 @@ func TestContentFingerprintCycleAndCancellation(t *testing.T) {
 	cancel()
 	if got, err := fingerprints.content(c); !errors.Is(err, context.Canceled) || got != "" {
 		t.Fatalf("canceled lookup of memoized fingerprint = %q, %v", got, err)
+	}
+}
+
+func TestContentFingerprintReportsInvalidDependency(t *testing.T) {
+	child, parent := fingerprintPlace("place:child"), fingerprintPlace("place:parent")
+	parent.Raw = collection.Row{"Latitude": math.Inf(1)}
+	s := &collection.Snapshot{
+		Records: []collection.Record{child, parent},
+		Links:   []collection.Link{fingerprintParent(child.Ref, parent.Ref)},
+	}
+	if err := s.Index(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := newContentFingerprinter(t.Context(), s).content(child)
+	var invalid *json.UnsupportedValueError
+	if got != "" || !errors.As(err, &invalid) || !strings.Contains(err.Error(), parent.Ref) {
+		t.Fatalf("fingerprint = %q, %v; want encoding error for %s", got, err, parent.Ref)
 	}
 }
 

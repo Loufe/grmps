@@ -16,6 +16,42 @@ import (
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
+type responseTransportFunc func(*http.Request) (*http.Response, error)
+
+func (f responseTransportFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+type closeTrackingResponseBody struct {
+	io.Reader
+	closed bool
+}
+
+func (b *closeTrackingResponseBody) Close() error {
+	b.closed = true
+	return nil
+}
+
+func TestResponseBodyCloses(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusBadGateway} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			client, _, err := New(Config{URL: "https://example.invalid", Timeout: time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			body := &closeTrackingResponseBody{Reader: strings.NewReader("{}")}
+			client.http.Transport = responseTransportFunc(func(*http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: status, Body: body}, nil
+			})
+			_, err = client.Do(t.Context(), Request{Method: http.MethodGet, Path: "metadata/", NoAuth: true})
+			if (err != nil) != (status == http.StatusBadGateway) {
+				t.Fatalf("status %d: unexpected error %v", status, err)
+			}
+			if !body.closed {
+				t.Fatal("response body remained open")
+			}
+		})
+	}
+}
+
 func TestBufferedResponseLimit(t *testing.T) {
 	for _, tc := range []struct {
 		name          string

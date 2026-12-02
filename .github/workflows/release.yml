@@ -44,6 +44,7 @@ jobs:
       - name: Pack the Claude and Codex desktop bundles
         run: make bundle
       - name: Verify archives, desktop bundles and the packaged command
+        shell: bash
         run: |
           cd dist
           sha256sum --check checksums.txt

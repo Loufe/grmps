@@ -15,7 +15,7 @@ Both contract targets default to two parallel tests. Override the test concurren
 
 The queued profile exercises real pending Celery jobs, CLI process interruption and recovery. Its container keeps a filesystem broker and SQLite result database under the container's `/tmp`, and jobs stay pending until a test starts a Celery worker in the same container. It needs no external queue service.
 
-On pushes to `main` and on pull requests, GitHub Actions runs the repository checks (`make check-repo`) on Linux and runs the tests, vulnerability scan, build and CLI smoke checks on Linux, macOS and Windows. Routine runs use the race detector on Linux. The release workflow enables it on all three platforms before building archives.
+On pushes to `main` and on pull requests, GitHub Actions runs the repository checks (`make check-repo`) and lints the workflows with actionlint and ShellCheck on Linux. It lints Go and runs the tests, vulnerability scan, build and CLI smoke checks on Linux, macOS and Windows. Routine runs use the race detector on Linux. The release workflow enables it on all three platforms before building archives.
 
 Both contract profiles share one Ubuntu 24.04 job. It skips Docker when all changes are to `README.md`, `CONTRIBUTING.md` or Markdown under `docs/`. Release tags and runs without a verifiable base commit always run both profiles. No production tree or saved login is used.
 
