@@ -84,7 +84,7 @@ func VersionNote(server, verified string) string {
 // request whose read fails stops there (docs/design.md#rules).
 func (c *Client) checkVersion(ctx context.Context, access string) (string, error) {
 	verified := c.config.VerifiedVersion
-	resp, err := c.send(ctx, Request{Method: http.MethodGet, Path: "metadata/server/"}, access)
+	resp, err := c.send(ctx, Request{Method: http.MethodGet, Path: "metadata/server/"}, access, "")
 	var apiErr *APIError
 	switch {
 	case errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound:
@@ -191,15 +191,4 @@ func (c *Client) readVersion(ctx context.Context) error {
 	version, err := c.config.Versions.version(ctx, c)
 	c.serverVersion = version
 	return err
-}
-
-// noteVersion adds VersionNote to a 400 or 422 response, the request-shape
-// refusals where a server's API drift shows.
-func (c *Client) noteVersion(err error) {
-	var apiErr *APIError
-	var before *BeforeDispatchError
-	if errors.As(err, &before) || !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusBadRequest && apiErr.StatusCode != http.StatusUnprocessableEntity {
-		return
-	}
-	apiErr.Note = VersionNote(c.serverVersion, c.config.VerifiedVersion)
 }
