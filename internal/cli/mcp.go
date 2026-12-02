@@ -58,7 +58,7 @@ func (a *app) mcpCommand() *cobra.Command {
 				}
 				return mcpserver.Output{Stdout: out.Bytes(), Stderr: diagnostics.Bytes(), Exit: ExitCode(err)}
 			}
-			options := mcpserver.Options{Version: a.version, Instructions: assistantTopic, Run: run}
+			options := mcpserver.Options{Version: a.version, Instructions: assistantTopic, Run: run, ShowEvidence: showEvidence(cmd.Root())}
 			ctx, cancel := context.WithCancel(cmd.Context())
 			defer cancel()
 			if browserSetup {
@@ -128,6 +128,20 @@ func (a *app) toolFolder() (string, error) {
 		}
 	}
 	return folder, nil
+}
+
+// showEvidence lists the top-level commands whose show subcommand takes
+// --evidence, read from the command tree that declares it.
+func showEvidence(root *cobra.Command) []string {
+	var types []string
+	for _, group := range root.Commands() {
+		for _, show := range group.Commands() {
+			if show.Name() == "show" && show.Flags().Lookup("evidence") != nil {
+				types = append(types, group.Name())
+			}
+		}
+	}
+	return types
 }
 
 // toolEnvironment is the environment of one tool call: the reachable

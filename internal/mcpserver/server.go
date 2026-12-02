@@ -27,6 +27,8 @@ type Options struct {
 	// words follows them with the reachable commands.
 	Instructions string
 	Run          Runner
+	// ShowEvidence lists the record types whose show command takes --evidence.
+	ShowEvidence []string
 	// Setup opens a local sign-in page and returns its URL when enabled.
 	Setup func() (string, error)
 }
@@ -45,7 +47,7 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, options Options) er
 			run := func(args []string, input string) Output {
 				return options.Run(ctx, t.class, slices.Concat(callFlags, args), input)
 			}
-			return t.handle(call{run: run, instructions: options.Instructions}, a), nil, nil
+			return t.handle(call{run: run, instructions: options.Instructions, showEvidence: options.ShowEvidence}, a), nil, nil
 		})
 	}
 	if options.Setup != nil {

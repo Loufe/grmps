@@ -46,10 +46,12 @@ type arguments struct {
 }
 
 // call is one tool call: its runner, already bound to the call's context and
-// the tool's class, and the orientation gramps_help returns.
+// the tool's class, the orientation gramps_help returns and the record types
+// whose show command takes --evidence.
 type call struct {
 	run          func(args []string, input string) Output
 	instructions string
+	showEvidence []string
 }
 
 type tool struct {
@@ -86,18 +88,19 @@ var tools = []tool{
 			list("ids", "Gramps IDs or handles, such as I0001").need(),
 			flag("repositories", "Include repository details for linked sources. Source records show their own repositories by default."),
 		},
-		handle: command(func(a arguments) []string {
+		handle: func(c call, a arguments) *mcp.CallToolResult {
 			line := []string{a.Type, "show", "--format=text"}
-			switch a.Type {
-			case "people", "families", "events", "places", "citations", "media":
+			// Linked sources stop short of their repositories unless asked;
+			// a source keeps the default, which shows its own.
+			if a.Type != "sources" && slices.Contains(c.showEvidence, a.Type) {
 				evidence := "sources"
 				if a.Repositories {
 					evidence = "repositories"
 				}
 				line = append(line, "--evidence="+evidence)
 			}
-			return append(append(line, "--"), a.IDs...)
-		}),
+			return textResult(c.run(append(append(line, "--"), a.IDs...), ""))
+		},
 	},
 	{
 		name: "gramps_review", class: Read,
