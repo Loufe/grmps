@@ -70,16 +70,23 @@ func (s ReceiptState) NeverCommitted() bool {
 // verified. It is an inspection artifact, never an instruction to repeat the
 // operation.
 type ImportReceipt struct {
-	Version    int          `json:"version"`
+	Version int `json:"version"`
+	ReceiptStatus
+	Plan ImportPlan `json:"intent"`
+	path string
+}
+
+// ReceiptStatus is what a receipt saves about its operation besides the
+// format version and the reviewed plan: the operation's identity, then its
+// dispatch, job and verification state.
+type ReceiptStatus struct {
 	Kind       string       `json:"kind"`
 	Server     string       `json:"server,omitempty"`
 	Tree       string       `json:"tree,omitempty"`
 	ReviewHash string       `json:"review_hash"`
-	Plan       ImportPlan   `json:"intent"`
 	State      ReceiptState `json:"state"`
 	NativeJob  `json:"native,omitzero"`
 	Updated    time.Time `json:"updated"`
-	path       string
 }
 
 // NativeJob is the server job a native operation dispatched and what was
@@ -103,8 +110,8 @@ func NewImportReceipt(path string, plan ImportPlan, state ReceiptState) (ImportR
 		return ImportReceipt{}, err
 	}
 	now := time.Now().UTC()
-	return ImportReceipt{Version: importReceiptVersion, Kind: "native_import", Server: plan.Identity.Server, Tree: plan.Input.TargetTree, ReviewHash: hash, Plan: plan, State: state,
-		NativeJob: NativeJob{Operation: plan.Input.Operation, Started: now}, Updated: now, path: path}, nil
+	return ImportReceipt{Version: importReceiptVersion, Plan: plan, path: path, ReceiptStatus: ReceiptStatus{Kind: "native_import", Server: plan.Identity.Server, Tree: plan.Input.TargetTree, ReviewHash: hash, State: state,
+		NativeJob: NativeJob{Operation: plan.Input.Operation, Started: now}, Updated: now}}, nil
 }
 
 // Path returns the receipt's file.
@@ -144,52 +151,26 @@ func (receipt *ImportReceipt) encode(limit int) func(io.Writer) error {
 }
 
 // ImportReceiptView describes the saved receipt without its reviewed plan.
-// Fields follow the original map's sorted key order.
 type ImportReceiptView struct {
-	Kind        string         `json:"kind"`
-	LiveChecked bool           `json:"live_checked"`
-	Native      receiptJobView `json:"native,omitzero"`
-	Receipt     string         `json:"receipt"`
-	ReviewHash  string         `json:"review_hash"`
-	Server      string         `json:"server,omitempty"`
-	State       ReceiptState   `json:"state"`
-	Tree        string         `json:"tree,omitempty"`
-	Updated     time.Time      `json:"updated"`
-	Version     int            `json:"version"`
-}
-
-// receiptJobView is the saved job as the inspection response has always sorted it.
-type receiptJobView struct {
-	JobID            string          `json:"job_id,omitempty"`
-	JobObserved      time.Time       `json:"job_observed,omitzero"`
-	JobStatus        resource.Object `json:"job_status,omitempty"`
-	NativeResult     any             `json:"native_result,omitempty"`
-	ObservationError string          `json:"observation_error,omitempty"`
-	Operation        string          `json:"operation"`
-	Started          time.Time       `json:"started,omitzero"`
-	Verification     resource.Object `json:"verification,omitempty"`
+	Receipt string `json:"receipt"`
+	ReceiptStatus
 }
 
 func (view ImportReceiptView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line(nativeOperationLabel(view.Native.Operation), view.Tree)
+	p.Line(nativeOperationLabel(view.Operation), view.Tree)
 	p.Fields(output.Field("Receipt", view.Receipt), output.Field("Review hash", view.ReviewHash),
 		output.Field("State", view.State), output.Field("Updated", view.Updated.UTC().Format(time.DateTime)+" UTC"),
-		output.Field("Observation error", view.Native.ObservationError))
-	renderImportJob(p, view.Native.JobID, view.Native.JobStatus, completedImportJob(view.State, view.Native.JobStatus))
-	renderReceiptNext(p, view.Receipt, view.Native.JobID, view.State)
-	renderImportVerification(p, view.Native.Verification)
+		output.Field("Observation error", view.ObservationError))
+	renderImportJob(p, view.JobID, view.JobStatus, completedImportJob(view.State, view.JobStatus))
+	renderReceiptNext(p, view.Receipt, view.JobID, view.State)
+	renderImportVerification(p, view.Verification)
 	return p.Err()
 }
 
+// Summary is the receipt as receipt show reports it.
 func (receipt ImportReceipt) Summary() ImportReceiptView {
-	return ImportReceiptView{
-		Kind: receipt.Kind, Receipt: receipt.path, ReviewHash: receipt.ReviewHash,
-		Server: receipt.Server, State: receipt.State, Tree: receipt.Tree, Updated: receipt.Updated, Version: receipt.Version,
-		Native: receiptJobView{JobID: receipt.JobID, JobObserved: receipt.JobObserved,
-			JobStatus: receipt.JobStatus, NativeResult: receipt.NativeResult, ObservationError: receipt.ObservationError,
-			Operation: receipt.Operation, Started: receipt.Started, Verification: receipt.Verification},
-	}
+	return ImportReceiptView{Receipt: receipt.path, ReceiptStatus: receipt.ReceiptStatus}
 }
 
 // jobComplete reports native completion, including failed or revoked jobs.
