@@ -21,7 +21,7 @@ func TestCredentialsRejectMalformedJSONWithoutPersistingOrLeakingTokens(t *testi
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { testcheck.Check(t).Result(fmt.Fprint(w, body)) }))
 		before := Tokens{Access: "original", Refresh: "refresh"}
 		persisted := false
-		client, _, err := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: Session{Tokens: before}, OnRefresh: func(Session) error { persisted = true; return nil }})
+		client, _, err := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified, Session: Session{Tokens: before}, OnRefresh: func(Session) error { persisted = true; return nil }})
 		if err != nil {
 			t.Fatal(err)
 		}

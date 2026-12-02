@@ -48,7 +48,7 @@ func queryParameters(path, method string) ([]Object, error) {
 
 // EncodeQueryOptions encodes native query parameters, keeping exact number
 // digits and joining arrays with commas. The server rejects unknown names and
-// invalid values with a 422 (gramps-web-api v3.26.0 api/util.py:80-103).
+// invalid values with a 422 (pinned gramps-web-api api/util.py:80-103).
 // Defaults are omitted so the server remains authoritative.
 func EncodeQueryOptions(options Object) (url.Values, error) {
 	query := url.Values{}

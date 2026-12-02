@@ -21,11 +21,13 @@ Both contract profiles share one Ubuntu 24.04 job. It skips Docker when all chan
 
 ## Schemas
 
-The embedded OpenAPI document and offline query catalog in `internal/resource/schema` come from `scripts/generate-openapi.py` and `scripts/generate-query-model.py`, run inside the pinned image. The contract suite checks that both match; `make schemas` rewrites them. The query generator reads the native query registries of Gramps 6.0.8 and `gramps-object-query-language` 0.5.12, never a database or writable-field schema. The OpenAPI generator requests the schema from an in-process disposable API with private temporary configuration and databases and accepts no server URL; its output preserves upstream object order. Every disposable server's schema is also compared with the embedded document, and native contracts exercise the advertised columns, hops and collection counts and the GOQL comparisons.
+The embedded OpenAPI document and offline query catalog in `internal/resource/schema` come from `scripts/generate-openapi.py` and `scripts/generate-query-model.py`, run inside the pinned image. The contract suite checks that both match; `make schemas` rewrites them. The query generator reads the native query registries of the image's Gramps and `gramps-object-query-language`, never a database or writable-field schema. The OpenAPI generator requests the schema from an in-process disposable API with private temporary configuration and databases and accepts no server URL; its output preserves upstream object order. Every disposable server's schema is also compared with the embedded document, and native contracts exercise the advertised columns, hops and collection counts and the GOQL comparisons.
 
 ## API upgrade
 
-1. Change `schema.OpenAPIVersion` (and `schema.GrampsVersion` for a new native release), the contract image pin and the generator pins together.
+`schema.OpenAPIVersion` and `schema.GrampsVersion` name minor releases, never a patch ([rule](../AGENTS.md#server-first)). The contract image is one release of those minors: the generator scripts check its exact package versions, the embedded documents record them, and line numbers in source citations refer to its source.
+
+1. For a new minor, change `schema.OpenAPIVersion` (and `schema.GrampsVersion` for a new native minor). For a new minor or another release of the current one, change the contract image pin and the generator pins together, and recheck cited lines and [server gaps](design.md#server-gaps) against its source.
 2. Run `make schemas`, then both contract suites.
 3. Classify every pinned operation in `endpoint.APICoverage`; a unit test fails on unclassified or removed operations.
 4. Keep `schema.NativeFieldDifferences` matching native readback, which `TestNativeAPICoverageContract` checks.

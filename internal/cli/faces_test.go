@@ -14,7 +14,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/resource/schema"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -23,7 +23,7 @@ func TestFaceDetectionAndChangedOriginal(t *testing.T) {
 	for _, changed := range []bool{false, true} {
 		t.Run(fmt.Sprint(changed), func(t *testing.T) {
 			fake, base := recordServer(t)
-			fake.SetMetadata(resource.Object{"server": map[string]any{"face_detection": true}, "gramps_webapi": map[string]any{"version": schema.OpenAPIVersion}})
+			fake.SetMetadata(resource.Object{"server": map[string]any{"face_detection": true}, "gramps_webapi": map[string]any{"version": grampsfake.APIVersion}})
 			fake.SeedJSON(t, "media", `{"handle":"m","gramps_id":"O1","checksum":"sum","path":"p","mime":"image/png"}`)
 			fake.SeedJSON(t, "people", `{"handle":"p","gramps_id":"I1","primary_name":{"first_name":"Synthetic"},"media_list":[{"ref":"other"},{"ref":"m","rect":[1,2,3,4],"future":9007199254740993}]}`)
 			fake.Override("/", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
@@ -61,7 +61,7 @@ func TestFaceDetectionAndChangedOriginal(t *testing.T) {
 func TestFaceDetectionOutputDashWritesOnlyStdout(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
-	fake.SetMetadata(resource.Object{"server": map[string]any{"face_detection": true}, "gramps_webapi": map[string]any{"version": schema.OpenAPIVersion}})
+	fake.SetMetadata(resource.Object{"server": map[string]any{"face_detection": true}, "gramps_webapi": map[string]any{"version": grampsfake.APIVersion}})
 	fake.SeedJSON(t, "media", `{"handle":"m","gramps_id":"O1","checksum":"sum","path":"p","mime":"image/png"}`)
 	fake.Override("GET /api/media/m/face_detection", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `[[10.5,20,30.5,40]]`))

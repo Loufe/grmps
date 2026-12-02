@@ -274,8 +274,11 @@ func TestServerVersionIsRecordedAtSignInAndRefresh(t *testing.T) {
 	answer("GET /api/people/{$}", http.StatusUnprocessableEntity)
 	run(false, false, "HTTP 422: Unknown field (the server runs Gramps Web API 3.27.0rc1; grmps is verified against "+schema.OpenAPIVersion+")")
 	answer("GET /api/people/{$}", http.StatusUnauthorized)
+	answer("GET /api/metadata/server/{$}", http.StatusServiceUnavailable)
+	run(true, false, "read server version")
+	answer("GET /api/people/{$}", http.StatusUnauthorized)
 	answer("GET /api/metadata/server/{$}", http.StatusNotFound)
-	run(true, false, "")
+	run(true, false, "the server runs Gramps Web API before 3.23")
 	version("3.23.1")
 	answer("GET /api/people/{$}", http.StatusUnauthorized)
 	run(true, false, "the server runs Gramps Web API 3.23.1, older than "+schema.OpenAPIVersion)
@@ -288,9 +291,9 @@ func TestServerVersionIsRecordedAtSignInAndRefresh(t *testing.T) {
 		{"older", func(server *grampsfake.Server) {
 			server.SetMetadata(resource.Object{"gramps_webapi": map[string]any{"version": "3.23.1"}})
 		}, "older than " + schema.OpenAPIVersion},
-		{"before 3.23.0", func(server *grampsfake.Server) {
+		{"before 3.23", func(server *grampsfake.Server) {
 			server.Override("GET /api/metadata/server/{$}", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) { w.WriteHeader(http.StatusNotFound) })
-		}, "the server runs Gramps Web API before 3.23.0"},
+		}, "the server runs Gramps Web API before 3.23"},
 		{"version read forbidden", func(server *grampsfake.Server) {
 			server.Override("GET /api/metadata/server/{$}", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) { w.WriteHeader(http.StatusForbidden) })
 		}, "sign in as assistant: read server version"},
@@ -349,9 +352,9 @@ func TestTokenSessionReadsServerVersionOnceBeforeItsFirstRequest(t *testing.T) {
 		{"older", func(server *grampsfake.Server) {
 			server.SetMetadata(resource.Object{"gramps_webapi": map[string]any{"version": "3.23.1"}})
 		}, "the server runs Gramps Web API 3.23.1, older than " + schema.OpenAPIVersion},
-		{"before 3.23.0", func(server *grampsfake.Server) {
+		{"before 3.23", func(server *grampsfake.Server) {
 			server.Override("GET /api/metadata/server/{$}", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) { w.WriteHeader(http.StatusNotFound) })
-		}, "the server runs Gramps Web API before 3.23.0"},
+		}, "the server runs Gramps Web API before 3.23"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

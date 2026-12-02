@@ -15,6 +15,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -43,7 +44,7 @@ func TestCollectionCompletenessAndProjectionAcrossPages(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 			query := url.Values{"keys": {"title"}}
 			result, err := ReadCollection(context.Background(), client, "sources/", query, 2)
 			if err != nil || len(result.Records) != 3 || !result.Complete || result.Total == nil || *result.Total != 3 || result.NextPage != nil || query.Get("keys") != "title" || query.Has("page") {
@@ -98,7 +99,7 @@ func TestCollectionRejectsChangingRepeatedAndTruncatedPages(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
+			client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 			result, err := ReadCollection(context.Background(), client, "sources/", nil, 1)
 			if err == nil || len(result.Records) != 0 {
 				t.Fatalf("incomplete data was returned as a result: %v, %v", result, err)
@@ -117,7 +118,7 @@ func TestOnePageCannotClaimCompletenessWithoutATotal(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"s1"}]`))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 	result, err := ReadPages(context.Background(), client, "sources/", nil, Paging{Page: 1, Size: 20})
 	if err != nil || result.Complete || result.Total != nil || result.NextPage == nil || *result.NextPage != 2 {
 		t.Fatalf("unknown total was treated as complete: %v, %v", result, err)
@@ -155,7 +156,7 @@ func TestLimitedPageRetainsRequestedOffset(t *testing.T) {
 					testcheck.Check(t).Result(fmt.Fprint(w, "]"))
 				}))
 				defer server.Close()
-				client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
+				client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 				query := url.Values{"sort": {"gramps_id"}}
 				result, err := ReadPages(context.Background(), client, "sources/", query, Paging{Page: page, Size: 20, Limit: 3})
 				if err != nil {
@@ -186,7 +187,7 @@ func TestCollectionLimitCannotHideInvalidTotal(t *testing.T) {
 					testcheck.Check(t).Result(fmt.Fprint(w, `[{"handle":"s1"},{"handle":"s2"}]`))
 				}))
 				defer server.Close()
-				client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
+				client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "test-token"}}})
 				result, err := ReadPages(context.Background(), client, "sources/", nil, Paging{Page: 1, Size: 20, Limit: 1, All: all})
 				if err == nil || !strings.Contains(err.Error(), "reported total") || len(result.Records) != 0 || result.Complete {
 					t.Fatalf("clipping hid an inconsistent server total: %+v, %v", result, err)

@@ -372,7 +372,7 @@ func (d *decoder) name(o *object, n *node, ref string, primary bool) {
 }
 
 // eventRef keeps association metadata separate from its shared event.
-// Gramps 6.0.8 importxml.py:1438 creates EventRef with its Primary default
+// The pinned Gramps importxml.py:1438 creates EventRef with its Primary default
 // for both people and families when the role attribute is absent.
 func (d *decoder) eventRef(o *object, n *node) {
 	role := "Primary"

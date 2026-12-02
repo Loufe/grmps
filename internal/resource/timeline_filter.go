@@ -10,7 +10,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 )
 
-// Event categories follow Gramps 6.0.8's standard XML menu, independent of
+// Event categories follow the pinned Gramps standard XML menu, independent of
 // localization. Custom values remain distinct from standard Unknown events.
 var eventCategories = map[string][]string{
 	"vital":      {"Birth", "Baptism", "Death", "Stillbirth", "Burial", "Cremation", "Adopted"},

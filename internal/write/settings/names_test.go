@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/writetest"
 	"net/http"
 	"net/http/httptest"
@@ -25,7 +26,7 @@ func TestNameGroupCatalogGuardReadbackNoOpAndUncertainDispatch(t *testing.T) {
 	fixture := &nameGroupServer{t: t, catalog: []resource.Object{{"surname": "Synthetic", "group": "Old", "future": json.Number("9223372036854775807")}, {"surname": "Other", "group": "Retained"}}}
 	server := httptest.NewServer(fixture)
 	defer server.Close()
-	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "opaque"}}})
+	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "opaque"}}})
 	runtime := write.NewRuntime(writer, filepath.Join(t.TempDir(), "write.lock"))
 	options := NameGroupOptions{Surname: "Synthetic", Group: "New", DryRun: true}
 	preview, err := NameGroup(t.Context(), runtime, options)

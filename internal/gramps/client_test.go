@@ -40,7 +40,7 @@ func TestNormalizeURL(t *testing.T) {
 func TestLoginAndRefresh(t *testing.T) {
 	const version = "v1.2.3-test"
 	reads, refreshes := 0, 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(reportingVersion(t, func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("User-Agent"); got != "grmps/"+version {
 			t.Errorf("User-Agent = %q; want version %s", got, version)
 		}
@@ -80,7 +80,7 @@ func TestLoginAndRefresh(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	anonymous, _, err := New(Config{URL: srv.URL, Timeout: time.Second, Version: version})
+	anonymous, _, err := New(Config{URL: srv.URL, Timeout: time.Second, Version: version, VerifiedVersion: verified})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func TestLoginAndRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved Tokens
-	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: version, Session: Session{Tokens: tokens}, OnRefresh: func(session Session) error { saved = session.Tokens; return nil }})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: version, VerifiedVersion: verified, Session: Session{Tokens: tokens}, OnRefresh: func(session Session) error { saved = session.Tokens; return nil }})
 	resp, err := client.Get(context.Background(), "metadata/", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +104,7 @@ func TestLoginAndRefresh(t *testing.T) {
 
 func TestRefreshRetriesOnlyOnce(t *testing.T) {
 	reads, refreshes := 0, 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(reportingVersion(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/token/refresh/" {
 			refreshes++
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"still-rejected"}`))
@@ -115,7 +115,7 @@ func TestRefreshRetriesOnlyOnce(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"message":"Rejected"}`))
 	}))
 	defer srv.Close()
-	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.tokens = Tokens{Access: "expired", Refresh: "refresh"}
 	_, err := client.Get(context.Background(), "people/", nil)
 	var apiErr *APIError
@@ -125,7 +125,7 @@ func TestRefreshRetriesOnlyOnce(t *testing.T) {
 }
 
 func TestEndpointAndQueryEncoding(t *testing.T) {
-	client, _, _ := New(Config{URL: "https://example.com/genealogy/", Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: "https://example.com/genealogy/", Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	u, err := client.endpoint("/api/search/?sort=-change", url.Values{"query": {"José & Mary"}, "type": {"person,family"}})
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +148,7 @@ func TestRedirectDoesNotLeakToken(t *testing.T) {
 		http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
 	}))
 	defer source.Close()
-	client, _, _ := New(Config{URL: source.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: source.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.tokens.Access = "private-token"
 	_, err := client.Get(context.Background(), "people/", nil)
 	var apiErr *APIError
@@ -165,7 +165,7 @@ func TestServerErrorIsNotRetried(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"message":"Database unavailable"}`))
 	}))
 	defer srv.Close()
-	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.tokens = Tokens{Access: "token", Refresh: "refresh"}
 	_, err := Writer{client}.Do(context.Background(), Request{Method: "POST", Path: "people/", Body: []byte(`{}`)})
 	if err == nil || !strings.Contains(err.Error(), "Database unavailable") || requests != 1 {
@@ -176,7 +176,7 @@ func TestServerErrorIsNotRetried(t *testing.T) {
 func TestRequestTimeout(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 	defer srv.Close()
-	client, _, _ := New(Config{URL: srv.URL, Timeout: 20 * time.Millisecond, Version: "test"})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: 20 * time.Millisecond, Version: "test", VerifiedVersion: verified})
 	_, err := client.Do(context.Background(), Request{Method: "GET", Path: "openapi.json", NoAuth: true})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected timeout, got %v", err)
@@ -186,7 +186,7 @@ func TestRequestTimeout(t *testing.T) {
 func TestBinaryUploadPreservedAfterRefresh(t *testing.T) {
 	payload := []byte{0xff, 0, 0xd8, 0xfe}
 	requests := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewServer(reportingVersion(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/token/refresh/" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"renewed"}`))
 			return
@@ -203,7 +203,7 @@ func TestBinaryUploadPreservedAfterRefresh(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{}`))
 	}))
 	defer srv.Close()
-	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.tokens = Tokens{Access: "expired", Refresh: "refresh"}
 	if _, err := (Writer{client}).Do(context.Background(), Request{Method: "POST", Path: "media/", Body: payload, ContentType: "image/jpeg"}); err != nil || requests != 2 {
 		t.Fatalf("binary refresh failed: %v requests=%d", err, requests)
@@ -222,7 +222,7 @@ func TestErrorMessageFormats(t *testing.T) {
 			w.WriteHeader(422)
 			testcheck.Check(t).Result(fmt.Fprint(w, body))
 		}))
-		client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+		client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 		_, err := client.Do(context.Background(), Request{Method: "GET", Path: "people/", NoAuth: true})
 		srv.Close()
 		var apiErr *APIError
@@ -236,7 +236,7 @@ func TestNetworkErrorNamesServer(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	host := srv.Listener.Addr().String()
 	srv.Close()
-	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	_, err := client.Do(context.Background(), Request{Method: "GET", Path: "metadata/", NoAuth: true})
 	var requestErr *RequestError
 	if !errors.As(err, &requestErr) || requestErr.Host != host || requestErr.Metric.Phase != "connecting" || requestErr.Metric.RequestWritten || !strings.Contains(err.Error(), "failed during connecting") {
@@ -270,7 +270,7 @@ func TestValidationErrorDetails(t *testing.T) {
 				testcheck.Check(t).Result(fmt.Fprint(w, tc.body))
 			}))
 			defer server.Close()
-			client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+			client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 			_, err := client.Do(context.Background(), Request{Method: "GET", Path: "people/", NoAuth: true})
 			var apiErr *APIError
 			if !errors.As(err, &apiErr) || apiErr.Message != tc.want {
@@ -289,7 +289,7 @@ func TestValidationErrorFields(t *testing.T) {
 			w.WriteHeader(422)
 			testcheck.Check(t).Result(fmt.Fprint(w, body))
 		}))
-		client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+		client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 		_, err := client.Do(context.Background(), Request{Method: "GET", Path: "anniversaries.ics", NoAuth: true, RedactResponse: redact})
 		server.Close()
 		var apiErr *APIError

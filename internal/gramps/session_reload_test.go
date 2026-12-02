@@ -33,7 +33,7 @@ func TestSavedSessionReloadBeforeRefresh(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			payload := []byte{0, 255, 42}
 			sends, refreshes, reloads := 0, 0, 0
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(reportingVersion(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/api/token/refresh/" {
 					refreshes++
 					if r.Header.Get("Authorization") != "Bearer "+tc.latest.Refresh {
@@ -55,7 +55,7 @@ func TestSavedSessionReloadBeforeRefresh(t *testing.T) {
 				testcheck.Check(t).Result(fmt.Fprint(w, `{}`))
 			}))
 			defer server.Close()
-			client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+			client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 			client.tokens = Tokens{Access: "expired", Refresh: "refresh"}
 			ctx := t.Context()
 			client.config.ReloadSession = func(reloadCtx context.Context) (Session, error) {

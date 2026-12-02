@@ -22,7 +22,7 @@ func (f failingTransport) RoundTrip(r *http.Request) (*http.Response, error) { r
 func TestRequestErrorRetainsTransportAndCancellationWithoutQueryLeak(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	client, _, _ := New(Config{URL: "http://localhost", Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: "http://localhost", Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.http.Transport = failingTransport(func(*http.Request) (*http.Response, error) {
 		cancel()
 		return nil, io.ErrClosedPipe
@@ -53,7 +53,7 @@ func TestRequestTimeoutDistinguishesAcknowledgmentFromResponseBody(t *testing.T)
 				<-r.Context().Done()
 			}))
 			defer server.Close()
-			client, _, _ := New(Config{URL: server.URL, Timeout: 100 * time.Millisecond, Version: "test"})
+			client, _, _ := New(Config{URL: server.URL, Timeout: 100 * time.Millisecond, Version: "test", VerifiedVersion: verified})
 			var metric RequestMetric
 			client.config.OnRequest = func(m RequestMetric) { metric = m }
 			_, err := Writer{client}.Do(t.Context(), Request{Method: "POST", Path: "objects/", Body: []byte("[]"), NoAuth: true})

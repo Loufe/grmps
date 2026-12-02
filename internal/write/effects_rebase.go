@@ -11,7 +11,7 @@ import (
 )
 
 // personMaintenance are the person fields the server maintains when a family
-// or event write changes their links (gramps-web-api v3.26.0
+// or event write changes their links (pinned gramps-web-api
 // api/resources/util.py:1453,1912 add_family_update_refs and
 // update_family_update_refs, and set_birth_death_index at 1870). They have the same form in native and rendered
 // records.

@@ -46,7 +46,7 @@ func TestStreamBodyReplayAndOwnership(t *testing.T) {
 		t.Run(fmt.Sprint(status), func(t *testing.T) {
 			payload := []byte{0, 255, 1, 0, 42}
 			sends, refreshes := 0, 0
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := httptest.NewServer(reportingVersion(t, func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/api/token/refresh/" {
 					refreshes++
 					testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"fresh"}`))
@@ -65,7 +65,7 @@ func TestStreamBodyReplayAndOwnership(t *testing.T) {
 				testcheck.Check(t).Result(fmt.Fprint(w, `{}`))
 			}))
 			defer server.Close()
-			client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+			client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 			client.tokens = Tokens{Access: "old", Refresh: "refresh"}
 			streams := []*trackedBody{}
 			_, err := Writer{client}.Do(context.Background(), Request{Method: "POST", Path: "media/", ContentType: "application/octet-stream", ContentLength: int64(len(payload)), OpenBody: func() (io.ReadCloser, error) {
@@ -88,7 +88,7 @@ func TestStreamBodyReplayAndOwnership(t *testing.T) {
 }
 
 func TestStreamBodyRejectsInvalidRequestsBeforeOpening(t *testing.T) {
-	client, _, _ := New(Config{URL: "http://localhost:1", Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: "http://localhost:1", Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.tokens.Access = "test"
 	opened := 0
 	factory := func() (io.ReadCloser, error) { opened++; return nil, errors.New("open failed") }
@@ -137,7 +137,7 @@ func TestCancellationClosesStreamWithoutReplay(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.tokens = Tokens{Access: "test", Refresh: "test"}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -185,7 +185,7 @@ func TestStreamTimeoutClosesBlockedBody(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, _, _ := New(Config{URL: server.URL, Timeout: tc.request, Version: "test"})
+			client, _, _ := New(Config{URL: server.URL, Timeout: tc.request, Version: "test", VerifiedVersion: verified})
 			client.tokens = Tokens{Access: "test", Refresh: "test"}
 			ctx := context.Background()
 			if tc.total > 0 {
@@ -230,7 +230,7 @@ func TestStreamTimeoutClosesBlockedBody(t *testing.T) {
 
 func TestStreamFactoryFailureAfterRefreshStopsReplay(t *testing.T) {
 	sends, refreshes, opens := 0, 0, 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(reportingVersion(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/token/refresh/" {
 			refreshes++
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"fresh"}`))
@@ -241,7 +241,7 @@ func TestStreamFactoryFailureAfterRefreshStopsReplay(t *testing.T) {
 		w.WriteHeader(401)
 	}))
 	defer server.Close()
-	client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+	client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 	client.tokens = Tokens{Access: "old", Refresh: "refresh"}
 	body := &trackedBody{Reader: bytes.NewBufferString("abc"), closed: make(chan struct{})}
 	unavailable := errors.New("snapshot unavailable")
@@ -270,7 +270,7 @@ func TestStreamUnknownAndEmptyLengths(t *testing.T) {
 				testcheck.Check(t).Result(fmt.Fprint(w, `{}`))
 			}))
 			defer server.Close()
-			client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+			client, _, _ := New(Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: verified})
 			client.tokens.Access = "test"
 			body := &trackedBody{Reader: bytes.NewBufferString("abc"), closed: make(chan struct{})}
 			if _, err := (Writer{client}).Do(context.Background(), Request{Method: "POST", Path: "media/", ContentLength: length, OpenBody: func() (io.ReadCloser, error) { return body, nil }}); err != nil {

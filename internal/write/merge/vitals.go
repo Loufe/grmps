@@ -76,7 +76,7 @@ func mergeMayNeedVitalCorrection(plan planmodel.MergePlan) bool {
 // and blocks a merge that would move one (design.md "Person primary events").
 // When the redirected selected reference collapses into an equivalent one
 // (same event and role), Gramps core unsets the selection and then selects the
-// first Primary reference to a Birth or Death event (Gramps 6.0.8
+// first Primary reference to a Birth or Death event (pinned Gramps
 // gramps/gen/lib/person.py:435-454, gramps/gen/merge/mergeeventquery.py:67-81),
 // which need not be the reference the selection collapsed into.
 func checkEventMerge(ctx context.Context, lookup *resource.Lookup, plan *planmodel.MergePlan) error {

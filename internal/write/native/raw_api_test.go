@@ -2,6 +2,7 @@ package native
 
 import (
 	"errors"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/writetest"
 	"net/http"
 	"net/http/httptest"
@@ -22,7 +23,7 @@ func TestRawAPIClassifiesFailedSynchronousMutations(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(tc.status)
 		}))
-		_, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
+		_, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 		runtime := write.NewRuntime(writer, filepath.Join(t.TempDir(), "write.lock"))
 		session, err := runtime.Acquire(t.Context())
 		if err != nil {

@@ -47,7 +47,7 @@ func (f *readFlags) attach(cmd *cobra.Command, record bool) {
 
 // checkKeys refuses, before any request, a --keys field the read in values
 // cannot return: the server answers one with records that lack it, empty when
-// it was the only field (gramps-web-api v3.26.0 api/resources/emit.py:122,136;
+// it was the only field (pinned gramps-web-api api/resources/emit.py:122,136;
 // see the misleading-refusals server gap). That covers a response section
 // whose parameter the read does not set.
 func (f *readFlags) checkKeys(values url.Values) error {
@@ -303,7 +303,7 @@ func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 			}
 			if cmd.Flags().Changed("filter-rules") && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
 				// The server answers a rule its namespace lacks with a bare 404
-				// (gramps-web-api v3.26.0 api/resources/filters.py:491-493; see
+				// (pinned gramps-web-api api/resources/filters.py:491-493; see
 				// the misleading-refusals server gap).
 				return fmt.Errorf("%w (a --filter-rules rule may be unavailable for its namespace; inspect filters rules %s)", err, name)
 			}

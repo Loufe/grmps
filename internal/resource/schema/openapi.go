@@ -16,10 +16,13 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 )
 
-const OpenAPIVersion = "3.26.0"
+// OpenAPIVersion is the MAJOR.MINOR Gramps Web API release grmps is
+// verified against; the embedded documents come from one of its releases.
+const OpenAPIVersion = "3.26"
 
-// GrampsVersion is the native Gramps release verified with OpenAPIVersion.
-const GrampsVersion = "6.0.8"
+// GrampsVersion is the MAJOR.MINOR native Gramps release verified with
+// OpenAPIVersion.
+const GrampsVersion = "6.0"
 
 //go:embed openapi.json
 var openAPIJSON []byte
@@ -83,11 +86,17 @@ var pinnedSpec = sync.OnceValue(func() specification {
 	if err := jsoninput.Decode(openAPIJSON, &spec); err != nil {
 		panic(fmt.Sprintf("invalid embedded OpenAPI specification: %v", err))
 	}
-	if spec.Info.Version != OpenAPIVersion {
-		panic("embedded OpenAPI version does not match OpenAPIVersion")
+	if !releaseOf(spec.Info.Version, OpenAPIVersion) {
+		panic("embedded OpenAPI version is not a release of OpenAPIVersion")
 	}
 	return spec
 })
+
+// releaseOf reports whether a version an embedded document records, which
+// the generators copy from the pinned image, is a release of minor.
+func releaseOf(version, minor string) bool {
+	return strings.HasPrefix(version, minor+".")
+}
 
 // FindOperation returns the pinned operation, or nil when the API lacks it.
 func FindOperation(path, method string) *Operation {

@@ -46,14 +46,14 @@ func Query(kind Kind) (QuerySchema, error) {
 	if err := jsoninput.DecodeStrict(queryModelJSON, &model); err != nil {
 		panic(err)
 	}
-	if model.APIVersion != OpenAPIVersion || model.ModelVersion != NativeQueryModelVersion {
+	if !releaseOf(model.APIVersion, OpenAPIVersion) || !releaseOf(model.Gramps, GrampsVersion) || model.ModelVersion != NativeQueryModelVersion {
 		panic("embedded native query model pins differ from the CLI")
 	}
 	record, ok := model.Records[kind.Singular]
 	if !ok {
 		return QuerySchema{}, fault.InvalidInput(fmt.Errorf("no native query model for %q", kind.Name))
 	}
-	return QuerySchema{APIVersion: model.APIVersion, Collections: record.Collections, Columns: record.Columns,
-		GrampsVersion: model.Gramps, NativeType: kind.Singular, ModelVersion: model.ModelVersion,
+	return QuerySchema{APIVersion: OpenAPIVersion, Collections: record.Collections, Columns: record.Columns,
+		GrampsVersion: GrampsVersion, NativeType: kind.Singular, ModelVersion: model.ModelVersion,
 		Relationships: record.Relationships, Resource: kind.Name}, nil
 }

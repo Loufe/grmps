@@ -82,7 +82,7 @@ var allowedPackageImports = map[string][]string{
 	},
 	"internal/testutil/nativeimportfixture": {"internal/jsoninput", "internal/resource", "internal/testutil/testcheck"},
 	"internal/testutil/rootsmagicfake":      {"internal/testutil/testcheck"},
-	"internal/testutil/writetest":           {"internal/gramps", "internal/resource", "internal/testutil/grampsfake"},
+	"internal/testutil/writetest":           {"internal/gramps", "internal/resource", "internal/resource/schema", "internal/testutil/grampsfake"},
 	"internal/write": {
 		"internal/collection", "internal/fault", "internal/gramps", "internal/identity", "internal/jsoninput", "internal/observe",
 		"internal/planmodel", "internal/resource", "internal/resource/endpoint", "internal/resource/schema", "internal/write/lock",

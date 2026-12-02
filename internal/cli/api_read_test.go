@@ -14,6 +14,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write/lock"
 )
@@ -113,7 +114,7 @@ func TestRunAPIReadReturnsExactResponseBytes(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, response))
 	}))
 	t.Cleanup(server.Close)
-	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test"})
+	client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
 	if err != nil {
 		t.Fatal(err)
 	}

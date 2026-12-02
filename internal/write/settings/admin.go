@@ -309,7 +309,7 @@ func adminInteger(value any) (int64, bool) {
 
 // treePermissions refuses a tree edit the token does not permit. The server
 // renames a tree before it checks the quota and AI-role permissions
-// (gramps-web-api 3.26.0 api/resources/trees.py:250-277), so a refused edit
+// (pinned gramps-web-api api/resources/trees.py:250-277), so a refused edit
 // could leave a partial change. Other operations rely on the server's
 // permission checks, which run before changing state.
 func treePermissions(plan AdminPlan, input AdminInput) error {

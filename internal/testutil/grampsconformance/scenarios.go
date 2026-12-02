@@ -154,7 +154,7 @@ func list(t *testing.T, client server) {
 	checkList(t, get(t, client, "sources/", params), "3", []string{"conformance-s1"})
 	params.Set("page", "4")
 	checkList(t, get(t, client, "sources/", params), "3", nil)
-	// An unknown keys field is dropped, not refused (gramps-web-api v3.26.0
+	// An unknown keys field is dropped, not refused (pinned gramps-web-api
 	// api/resources/emit.py:122,136); readFlags.checkKeys refuses it first.
 	unknown := get(t, client, "sources/", url.Values{"keys": {"invented"}, "page": {"1"}, "pagesize": {"1"}})
 	if rows := decode[[]resource.Object](t, unknown); len(rows) != 1 || len(rows[0]) != 0 {

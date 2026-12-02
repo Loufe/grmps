@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -34,7 +35,7 @@ func TestResultURLsAndBinaryDestinationErrors(t *testing.T) {
 		testcheck.Check(t).Result(w.Write(payload))
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	runtime := Runtime{Client: client}
 	var destination bytes.Buffer
 	receipt, err := runtime.DownloadResult(t.Context(), namedObject{"url": "/api/media/archive/a.zip"}, &destination)

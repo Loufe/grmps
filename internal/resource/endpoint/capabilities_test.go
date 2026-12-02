@@ -34,10 +34,10 @@ func TestCapabilitiesReportLiveVersionAndSchemaDifferences(t *testing.T) {
 		name, api, advertisedAPI, gramps string
 		tested                           bool
 	}{
-		{"matching versions", schema.OpenAPIVersion, schema.OpenAPIVersion, schema.GrampsVersion, true},
-		{"metadata API mismatch", "9.0.0", schema.OpenAPIVersion, schema.GrampsVersion, false},
-		{"advertised API mismatch", schema.OpenAPIVersion, "9.0.0", schema.GrampsVersion, false},
-		{"Gramps mismatch", schema.OpenAPIVersion, schema.OpenAPIVersion, "99.0.0", false},
+		{"matching minors", schema.OpenAPIVersion + ".1", schema.OpenAPIVersion + ".1", schema.GrampsVersion + ".9", true},
+		{"metadata API mismatch", "9.0.0", schema.OpenAPIVersion + ".0", schema.GrampsVersion + ".0", false},
+		{"advertised API mismatch", schema.OpenAPIVersion + ".0", "9.0.0", schema.GrampsVersion + ".0", false},
+		{"Gramps mismatch", schema.OpenAPIVersion + ".0", schema.OpenAPIVersion + ".0", "99.0.0", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			spec["info"].(map[string]any)["version"] = tc.advertisedAPI
@@ -57,7 +57,7 @@ func TestCapabilitiesReportLiveVersionAndSchemaDifferences(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
+			client, _, err := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 			if err != nil {
 				t.Fatal(err)
 			}

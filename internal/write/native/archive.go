@@ -142,75 +142,86 @@ func prepareNativeArchive(ctx context.Context, client *gramps.Client, input Impo
 			}
 		}
 	}
-	normalize, err := archivePathNormalization(ctx, client, paths)
+	byPath, err := matchArchivePaths(paths, entries)
 	if err != nil {
 		return plan, err
 	}
-	byPath := matchArchivePaths(paths, entries, normalize)
 	unresolved, selected := []resource.Object{}, []archiveTargetSummary{}
 	for _, before := range missing {
 		entry, found := byChecksum[before.Str("checksum")]
+		var match archiveMatch
 		if before.Str("checksum") == "" {
-			entry, found = byPath[before.Str("path")]
+			match, found = byPath[before.Str("path")]
+			entry = match.entry
 		}
 		if !found {
 			unresolved = append(unresolved, before)
 			continue
 		}
-		target := ArchiveTarget{Before: before, Member: entry.Member, Checksum: entry.Checksum, Original: entry.Original}
-		if before.Str("checksum") == "" && entry.Member != archiveMatchPath(before.Str("path"), normalize) {
-			target.Path = entry.Member
-		}
+		target := ArchiveTarget{Before: before, Member: entry.Member, Checksum: entry.Checksum, Original: entry.Original, Path: match.path, PathMayStay: match.mayStay}
 		plan.Media = append(plan.Media, target)
-		selected = append(selected, archiveTargetSummary{Handle: before.Str("handle"), GrampsID: before["gramps_id"], Member: entry.Member, Original: entry.Original, ChecksumBefore: before.Str("checksum"), ChecksumAfter: entry.Checksum, PathAfter: target.Path})
+		selected = append(selected, archiveTargetSummary{Handle: before.Str("handle"), GrampsID: before["gramps_id"], Member: entry.Member, Original: entry.Original, ChecksumBefore: before.Str("checksum"), ChecksumAfter: entry.Checksum, PathAfter: target.Path, PathMayStay: target.PathMayStay})
 	}
 	// The summary is saved as decoded JSON, as a loaded plan holds it.
 	plan.Summary, err = resource.ObjectOf(archiveSummary{ArchiveFiles: len(entries), MissingBefore: len(plan.MissingBefore), RestorableRecords: len(plan.Media), Targets: selected, UnresolvedRecords: unresolved, UnresolvedCount: len(unresolved)})
 	return plan, err
 }
 
-// archivePathNormalization checks the live version when the matching rules
-// differ. Using a saved version after a server upgrade could preview the
-// wrong records or paths (gramps-project/gramps-web-api#1194).
-func archivePathNormalization(ctx context.Context, client *gramps.Client, paths []string) (bool, error) {
-	if !slices.ContainsFunc(paths, func(path string) bool { return strings.Contains(path, `\`) }) {
-		return false, nil
-	}
-	version, err := client.ServerVersion(ctx)
-	if err != nil {
-		return false, err
-	}
-	order, ok := gramps.CompareReleases(version, "3.26.1")
-	if !ok {
-		return false, fmt.Errorf("cannot review Windows-style archive paths with unrecognized Gramps Web API version %q", version)
-	}
-	return order >= 0, nil
-}
-
-func archiveMatchPath(path string, normalize bool) string {
-	if normalize {
-		return strings.ReplaceAll(path, `\`, "/")
-	}
-	return path
+// archiveMatch is the archive entry the server restores a path's record
+// from, and the path it then stores: the member's name for a match by file
+// name, "" when the path stays. mayStay marks a path naming the member with
+// backslashes as separators, which a release reading them so keeps.
+type archiveMatch struct {
+	entry   nativeArchiveEntry
+	path    string
+	mayStay bool
 }
 
 // matchArchivePaths maps the paths of missing media records without a
-// checksum to the archive entries the server restores them from: the entry
-// whose name equals the stored path, or else the one unclaimed entry with
-// the path's file name, ignoring case, when no other unmatched path has
-// that file name (api/media_importer.py:53-80). Starting with 3.26.1 the
-// exact match also accepts backslashes as path separators.
-// inspectNativeArchive refuses the duplicate and unsafe member names the
-// server ignores.
-func matchArchivePaths(paths []string, entries []nativeArchiveEntry, normalize bool) map[string]nativeArchiveEntry {
+// checksum to the archive entries the server restores them from, under both
+// rules the pinned minor's releases follow, which differ in reading
+// backslashes as separators (docs/design.md#server-gaps). It refuses a path
+// the two rules match to different entries.
+func matchArchivePaths(paths []string, entries []nativeArchiveEntry) (map[string]archiveMatch, error) {
 	paths = slices.Compact(slices.Sorted(slices.Values(paths)))
+	literal, separated := matchArchiveMembers(paths, entries, false), matchArchiveMembers(paths, entries, true)
+	matches := map[string]archiveMatch{}
+	for _, path := range paths {
+		entry, found := literal[path]
+		if other, also := separated[path]; found != also || entry.Member != other.Member {
+			return nil, fault.Ambiguous(fmt.Errorf("media path %q matches different archive members depending on whether the server reads backslashes as separators; first change media paths with backslashes that name archive members to use forward slashes", path))
+		}
+		if !found {
+			continue
+		}
+		match := archiveMatch{entry: entry}
+		if entry.Member != path {
+			match.path = entry.Member
+			match.mayStay = entry.Member == separatedPath(path)
+		}
+		matches[path] = match
+	}
+	return matches, nil
+}
+
+// matchArchiveMembers maps paths to the entries the server restores them
+// from: the entry whose name equals the path, with backslashes read as
+// separators when separated, or else the one unclaimed entry with the path's
+// file name, ignoring case, when no other unmatched path has that file name
+// (api/media_importer.py:53-80). inspectNativeArchive refuses the duplicate
+// and unsafe member names the server ignores.
+func matchArchiveMembers(paths []string, entries []nativeArchiveEntry, separated bool) map[string]nativeArchiveEntry {
 	byMember := map[string]nativeArchiveEntry{}
 	for _, entry := range entries {
 		byMember[entry.Member] = entry
 	}
 	matches, claimed := map[string]nativeArchiveEntry{}, map[string]bool{}
 	for _, path := range paths {
-		if entry, found := byMember[archiveMatchPath(path, normalize)]; found {
+		name := path
+		if separated {
+			name = separatedPath(path)
+		}
+		if entry, found := byMember[name]; found {
 			matches[path], claimed[entry.Member] = entry, true
 		}
 	}
@@ -232,6 +243,9 @@ func matchArchivePaths(paths []string, entries []nativeArchiveEntry, normalize b
 	}
 	return matches
 }
+
+// separatedPath reads a path's backslashes as separators.
+func separatedPath(path string) string { return strings.ReplaceAll(path, `\`, "/") }
 
 // mediaFileName takes the last component using either separator and folds
 // its case like Python's str.casefold (api/media_importer.py:33-40).
@@ -258,8 +272,11 @@ type archiveTargetSummary struct {
 	ChecksumBefore string               `json:"checksum_before"`
 	ChecksumAfter  string               `json:"checksum_after"`
 	// PathAfter is the member's name, set for a match by file name, which
-	// the server stores as the record's path.
-	PathAfter string `json:"path_after,omitempty"`
+	// the server stores as the record's path. PathMayStay marks a server
+	// release that may keep the path instead, as it names the member with
+	// backslashes as separators.
+	PathAfter   string `json:"path_after,omitempty"`
+	PathMayStay bool   `json:"path_may_stay,omitempty"`
 }
 
 // archiveVerification is a verified archive import: that the media metadata is unchanged, each restored record with its original's verification, the file-name matches the server skipped and the records still missing an original.
@@ -313,7 +330,9 @@ func verifyNativeArchive(ctx context.Context, client *gramps.Client, plan Import
 			expected["checksum"] = target.Checksum
 		}
 		if found && target.Path != "" {
-			expected["path"] = target.Path
+			if !target.PathMayStay || catalog[i].Str("path") != before.Str("path") {
+				expected["path"] = target.Path
+			}
 			if unchanged, err := write.SnapshotDifference(before, catalog[i], true); err == nil && unchanged == "" && stillMissing[handle] {
 				skipped, skippedHandles[handle] = append(skipped, handle), true
 				continue

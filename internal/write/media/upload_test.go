@@ -17,6 +17,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/testutil/writetest"
@@ -38,7 +39,7 @@ func TestMediaUploadReportsUncertaintyWhenInterruptedAfterDispatch(t *testing.T)
 		}
 		next(w, r)
 	})
-	_, writer, err := gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
+	_, writer, err := gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestMediaIncompleteStagesAndResume(t *testing.T) {
 			var fail atomic.Bool
 			fail.Store(true)
 			overrideUploadStage(t, fake, stage, &fail)
-			client, writer, err := gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
+			client, writer, err := gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
 			if err != nil {
 				t.Fatal(err)
 			}

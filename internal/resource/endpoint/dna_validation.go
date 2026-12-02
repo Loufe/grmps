@@ -50,7 +50,7 @@ func rejectionError(what string, rejected []DNARejection, accepted int) error {
 // of its first row and, when that row is a header, its columns. Failing rows
 // have four or more fields but too few for the header's chromosome, start,
 // end and centimorgan columns; the parser's IndexError is not caught
-// (gramps-web-api 3.26.0 api/dna.py:263-266,274-296), so parsing the table
+// (pinned gramps-web-api api/dna.py:263-266,274-296), so parsing the table
 // fails with a server error, as does every DNA match read of a person whose
 // association holds the note directly or through a citation. Shifted rows have
 // more fields than the header, usually from a delimiter inside a value, so

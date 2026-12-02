@@ -97,7 +97,7 @@ func startContainer(t *testing.T, role int, queued bool) *contractServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, writer, err := gramps.New(gramps.Config{URL: serverURL, Timeout: 5 * time.Second, Version: "test"})
+	client, writer, err := gramps.New(gramps.Config{URL: serverURL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,8 +114,8 @@ func startContainer(t *testing.T, role int, queued bool) *contractServer {
 		t.Fatal(err)
 	}
 	s.control(t, serverURL, 5*time.Second, cfg.Tokens)
-	if value := s.command(t, "", "status"); value.Obj("gramps").Str("version") != schema.GrampsVersion {
-		t.Fatalf("contract image must contain Gramps %s: %v", schema.GrampsVersion, value)
+	if value := s.command(t, "", "status"); !gramps.SameMinor(value.Obj("gramps").Str("version"), schema.GrampsVersion) {
+		t.Fatalf("contract image must contain a release of Gramps %s: %v", schema.GrampsVersion, value)
 	}
 	return &contractServer{session: s, container: name}
 }

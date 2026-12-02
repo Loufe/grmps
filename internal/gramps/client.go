@@ -76,10 +76,10 @@ type Config struct {
 	Session Session
 	// Tree pins authenticated requests and refreshes to a reviewed tree.
 	Tree string
-	// VerifiedVersion is the Gramps Web API version grmps is verified
-	// against. When set, a refresh reads the server's version and refuses an
-	// older one, and request-shape errors name a server version other than
-	// VerifiedVersion (noteVersion).
+	// VerifiedVersion is the MAJOR.MINOR Gramps Web API release grmps is
+	// verified against; New refuses any other form. A refresh reads the
+	// server's version and refuses an older one, and request-shape errors name
+	// a server version of another release (noteVersion).
 	VerifiedVersion string
 	// OnRefresh saves the refreshed session.
 	OnRefresh func(Session) error
@@ -92,11 +92,12 @@ type Config struct {
 	// SignIn obtains and saves a new session when the server refuses the
 	// refresh token, once per client, under LockRefresh.
 	SignIn func(context.Context) (Session, error)
-	// ReadVersion gives the server's version before the client's first
+	// Versions gives the server's version before the client's first
 	// authenticated request, for a session that never signs in or refreshes,
-	// such as a GRAMPS_TOKEN access token. It is handed the read,
-	// Client.ServerVersion, so the caller can share one result among clients.
-	ReadVersion func(ctx context.Context, read func(context.Context) (string, error)) (string, error)
+	// such as a GRAMPS_TOKEN access token, and OnVersionRead receives the
+	// version when Versions first reads it.
+	Versions      *VersionCache
+	OnVersionRead func(version string)
 	// OnRequest receives timings and safe metadata only, including auth/refresh
 	// requests. Headers, query strings, credentials and bodies are excluded.
 	OnRequest func(RequestMetric)
@@ -321,6 +322,9 @@ func New(config Config) (*Client, Writer, error) {
 	if config.Timeout <= 0 {
 		return nil, Writer{}, errors.New("timeout must be positive")
 	}
+	if !verifiedMinor.MatchString(config.VerifiedVersion) {
+		return nil, Writer{}, fmt.Errorf("verified version %q is not a MAJOR.MINOR release", config.VerifiedVersion)
+	}
 	if config.Version == "" {
 		config.Version = "dev"
 	}
@@ -425,7 +429,7 @@ func (c *Client) refresh(ctx context.Context) error {
 	if err := c.checkTree(tokens.Access); err != nil {
 		return err
 	}
-	version, err := c.refreshedVersion(ctx, tokens.Access)
+	version, err := c.checkVersion(ctx, tokens.Access)
 	if err != nil {
 		return err
 	}
@@ -537,7 +541,7 @@ func (w Writer) Do(ctx context.Context, r Request) (*Response, error) {
 	return w.client.do(ctx, r)
 }
 
-// do sends one request and notes the server's version in a 4xx error.
+// do sends one request and notes the server's version in a 400 or 422 error.
 func (c *Client) do(ctx context.Context, r Request) (*Response, error) {
 	resp, err := c.exchange(ctx, r)
 	c.noteVersion(err)

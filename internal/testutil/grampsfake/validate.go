@@ -15,7 +15,7 @@ import (
 )
 
 // typeKeys hold type names that normalization turns into native type objects
-// (gramps-web-api v3.26.0 api/resources/util.py:1711 fix_object_dict), as does a
+// (pinned gramps-web-api api/resources/util.py:1711 fix_object_dict), as does a
 // StyledTextTag name.
 var typeKeys = []string{"type", "place_type", "media_type", "frel", "mrel", "role", "origintype"}
 

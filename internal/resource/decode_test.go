@@ -12,6 +12,7 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -67,7 +68,7 @@ func TestStoredRejectsMalformedJSONBeforeReturningSnapshot(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			testcheck.Check(t).Result(fmt.Fprint(w, body))
 		}))
-		client, _, err := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic-token"}}})
+		client, _, err := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic-token"}}})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -10,7 +10,7 @@ Gives an AI assistant your [Gramps Web](https://www.grampsweb.org/) family tree.
 
 ## Install
 
-grmps needs an account on a Gramps Web server and is tested against Gramps Web API 3.26.0. Desktop Gramps alone is not supported.
+grmps needs an account on a Gramps Web server and is tested against Gramps Web API 3.26. Desktop Gramps alone is not supported.
 
 For Claude Desktop, use the `.mcpb` bundle. For Codex desktop on Windows x64, use `grmps_vVERSION_codex_windows_amd64.zip`. See [Releases](https://github.com/Loufe/grmps/releases) and [AI assistant setup](docs/usage.md#ai-assistants).
 

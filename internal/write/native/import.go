@@ -53,7 +53,9 @@ type ArchiveTarget struct {
 	Original fileinput.FileDigest `json:"original"`
 	// Path is the record's path after the import, set when the server
 	// matches the member by file name and stores the member's name.
-	Path string `json:"path,omitempty"`
+	// PathMayStay accepts the unchanged path instead (archiveMatch).
+	Path        string `json:"path,omitempty"`
+	PathMayStay bool   `json:"path_may_stay,omitempty"`
 }
 
 // nativeImportIdentity checks the active account against validated input.

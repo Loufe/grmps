@@ -17,6 +17,7 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/lock"
@@ -92,7 +93,7 @@ func TestQueuedReconciliationReloadsUploadProgress(t *testing.T) {
 					next(w, r)
 				})
 				var err error
-				client, grampsWriter, err = gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
+				client, grampsWriter, err = gramps.New(gramps.Config{URL: fake.URL, Timeout: 5 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: grampsfake.Token}}})
 				if err != nil {
 					t.Fatal(err)
 				}

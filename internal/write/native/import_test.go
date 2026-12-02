@@ -13,6 +13,7 @@ import (
 	"github.com/Loufe/grmps/internal/job"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/stagedfile"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/testutil/writetest"
@@ -33,7 +34,7 @@ func TestNativeImportRejectsNullSynchronousAndQueuedResults(t *testing.T) {
 				}
 			}))
 			defer server.Close()
-			client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
+			client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
 			if queued {
 				parsed, err := waitNativeImport(t.Context(), job.Runtime{Client: client, PollInterval: time.Millisecond}, job.NativeResponse{JobID: "job-1"}, time.Second)
 				if err == nil || parsed.Complete || parsed.JobID != "job-1" || parsed.JobStatus["state"] != "SUCCESS" {

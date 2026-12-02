@@ -2,6 +2,7 @@ package settings
 
 import (
 	"errors"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/writetest"
 	"io"
 	"net/http"
@@ -20,7 +21,7 @@ func TestResearcherPatchPreservationStaleReviewNoopAndLostResponse(t *testing.T)
 	fixture := &researcherServer{t: t, record: resource.Object{"name": "Old", "email": "retain", "future": "native metadata"}}
 	server := httptest.NewServer(fixture)
 	defer server.Close()
-	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "opaque"}}})
+	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "opaque"}}})
 	runtime := write.NewRuntime(writer, filepath.Join(t.TempDir(), "write.lock"))
 	options := ResearcherOptions{Patch: resource.Object{"name": "New"}, DryRun: true}
 	preview, err := EditResearcher(t.Context(), runtime, options)

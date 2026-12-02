@@ -331,8 +331,8 @@ func (s *Server) backlinks(kind resource.Type, handle string) map[string]any {
 }
 
 // removeNoteReferences removes a deleted note from every owner's note lists,
-// leaving styled links, as the server's note deletion does (gramps-web-api
-// v3.26.0 api/resources/delete.py:268-359).
+// leaving styled links, as the server's note deletion does (pinned gramps-web-api
+// api/resources/delete.py:268-359).
 func (s *Server) removeNoteReferences(handle string) []change {
 	changes := []change{}
 	for _, owner := range resource.Types {

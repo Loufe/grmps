@@ -13,6 +13,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -39,7 +40,7 @@ func TestDNAMatchEvidencePrecisionBoundsAndStaleAssociationChecks(t *testing.T) 
 		}
 	}))
 	defer server.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "opaque"}}})
+	client, _, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "opaque"}}})
 	result, _, err := DNAData(t.Context(), client, "handle:one", "matches", DNAOptions{IncludeRaw: true, Limit: 1})
 	if err != nil || result.Complete || result.Total == nil || *result.Total != 2 {
 		t.Fatal("bound metadata lost", result, err)

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -42,7 +43,7 @@ func TestNativeOperationResultRequirements(t *testing.T) {
 						}
 					}))
 					defer server.Close()
-					client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
+					client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
 					result, err := NativeOperation(t.Context(), client, writer.Do, "operation", nil, NativeOptions{Wait: true, MaxWait: time.Second, PollInterval: time.Millisecond}, emptySuccess)
 					wantError := !emptySuccess && (body == "" || body == "null")
 					if (err != nil) != wantError || posts.Load() != 1 || queued && gets.Load() != 1 || !queued && gets.Load() != 0 {
@@ -83,7 +84,7 @@ func TestInvalidJobIDsNeverReachObservation(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
+	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
 	runtime := Runtime{Client: client}
 	for _, id := range invalidJobIDs {
 		t.Run(fmt.Sprintf("%q", id), func(t *testing.T) {
@@ -116,7 +117,7 @@ func TestNativeOperationNonwaitingKeepsJobWithoutPolling(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"task":{"id":"job-1"}}`))
 	}))
 	defer server.Close()
-	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
+	client, writer, _ := gramps.New(gramps.Config{URL: server.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "synthetic"}}})
 	result, err := NativeOperation(t.Context(), client, writer.Do, "operation", nil, NativeOptions{MaxWait: time.Second, PollInterval: time.Millisecond}, false)
 	if err != nil || result.JobID != "job-1" || result.Complete || result.State != "PENDING" || posts.Load() != 1 {
 		t.Fatal("nonwaiting dispatch changed", result, err, posts.Load())

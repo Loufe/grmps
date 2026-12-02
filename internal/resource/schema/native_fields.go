@@ -18,7 +18,7 @@ type NativeFieldDifference struct {
 	Writable bool   `json:"writable"`
 }
 
-// nativeFieldDifferences records Gramps 6.0.8 classes against API 3.26.0.
+// nativeFieldDifferences records the pinned Gramps classes against the pinned API.
 // Validation and discovery apply them to the pinned document, which stays
 // intact; the native contract suite fails when this list is stale or
 // incomplete for the fields it reads back.

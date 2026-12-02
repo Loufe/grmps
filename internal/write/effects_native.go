@@ -14,7 +14,7 @@ import (
 
 // TransactionEffects reads the transaction a typed write returned: each
 // record's first old and last new native state. Gramps Web API builds it from
-// the committed DbTxn (gramps-web-api v3.26.0 api/resources/util.py:1968
+// the committed DbTxn (pinned gramps-web-api api/resources/util.py:1968
 // transaction_to_json, returned by api/resources/base.py:346,373,719 delete,
 // put and post), so
 // it is the record of what was stored, including server side effects such as
@@ -72,7 +72,7 @@ func NativeTransaction(transaction resource.Object, i int) (resource.Type, resou
 
 // validateSubmittedTransaction checks the complete states of a transaction the
 // client submits. The raw transactions endpoint writes objects as given,
-// without schema validation (gramps-web-api v3.26.0
+// without schema validation (pinned gramps-web-api
 // api/resources/transactions.py:84-95), so a malformed state would be stored.
 func validateSubmittedTransaction(kind resource.Type, before, after resource.Object, i int) error {
 	for _, state := range []resource.Object{before, after} {

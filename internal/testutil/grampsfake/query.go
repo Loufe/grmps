@@ -15,7 +15,7 @@ import (
 )
 
 // queryBodyFields are the fields of the pinned query body (gramps-web-api
-// v3.26.0 api/resources/object_query.py:96-197); its argument parser refuses
+// api/resources/object_query.py:96-197); its argument parser refuses
 // any other with a 422 (api/util.py:80-100).
 var queryBodyFields = []string{"select", "where_expr", "env", "order_by", "limit", "after", "locale", "count"}
 

@@ -112,7 +112,7 @@ func applyResearcher(ctx context.Context, session *write.Session, plan Researche
 	}
 	return applySettings(ctx, session, &settingsApply{
 		// The PUT stores the patch and returns the stored researcher
-		// (gramps-web-api 3.26.0 api/resources/metadata.py:371-401), so it is
+		// (pinned gramps-web-api api/resources/metadata.py:371-401), so it is
 		// not read back.
 		Requests: []gramps.Request{{Method: "PUT", Path: "metadata/researcher/", Body: body}},
 		Affected: []planmodel.Record{{Type: "researcher", Handle: plan.Tree, Outcome: planmodel.Updated}},

@@ -10,8 +10,8 @@ import (
 
 // CapabilityReport compares the pinned contract with the live server: each
 // side's versions and operation count, the operations and schemas that differ,
-// the native field differences grmps knows of, and whether the server runs the
-// tested versions.
+// the native field differences grmps knows of, and whether the server runs
+// releases of the tested versions.
 type CapabilityReport struct {
 	Pinned struct {
 		APIVersion    string `json:"api_version"`
@@ -40,8 +40,8 @@ type CapabilityReport struct {
 
 // Capabilities compares the live server's versions and advertised API
 // document with the pinned contract. It only reads. Matching operations and
-// schemas do not show that typed writes behave as verified: only the pinned
-// versions are exercised by the native contract suite.
+// schemas do not show that typed writes behave as verified: only one release
+// of the pinned versions is exercised by the native contract suite.
 func Capabilities(ctx context.Context, client *gramps.Client) (CapabilityReport, error) {
 	var report CapabilityReport
 	metadata, err := ServerMetadata(ctx, client)
@@ -73,6 +73,6 @@ func Capabilities(ctx context.Context, client *gramps.Client) (CapabilityReport,
 	report.Live.APIVersion, report.Live.AdvertisedAPIVersion, report.Live.GrampsVersion, report.Live.Operations, report.Live.Server = liveAPI, comparison.Version, liveGramps, len(comparison.Live), metadata["server"]
 	report.Schemas.Missing, report.Schemas.Added, report.Schemas.Changed = comparison.MissingSchemas, comparison.AddedSchemas, comparison.Changed
 	report.NativeFieldDifferences = schema.NativeFieldDifferences()
-	report.TestedVersions = liveAPI == schema.OpenAPIVersion && comparison.Version == schema.OpenAPIVersion && liveGramps == schema.GrampsVersion
+	report.TestedVersions = gramps.SameMinor(liveAPI, schema.OpenAPIVersion) && gramps.SameMinor(comparison.Version, schema.OpenAPIVersion) && gramps.SameMinor(liveGramps, schema.GrampsVersion)
 	return report, nil
 }
