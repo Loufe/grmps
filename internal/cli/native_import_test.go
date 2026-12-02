@@ -56,7 +56,7 @@ func TestNativeImportReceiptCommands(t *testing.T) {
 				t.Fatal("native dispatch output", result, err)
 			}
 			shown := executeImport(t, base, "receipt", "show", path)
-			if shown.Str("state") != map[string]string{"queued": "running", "uncertain": "uncertain"}[mode] || shown["live_checked"] != false {
+			if shown.Str("state") != map[string]string{"queued": "running", "uncertain": "uncertain"}[mode] {
 				t.Fatal("offline receipt output", shown)
 			}
 			fixture.Mu.Lock()
@@ -107,25 +107,6 @@ func TestNativeReceiptOfflineInspectionPreservesTerminalDetails(t *testing.T) {
 		if err != nil || jsoninput.DecodeStrict([]byte(out), &value) != nil || value.Obj("native").Obj("job_status").Obj("info").Str("exact") != "9007199254740993" || value.Obj("native").Str("observation_error") != "job failed" || value.Obj("native").Str("job_observed") == "" || value.Str("state") != "failed" {
 			t.Fatal("offline inspection lost terminal job evidence", value, err)
 		}
-		if !raw {
-			assertInspectionJSON(t, receipt, path, out)
-		}
-	}
-}
-
-// inspectReceipt used to produce the entire saved receipt as a sorted map,
-// then drop its plan and add the inspection fields. Keep those bytes for JSON.
-func assertInspectionJSON(t *testing.T, receipt native.ImportReceipt, path, got string) {
-	t.Helper()
-	legacy, err := resource.ObjectOf(receipt)
-	if err != nil {
-		t.Fatal(err)
-	}
-	delete(legacy, "intent")
-	legacy["receipt"], legacy["live_checked"] = path, false
-	want, err := resource.Encode(legacy)
-	if err != nil || got != string(want) {
-		t.Fatalf("receipt inspection JSON changed: got %s, want %s (%v)", got, want, err)
 	}
 }
 

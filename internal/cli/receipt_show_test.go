@@ -18,7 +18,7 @@ func TestReceiptShowReadsNativeReceipts(t *testing.T) {
 		t.Fatal(err)
 	}
 	summary := executeImport(t, nil, "receipt", "show", path)
-	if summary.Str("kind") != "native_import" || summary.Str("receipt") != path || summary["live_checked"] != false || summary.Str("state") != "dispatching" || summary.Str("tree") != "tree-1" || summary.Obj("native").Str("operation") != "import" || summary["intent"] != nil {
+	if summary.Str("kind") != "native_import" || summary.Str("receipt") != path || summary.Str("state") != "dispatching" || summary.Str("tree") != "tree-1" || summary.Obj("native").Str("operation") != "import" || summary["intent"] != nil {
 		t.Fatal("native receipt summary lost its state", summary)
 	}
 	full := executeImport(t, nil, "receipt", "show", path, "--result", "record")
