@@ -480,13 +480,17 @@ func (p *planner) mediaFile(ctx context.Context, r collection.Record) (collectio
 	if err != nil {
 		return m, "", err
 	}
-	file := filepath.Join(root, filepath.FromSlash(m.Path))
+	name := filepath.FromSlash(m.Path)
+	if !filepath.IsLocal(name) {
+		return m, "", fmt.Errorf("media path escapes media root")
+	}
+	file := filepath.Join(root, name)
 	actual, err := filepath.EvalSymlinks(file)
 	if err != nil {
 		return m, "", err
 	}
 	rel, err := filepath.Rel(root, actual)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(m.Path) {
+	if err != nil || !filepath.IsLocal(rel) {
 		return m, "", fmt.Errorf("media path escapes media root")
 	}
 	original, err := resource.InspectMedia(ctx, actual, nil)

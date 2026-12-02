@@ -25,6 +25,7 @@ type importMatchOptions struct {
 }
 type importPrepareOptions struct {
 	Mapping, Output, Expect string
+	Choices                 string
 	Convert                 importplan.PrepareOptions
 	DryRun                  bool
 	Limits                  planmodel.PlanLimits
@@ -153,6 +154,18 @@ func (a *app) collectionPrepareCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if err := a.scopeImportMedia(input.Bundle, &options.Convert.MediaRoot); err != nil {
+				return err
+			}
+			if options.Choices != "" {
+				choices, err := decodeFlag[map[string]importplan.MatchChoice](cmd, "choices", options.Choices)
+				if err != nil {
+					return err
+				}
+				if err := input.Mapping.ApplyChoices(choices); err != nil {
+					return fault.InvalidInput(err)
+				}
+			}
 			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				plan, report, err := runImportPrepare(ctx, client, input, options)
 				if a.raw && !prep.DryRun && err == nil {
@@ -163,6 +176,7 @@ func (a *app) collectionPrepareCommand() *cobra.Command {
 		},
 	}, 0, completeFile)
 	fileFlag(preparing, &prep.Mapping, "mapping", "Edited mapping from import match")
+	inputFlag(preparing, &prep.Choices, "choices", "Reviewed match choices by source ref, as JSON, @FILE or @-")
 	savedFileFlag(preparing, &prep.Output, "output", "New private reconciliation file (refuse overwrites)")
 	directoryFlag(preparing, &prep.Convert.MediaRoot, "media-root", "Relocated media root; verify against the original manifest")
 	preparing.Flags().StringArrayVar(&prep.Convert.Accept, "accept-omission", nil, "Acknowledge an exact CODE:SOURCE, @FILE/@- list, or code with --expect (repeatable)")
@@ -172,6 +186,24 @@ func (a *app) collectionPrepareCommand() *cobra.Command {
 	checkPlanLimits(preparing)
 	requireFlags(preparing, "mapping")
 	return preparing
+}
+
+// scopeImportMedia confines a bundle's embedded media root as well as an
+// explicit --media-root, without altering the bundle's bound checksum.
+func (a *app) scopeImportMedia(bundle collection.Bundle, mediaRoot *string) error {
+	if !a.env.Scope.Remote {
+		return nil
+	}
+	root := *mediaRoot
+	if root == "" {
+		root = bundle.MediaRoot
+	}
+	if root == "" {
+		return nil
+	}
+	var err error
+	*mediaRoot, err = a.env.Scope.inFolder("bundle media root", root, "")
+	return err
 }
 func writeNewJSON(path string, value any) error {
 	data, err := resource.Encode(value)

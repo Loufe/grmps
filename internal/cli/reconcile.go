@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/Loufe/grmps/internal/connect"
@@ -31,8 +32,28 @@ func (a *app) reconcileCommand() *cobra.Command {
 		Use:   "reconcile",
 		Short: "Prepare, check and apply saved plans of record changes",
 	}
-	root.AddCommand(a.reconcilePrepareCommand(), a.reconcileStatusCommand(), a.reconcileApplyCommand(), a.reconcileCheckCommand(), a.reconcileRecoverMediaCommand(), a.reconcileRepairPrimaryCommand())
+	root.AddCommand(a.reconcileStatusCommand(), a.reconcileApplyCommand(), a.reconcileCheckCommand())
+	root.AddCommand(terminalOnly(a.reconcilePrepareCommand()), terminalOnly(a.reconcileRecoverMediaCommand()), terminalOnly(a.reconcileRepairPrimaryCommand()))
 	return root
+}
+
+// scopeImportPlan checks paths inside a plan before any of its media is read.
+func (s Scope) scopeImportPlan(plan *planmodel.Reconciliation) error {
+	if !s.Remote {
+		return nil
+	}
+	if plan.Provenance == nil || len(plan.Merges) > 0 {
+		return fault.InvalidInput(errors.New("MCP reconciliation requires a selective import plan without merges"))
+	}
+	for i := range plan.Uploads {
+		upload := &plan.Uploads[i]
+		file, err := s.inFolder(fmt.Sprintf("plan media original %d", i+1), upload.File, "")
+		if err != nil {
+			return err
+		}
+		upload.File = file
+	}
+	return nil
 }
 
 const reconcilePrepareExample = "  grmps reconcile prepare --input @operations.json --output plan.json\n  grmps reconcile prepare --input '{\"operations\":[{\"type\":\"source\",\"key\":\"reg\",\"input\":{\"title\":\"Baptisms 1870-1890\"}},{\"type\":\"citation\",\"input\":{\"source_handle\":\"$reg\",\"page\":\"p. 12\"},\"to\":[\"event:E0001\"]}]}' --output plan.json"
@@ -117,7 +138,7 @@ func (a *app) reconcileRepairPrimaryCommand() *cobra.Command {
 	return repair
 }
 
-const reconcileApplyHelp = `Writes the plan's records in order, verifying each and saving progress, so running it again with the same file resumes where it stopped. Media files are uploaded first and merges run last. Apply rechecks each fresh merge review after saving it and only verifies an interrupted merge on resume. Apply can tighten the plan's saved limits but never relax them, and refuses an oversized plan before its first write. Preview the remaining work with --dry-run and follow progress with --progress.`
+const reconcileApplyHelp = `Verifies each write and saves progress so the same file resumes after an interruption. Media uploads run first and merges last. Apply rechecks fresh merge reviews and verifies interrupted merges. Limits can only tighten and oversized plans are refused before writing. Preview the remaining work with --dry-run. Confirm that preview with --expect, required through MCP.`
 
 const reconcileApplyExample = "  grmps reconcile apply plan.json --progress"
 
@@ -132,6 +153,7 @@ func (a *app) reconcileApplyCommand() *cobra.Command {
 		Args:        cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			options.Limits = a.limits
+			options.ScopePlan = a.env.Scope.scopeImportPlan
 			runtime := write.Runtime{}
 			if !options.DryRun {
 				var err error
@@ -147,7 +169,11 @@ func (a *app) reconcileApplyCommand() *cobra.Command {
 			return a.outputWrite(cmd, result)
 		},
 	}, completeFile)
-	attachReviewFlags(apply, previewOnly, &options.DryRun, nil, "Inspect remaining planned writes without contacting the server")
+	policy := expectOptional
+	if a.env.Scope.Remote {
+		policy = expectRequired
+	}
+	attachReviewFlags(apply, policy, &options.DryRun, &options.Expect, "Inspect remaining planned writes without contacting the server")
 	pathFlag(apply, apply.Flags(), &options.StagingDirectory, "staging-dir", "Directory for immutable media snapshots (default: system temporary directory)", completeDirectory, pathSave)
 	batchSizeFlag(apply, &options.BatchSize, 10, "Create up to this many consecutive records per transaction (1-100); updates stay sequential")
 	checkPlanLimits(apply)
@@ -168,6 +194,9 @@ func (a *app) reconcileCheckCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			plan, err := reconcile.Load(cmd.Context(), args[0])
 			if err != nil {
+				return err
+			}
+			if err := a.env.Scope.scopeImportPlan(&plan); err != nil {
 				return err
 			}
 			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
