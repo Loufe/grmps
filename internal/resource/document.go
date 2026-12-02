@@ -14,6 +14,18 @@ func RefOf(kind Type, record Object) RecordRef {
 	return RecordRef{Type: kind.Singular, Handle: record.Str("handle"), GrampsID: record.Str("gramps_id")}
 }
 
+// TitledRef names a record with its title from Type.Title, for a document
+// that keeps no summary the title could be read from.
+type TitledRef struct {
+	RecordRef
+	Title string `json:"title"`
+}
+
+// TitledRefOf names a record of kind with its title.
+func TitledRefOf(kind Type, record Object) TitledRef {
+	return TitledRef{RefOf(kind, record), kind.Title(record)}
+}
+
 // String names the record by its Gramps ID, or by its handle without one.
 func (r RecordRef) String() string {
 	if r.GrampsID != "" {

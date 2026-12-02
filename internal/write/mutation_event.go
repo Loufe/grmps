@@ -376,7 +376,7 @@ func (runtime Runtime) UnlinkEvent(ctx context.Context, o EventUnlinkOptions) (R
 // EventUnlinkResult names the event unlinked, when one was, the records it was unlinked from and the primary selection cleared.
 type EventUnlinkResult struct {
 	EventHandle string   `json:"event_handle,omitempty"`
-	EventID     string   `json:"-"`
+	EventID     string   `json:"event_id,omitempty"`
 	Subjects    []string `json:"subjects"`
 	Primary     string   `json:"primary"`
 }
