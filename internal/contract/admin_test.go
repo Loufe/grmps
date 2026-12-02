@@ -133,6 +133,10 @@ func TestNativeAdministrationInputGaps(t *testing.T) {
 func TestNativeMultiTreeAdministrationGaps(t *testing.T) {
 	requireContract(t)
 	container, serverURL, _ := runContainer(t, "*", false)
+	// A single-tree server creates the database directory with its tree; a
+	// multi-tree one starts with no tree, and tree creation makes only the
+	// tree's own directory inside it (dbmanager.py:153).
+	docker(t, "", 30*time.Second, "exec", container, "sh", "-c", `mkdir -p "$GRAMPS_DATABASE_PATH"`)
 	admin := login(t, serverURL, 30*time.Second, "SyntheticAdmin", addUser(t, container, "SyntheticAdmin", 5, ""))
 	send := func(writer gramps.Writer, method, path, body string) (resource.Object, error) {
 		t.Helper()
@@ -148,8 +152,9 @@ func TestNativeMultiTreeAdministrationGaps(t *testing.T) {
 	}
 	read := func(tree string) resource.Object {
 		t.Helper()
-		stored, err := send(admin, "GET", "trees/"+tree, "")
-		if err != nil {
+		var stored resource.Object
+		response, err := admin.Client().Get(t.Context(), "trees/"+tree, nil)
+		if err != nil || jsoninput.Decode(response.Body, &stored) != nil {
 			t.Fatal("tree read failed", tree, err)
 		}
 		return stored
