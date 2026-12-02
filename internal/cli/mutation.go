@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -41,7 +42,7 @@ func (r mutationSummary) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	id, _ := r.GrampsID.(string)
 	p.Line(id, r.Name)
-	p.Fields(output.Field("Type", output.TypeName(r.Type)),
+	p.Fields(output.Field("Type", nativecode.TypeName(r.Type)),
 		output.Field("Changed fields", strings.Join(r.Changed, ", ")),
 		output.Field("Original URL", r.URLs.Str("original_url")))
 	if urls, ok := r.URLs["original_urls"].([]string); ok {

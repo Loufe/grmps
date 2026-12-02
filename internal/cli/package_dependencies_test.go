@@ -33,7 +33,7 @@ var allowedPackageImports = map[string][]string{
 	"internal/cli": {
 		"internal/atomicfile", "internal/audit", "internal/audit/repair", "internal/backup", "internal/collection", "internal/collection/readers",
 		"internal/connect", "internal/fault", "internal/fileinput", "internal/gazetteer", "internal/gramps", "internal/importplan",
-		"internal/job", "internal/jsoninput", "internal/mcpserver", "internal/observe", "internal/output", "internal/planmodel", "internal/resource",
+		"internal/job", "internal/jsoninput", "internal/mcpserver", "internal/nativecode", "internal/observe", "internal/output", "internal/planmodel", "internal/resource",
 		"internal/resource/endpoint", "internal/resource/research", "internal/resource/schema", "internal/review",
 		"internal/write", "internal/write/lock", "internal/write/media", "internal/write/merge", "internal/write/native",
 		"internal/write/reconcile", "internal/write/settings",
@@ -56,15 +56,15 @@ var allowedPackageImports = map[string][]string{
 	"internal/gramps":                {"internal/jsoninput"},
 	"internal/importplan": {
 		"internal/collection", "internal/dates", "internal/fault", "internal/fileinput", "internal/gramps", "internal/identity",
-		"internal/jsoninput", "internal/planmodel", "internal/resource", "internal/resource/endpoint", "internal/resource/schema",
+		"internal/jsoninput", "internal/nativecode", "internal/planmodel", "internal/resource", "internal/resource/endpoint", "internal/resource/schema",
 		"internal/output",
 	},
 	"internal/job":       {"internal/fault", "internal/gramps", "internal/jsoninput", "internal/observe", "internal/output"},
-	"internal/output":    {"internal/dates", "internal/jsoninput"},
+	"internal/output":    {"internal/dates", "internal/jsoninput", "internal/nativecode"},
 	"internal/planmodel": {"internal/collection", "internal/fault", "internal/fileinput", "internal/jsoninput", "internal/resource", "internal/output"},
 	"internal/resource": {
 		"internal/dates", "internal/fault", "internal/fileinput", "internal/gramps", "internal/graph",
-		"internal/identity", "internal/jsoninput", "internal/observe", "internal/resource/schema",
+		"internal/identity", "internal/jsoninput", "internal/nativecode", "internal/observe", "internal/resource/schema",
 		"internal/output",
 	},
 	"internal/resource/endpoint": {
@@ -72,10 +72,10 @@ var allowedPackageImports = map[string][]string{
 		"internal/output",
 		"internal/planmodel",
 	},
-	"internal/resource/research":          {"internal/dates", "internal/fault", "internal/resource", "internal/output"},
-	"internal/resource/schema":            {"internal/dates", "internal/fault", "internal/jsoninput", "internal/output"},
+	"internal/resource/research":          {"internal/dates", "internal/fault", "internal/nativecode", "internal/resource", "internal/output"},
+	"internal/resource/schema":            {"internal/dates", "internal/fault", "internal/jsoninput", "internal/nativecode", "internal/output"},
 	"internal/stagedfile":                 {"internal/fault", "internal/fileinput", "internal/resource"},
-	"internal/review":                     {"internal/audit", "internal/fault", "internal/gramps", "internal/resource", "internal/output"},
+	"internal/review":                     {"internal/audit", "internal/fault", "internal/gramps", "internal/nativecode", "internal/resource", "internal/output"},
 	"internal/testutil/grampsconformance": {"internal/gramps", "internal/jsoninput", "internal/resource"},
 	"internal/testutil/grampsfake": {
 		"internal/gramps", "internal/jsoninput", "internal/resource", "internal/resource/endpoint", "internal/resource/schema", "internal/testutil/testcheck",

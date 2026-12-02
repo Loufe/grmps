@@ -2,8 +2,8 @@ package cli
 
 import (
 	"context"
-	"github.com/Loufe/grmps/internal/output"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
@@ -37,7 +37,7 @@ func (a *app) peopleEditCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&given, "given", "", "Replace given names (empty clears them)")
 	cmd.Flags().StringVar(&surname, "surname", "", "Replace the primary surname component (empty clears it)")
-	enumFlag(cmd, &gender, "gender", "", "", output.GenderNames)
+	enumFlag(cmd, &gender, "gender", "", "", nativecode.GenderNames)
 	cmd.Flags().StringArrayVar(&options.AddAliases, "alternate-name", nil, "Add an Also Known As name as Given|Surname; edit-item changes its type (repeatable)")
 	cmd.Flags().StringArrayVar(&options.RemoveAliases, "remove-alternate-name", nil, "Remove a matching alternate name as Given|Surname (repeatable)")
 	cmd.Flags().StringArrayVar(&options.Citations, "citation", nil, "Add a person citation by ID or handle (repeatable)")

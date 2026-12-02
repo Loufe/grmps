@@ -10,6 +10,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/nativecode"
 )
 
 func serverManaged(kind Kind) string { return "server-managed; use " + kind.Name + " get" }
@@ -223,7 +224,7 @@ func describeField(kind Kind, s *Node, path, workflow string, required bool, par
 		field.ReadableExamples = []string{"1880", "about 1880-02", "between 1880 and 1882", "1900-02-29 (Julian)", "1731/32-02-11", "1735-04-10 (Julian, Mar25)", "1700-00-11", "5784-07-01 (Hebrew)", "text:Uncertain"}
 		field.Calendars, field.NewYears = dates.Calendars(), dates.NewYears()
 	}
-	for _, name := range []string{"female", "male", "unknown", "other", "very low", "low", "normal", "high", "very high"} {
+	for _, name := range slices.Concat(nativecode.GenderNames, nativecode.ConfidenceNames) {
 		if number, ok := ReadableInteger(kind, path, name); ok {
 			if field.ReadableValues == nil {
 				field.ReadableValues = map[string]json.Number{}

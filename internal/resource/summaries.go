@@ -3,11 +3,11 @@ package resource
 import (
 	"context"
 	"errors"
-	"github.com/Loufe/grmps/internal/output"
 	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/nativecode"
 )
 
 func HandleValues(record Object, key string) []string {
@@ -51,19 +51,14 @@ func NameText(name Object) string {
 }
 
 func GenderCode(name string) (int, error) {
-	if code := slices.Index(output.GenderNames, strings.ToLower(strings.TrimSpace(name))); code >= 0 {
+	if code := slices.Index(nativecode.GenderNames, strings.ToLower(strings.TrimSpace(name))); code >= 0 {
 		return code, nil
 	}
 	return 0, fault.InvalidInput(errors.New("gender must be female, male, unknown or other"))
 }
 
-// GenderName returns "" for an unrecognized native code.
-func GenderName(code string) string {
-	return output.Gender(code)
-}
-
 func PersonSummary(person Object) Object {
-	return Object{"handle": person["handle"], "gramps_id": person["gramps_id"], "name": NameText(person.Obj("primary_name")), "gender": GenderName(person.Str("gender"))}
+	return Object{"handle": person["handle"], "gramps_id": person["gramps_id"], "name": NameText(person.Obj("primary_name")), "gender": nativecode.Gender(person.Str("gender"))}
 }
 
 // CopyRecords batch-reads distinct handles in order and returns private copies.

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/nativecode"
 )
 
 // WriteServer prints native objects and arrays whose fields are chosen by the server.
@@ -120,7 +121,7 @@ func ServerValue(key string, value any) string {
 	switch {
 	case key == "gender":
 		if _, ok := value.(json.Number); ok {
-			return Gender(fmt.Sprint(value))
+			return nativecode.Gender(fmt.Sprint(value))
 		}
 	case dates.IsNative(value):
 		return Date(value.(map[string]any))

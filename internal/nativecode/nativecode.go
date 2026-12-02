@@ -1,11 +1,13 @@
-package output
+// Package nativecode decodes Gramps native type values and code tables.
+package nativecode
 
 import (
 	"encoding/json"
 	"strconv"
 )
 
-// TypeName reads a display name from a Gramps Web API type or its legacy object.
+// TypeName reads a display name from a Gramps type: a string in record reads,
+// or the custom name of the native object in write responses and history.
 func TypeName(value any) string {
 	switch value := value.(type) {
 	case string:
@@ -52,6 +54,10 @@ func eventRoleCode(code int) string {
 // GenderNames gives the display name of each native Person gender code.
 var GenderNames = []string{"female", "male", "unknown", "other"}
 
+// ConfidenceNames lists native Citation confidence codes 0-4 in order.
+var ConfidenceNames = []string{"very low", "low", "normal", "high", "very high"}
+
+// Gender names a native Person gender code, or returns "" for an unknown one.
 func Gender(code string) string {
 	n, err := strconv.Atoi(code)
 	if err == nil && n >= 0 && n < len(GenderNames) {

@@ -4,6 +4,7 @@ import (
 	"io"
 	"slices"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -48,10 +49,10 @@ func (v PersonView) vitalDate(which string) string {
 }
 
 func (v PersonNames) writeText(p *output.Layout) {
-	p.Fields(output.Field("Primary name", joined(" — ", v.PrimaryName.Name, output.TypeName(v.PrimaryName.Type))))
+	p.Fields(output.Field("Primary name", joined(" — ", v.PrimaryName.Name, nativecode.TypeName(v.PrimaryName.Type))))
 	p.Indent(func(p *output.Layout) { writeAnnotations(p, v.PrimaryName.Annotations) })
 	rowsOf(p, "Alternate names", v.AlternateNames, []string{"Name", "Type"}, func(name NameView) []string {
-		return []string{name.Name, output.TypeName(name.Type)}
+		return []string{name.Name, nativecode.TypeName(name.Type)}
 	})
 	for _, name := range v.AlternateNames {
 		annotationDetails(p, name.Name, name.Annotations)
@@ -72,7 +73,7 @@ const moreLinks = "Increase --linked-limit or use --linked-limit 0."
 func eventReferences(p *output.Layout, listing resource.Listing[LinkedReference]) {
 	headers := append(slices.Clone(eventColumns), "Role", "Primary vital")
 	listing.RenderText(p, "Events", moreLinks, headers, func(ref LinkedReference) []string {
-		return append(eventTextRow(ref.Event), output.EventRole(ref.Reference["role"]), ref.Primary)
+		return append(eventTextRow(ref.Event), nativecode.EventRole(ref.Reference["role"]), ref.Primary)
 	})
 	for _, ref := range listing.Records {
 		if ref.Event != nil {
@@ -84,7 +85,7 @@ func eventReferences(p *output.Layout, listing resource.Listing[LinkedReference]
 
 func childReferences(p *output.Layout, listing resource.Listing[LinkedReference]) {
 	listing.RenderText(p, "Children", moreLinks, []string{"ID", "Name", "Father relationship", "Mother relationship"}, func(ref LinkedReference) []string {
-		return []string{ref.Person.Str("gramps_id"), ref.Person.Str("name"), output.TypeName(ref.Reference["frel"]), output.TypeName(ref.Reference["mrel"])}
+		return []string{ref.Person.Str("gramps_id"), ref.Person.Str("name"), nativecode.TypeName(ref.Reference["frel"]), nativecode.TypeName(ref.Reference["mrel"])}
 	})
 	for _, ref := range listing.Records {
 		annotationDetails(p, resource.PersonLabel(ref.Person), ref.Annotations)

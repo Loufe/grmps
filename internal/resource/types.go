@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Loufe/grmps/internal/dates"
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/resource/schema"
 )
 
@@ -104,8 +105,8 @@ var summaries = map[Type]Summary{
 	Citations: {"handle,gramps_id,confidence,date,page,attribute_list,profile", true, func(r, p Object) Object {
 		level := ""
 		if n, ok := r["confidence"].(json.Number); ok {
-			if i, err := n.Int64(); err == nil && i >= 0 && int(i) < len(schema.ConfidenceNames) {
-				level = schema.ConfidenceNames[i]
+			if i, err := n.Int64(); err == nil && i >= 0 && int(i) < len(nativecode.ConfidenceNames) {
+				level = nativecode.ConfidenceNames[i]
 			}
 		}
 		date, page := p.Str("date"), p.Str("page")

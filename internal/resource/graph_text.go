@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 )
 
@@ -20,7 +21,7 @@ func (v PersonGraphView) WriteText(w io.Writer) error {
 	})
 	links := make([][]string, 0, len(v.Edges))
 	for _, edge := range v.Edges {
-		links = append(links, []string{edge.FromID, edge.ToID, edge.Relation, output.TypeName(edge.Relationship), output.TypeName(edge.Role), edge.FamilyID})
+		links = append(links, []string{edge.FromID, edge.ToID, edge.Relation, nativecode.TypeName(edge.Relationship), nativecode.TypeName(edge.Role), edge.FamilyID})
 	}
 	p.Section("Links", len(links), func(p *output.Layout) {
 		p.Table([]string{"From", "To", "Link", "Relationship", "Parent role", "Family"}, links)
@@ -80,7 +81,7 @@ func (v RelationshipView) WriteText(w io.Writer) error {
 				p.Line(PersonLabel(step.Person))
 				continue
 			}
-			kind := strings.Join(slicesWithoutEmpty(link.Relation, output.TypeName(link.Relationship), output.TypeName(link.Role), link.FamilyID), ", ")
+			kind := strings.Join(slicesWithoutEmpty(link.Relation, nativecode.TypeName(link.Relationship), nativecode.TypeName(link.Role), link.FamilyID), ", ")
 			p.Line("→", PersonLabel(step.Person), "("+kind+")")
 		}
 	})

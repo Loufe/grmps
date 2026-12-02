@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -39,7 +40,7 @@ func (a *app) peopleCreateCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&given, "given", "", "Given names")
 	cmd.Flags().StringVar(&surname, "surname", "", "Surname, appended to an --input surname list")
-	enumFlag(cmd, &gender, "gender", "unknown", "", output.GenderNames)
+	enumFlag(cmd, &gender, "gender", "unknown", "", nativecode.GenderNames)
 	cmd.Flags().StringArrayVar(&options.AlternateNames, "alternate-name", nil, "Also Known As name as Given|Surname, appended to --input alternate names; edit-item changes its type (repeatable)")
 	cmd.Flags().StringArrayVar(&options.Citations, "citation", nil, "Citation supporting the person record, as ID or handle, appended to --input citations (repeatable)")
 	cmd.Flags().StringArrayVar(&options.NameCitations, "name-citation", nil, "Citation supporting the primary name, as ID or handle, appended to --input name citations (repeatable)")
