@@ -148,7 +148,7 @@ func TestJobDownloadTimeoutAndFailureNeverRestartWork(t *testing.T) {
 					}
 					if mode == "lost" {
 						// An abandoned export only failed; it wrote nothing.
-						testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","name":"export_db","state":"FAILURE","status":"lost","info":"disk full"}`))
+						testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","name":"gramps_webapi.api.tasks.export_db","state":"FAILURE","status":"lost","info":"disk full"}`))
 						return
 					}
 					testcheck.Check(t).Result(fmt.Fprintf(w, `{"task_id":"t1","state":%q,"info":"disk full"}`, mode))

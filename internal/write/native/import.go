@@ -95,7 +95,7 @@ func nativeImportRequest(ctx context.Context, send job.Send, input ImportInput, 
 	if err != nil {
 		return job.NativeResponse{}, err
 	}
-	parsed, err := job.ParseNativeResponse(response.Body)
+	parsed, err := job.ParseNativeResponse(request, response.Body)
 	if err == nil && response.StatusCode == http.StatusAccepted && parsed.Complete {
 		return parsed, errors.New("native mutation was accepted without a usable task ID; inspect native jobs before explicit recovery")
 	}

@@ -76,7 +76,8 @@ func OCR(ctx context.Context, client *gramps.Client, options OCROptions, writer 
 		return nil, errors.New("native OCR requires an image original")
 	}
 	result := &OCRResult{Handle: record.Str("handle"), GrampsID: record.Str("gramps_id"), Checksum: record.Str("checksum"), Language: options.Language, Format: options.Format}
-	response, err := client.Do(ctx, gramps.Request{Method: "POST", Path: "media/" + url.PathEscape(record.Str("handle")) + "/ocr", Query: url.Values{"lang": {options.Language}, "format": {options.Format}}})
+	request := gramps.Request{Method: "POST", Path: "media/" + url.PathEscape(record.Str("handle")) + "/ocr", Query: url.Values{"lang": {options.Language}, "format": {options.Format}}}
+	response, err := client.Do(ctx, request)
 	if err != nil {
 		return result, fmt.Errorf("OCR dispatch failed; inspect server-job list before repeating if the response was lost: %w", err)
 	}
@@ -89,7 +90,7 @@ func OCR(ctx context.Context, client *gramps.Client, options OCROptions, writer 
 	} else {
 		value = string(response.Body)
 	}
-	parsed, err := job.ParseNativeValue(value)
+	parsed, err := job.ParseNativeValue(request, value)
 	if err != nil {
 		return result, err
 	}

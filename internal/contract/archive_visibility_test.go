@@ -43,11 +43,12 @@ with app.app_context():
 	if err := zip.NewWriter(&archive).Close(); err != nil {
 		t.Fatal(err)
 	}
-	response, err := writer.Do(t.Context(), gramps.Request{Method: "POST", Path: "media/archive/upload/zip", Body: archive.Bytes(), ContentType: "application/zip"})
+	request := gramps.Request{Method: "POST", Path: "media/archive/upload/zip", Body: archive.Bytes(), ContentType: "application/zip"}
+	response, err := writer.Do(t.Context(), request)
 	if err != nil {
 		t.Fatal("native archive visibility gap changed; review the client guard", err)
 	}
-	parsed, err := job.ParseNativeResponse(response.Body)
+	parsed, err := job.ParseNativeResponse(request, response.Body)
 	if err != nil {
 		t.Fatal(err)
 	}

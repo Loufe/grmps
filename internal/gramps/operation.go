@@ -78,13 +78,23 @@ func (o operation) matches(method, route string, query url.Values) bool {
 // a safe method or an operation in readOnlyOperations that returns data. The
 // api command sends the operations that start a job on its write path.
 func ReadOperation(method, path string) bool {
-	if SafeMethod(method) {
-		return true
-	}
-	route, query, err := resolve(path, nil)
+	found, ok := Request{Method: method, Path: path}.operation()
+	return SafeMethod(method) || ok && found.reads
+}
+
+// ReadOnly reports whether r changes neither the tree nor its settings: a
+// safe method or any operation in readOnlyOperations, including one that
+// starts a job, such as a dry-run import.
+func (r Request) ReadOnly() bool {
+	_, ok := r.operation()
+	return SafeMethod(r.Method) || ok
+}
+
+// operation returns the operation in readOnlyOperations that r performs.
+func (r Request) operation() (operation, bool) {
+	route, query, err := resolve(r.Path, r.Query)
 	if err != nil {
-		return false
+		return operation{}, false
 	}
-	found, ok := findReadOnly(method, route, query)
-	return ok && found.reads
+	return findReadOnly(r.Method, route, query)
 }

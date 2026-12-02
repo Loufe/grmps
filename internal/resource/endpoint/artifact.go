@@ -66,7 +66,7 @@ func Artifact(ctx context.Context, client *gramps.Client, options ArtifactOption
 			return err
 		}
 		ready := operation.Result
-		if _, err := job.ResultPath(ready); err != nil {
+		if _, err := job.ResultRequest(ready); err != nil {
 			return fmt.Errorf("generation finished with an invalid artifact: %w", err)
 		}
 		result.Artifact, result.State, result.Complete = ready, string(job.Success), true
