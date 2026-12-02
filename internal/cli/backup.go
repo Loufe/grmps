@@ -6,6 +6,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/backup"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/spf13/cobra"
 )
 
@@ -23,7 +24,7 @@ func (a *app) backupCommand() *cobra.Command {
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			options.Directory = args[0]
-			return a.runPartial(cmd, options.MaxWait, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runPartial(cmd, options.MaxWait, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return backup.Tree(ctx, client, options)
 			})
 		},
@@ -48,7 +49,7 @@ func (a *app) backupMediaCommand() *cobra.Command {
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			options.Directory = args[0]
-			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return backup.MirrorMedia(ctx, client, options)
 			})
 		},

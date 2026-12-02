@@ -11,6 +11,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/schema"
 )
@@ -112,7 +113,7 @@ type AdminListOptions struct {
 // AdminList lists every target of a kind visible to the native token, with
 // credentials redacted: the server's configuration object, or a complete
 // listing of trees or users.
-func AdminList(ctx context.Context, client *gramps.Client, options AdminListOptions) (any, error) {
+func AdminList(ctx context.Context, client *gramps.Client, options AdminListOptions) (output.Text, error) {
 	kind := options.Kind
 	path := map[string]string{"tree": "trees/", "user": "users/", "server-config": "config/"}[kind]
 	query := url.Values{}

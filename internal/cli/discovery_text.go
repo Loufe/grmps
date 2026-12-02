@@ -14,7 +14,7 @@ import (
 )
 
 func (a *app) serverStatus(cmd *cobra.Command, query url.Values) error {
-	return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+	return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 		status, err := endpoint.ReadServerStatus(ctx, client, query)
 		return output.NativeDocument{Data: status.Body, View: status}, err
 	})

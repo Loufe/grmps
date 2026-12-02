@@ -12,6 +12,9 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
+// WriteText shows the full mapping --result record selects as data.
+func (m Mapping) WriteText(w io.Writer) error { return output.WriteData(w, m) }
+
 func (m MatchSummary) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	p.Fields(output.Field("Mapping", m.Mapping), output.Field("Server", m.Server), output.Field("Tree", m.Tree),

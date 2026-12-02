@@ -7,6 +7,7 @@ import (
 	"github.com/Loufe/grmps/internal/atomicfile"
 	"github.com/Loufe/grmps/internal/collection"
 	"github.com/Loufe/grmps/internal/collection/readers"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/spf13/cobra"
 )
@@ -129,7 +130,7 @@ func runCollectionExtract(ctx context.Context, path string, read collection.Read
 	}
 	return s.Extract(ctx, o)
 }
-func runCollectionInspect(ctx context.Context, path string, read collection.ReadOptions, raw bool) (any, error) {
+func runCollectionInspect(ctx context.Context, path string, read collection.ReadOptions, raw bool) (output.Text, error) {
 	s, err := readers.Read(ctx, path, read)
 	if err != nil {
 		return nil, err
@@ -142,7 +143,7 @@ func runCollectionInspect(ctx context.Context, path string, read collection.Read
 
 // runCollectionPeople pages the matching people of a file: their summaries, or
 // their records when full.
-func runCollectionPeople(ctx context.Context, path string, read collection.ReadOptions, o collection.PeopleOptions, paging resource.Paging, full bool) (any, error) {
+func runCollectionPeople(ctx context.Context, path string, read collection.ReadOptions, o collection.PeopleOptions, paging resource.Paging, full bool) (output.Text, error) {
 	if err := o.Validate(); err != nil {
 		return nil, err
 	}
@@ -169,7 +170,7 @@ func runCollectionPeople(ctx context.Context, path string, read collection.ReadO
 	}
 	return localPeoplePage{pageEnvelope(summaries, &total, complete, paging, next)}, nil
 }
-func runCollectionShow(ctx context.Context, path, ref string, read collection.ReadOptions, o collection.ShowOptions) (any, error) {
+func runCollectionShow(ctx context.Context, path, ref string, read collection.ReadOptions, o collection.ShowOptions) (output.Text, error) {
 	s, err := readers.Read(ctx, path, read)
 	if err != nil {
 		return nil, err

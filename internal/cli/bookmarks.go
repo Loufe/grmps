@@ -6,6 +6,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/write"
@@ -48,7 +49,7 @@ func (a *app) bookmarksCommand() *cobra.Command {
 					return fault.InvalidInput(err)
 				}
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return endpoint.ListBookmarks(ctx, client, kind)
 			})
 		},
@@ -64,7 +65,7 @@ func (a *app) bookmarksCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return endpoint.GetBookmark(ctx, client, kind, args[1])
 			})
 		},
@@ -102,7 +103,7 @@ const bookmarksExportExample = "  grmps bookmarks export --tree TREE_ID --output
 const bookmarksExportHelp = "The file uses the web interface's bookmark format for --tree. When pasting it into a browser's storage, keep the entries that browser holds for other trees. Bookmarks pointing to missing records are kept and reported."
 
 func (a *app) bookmarksExportCommand() *cobra.Command {
-	var tree, output string
+	var tree, path string
 	cmd := &cobra.Command{
 		Use:     "export",
 		Short:   "Save the tree bookmarks as a browser bookmark file",
@@ -110,21 +111,21 @@ func (a *app) bookmarksExportCommand() *cobra.Command {
 		Long:    bookmarksExportHelp,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				file, report, err := endpoint.BrowserBookmarkExport(ctx, client, tree)
 				if err != nil {
 					return nil, err
 				}
-				if err := writeNewJSON(output, file); err != nil {
+				if err := writeNewJSON(path, file); err != nil {
 					return nil, err
 				}
-				report.File = output
+				report.File = path
 				return report, nil
 			})
 		},
 	}
 	cmd.Flags().StringVar(&tree, "tree", "", "Require this tree ID and key the file by it")
-	savedFileFlag(cmd, &output, "output", "New browser bookmark JSON file; refuse overwrites")
+	savedFileFlag(cmd, &path, "output", "New browser bookmark JSON file; refuse overwrites")
 	requireFlags(cmd, "tree")
 	requireFlags(cmd, "output")
 	return cmd

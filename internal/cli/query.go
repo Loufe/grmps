@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/spf13/cobra"
 )
@@ -22,12 +23,11 @@ func (a *app) recordQueryCommand(kind resource.Type) *cobra.Command {
 	var selections, order []string
 	var count bool
 	cmd := &cobra.Command{
-		Annotations: map[string]string{"text-style": "data"},
-		Use:         "query",
-		Short:       "Query chosen columns, related fields and counts",
-		Long:        recordQueryHelp,
-		Example:     queryExample(kind),
-		Args:        cobra.NoArgs,
+		Use:     "query",
+		Short:   "Query chosen columns, related fields and counts",
+		Long:    recordQueryHelp,
+		Example: queryExample(kind),
+		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			options.query = resource.StructuredQuery{Limit: 50, Count: true}
 			if cmd.Flags().Changed("input") {
@@ -61,7 +61,7 @@ func (a *app) recordQueryCommand(kind resource.Type) *cobra.Command {
 			if cmd.Flags().Changed("count") {
 				options.query.Count = count
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return resource.QueryRecords(ctx, client, options.kind, options.query, options.paging.Paging)
 			})
 		},

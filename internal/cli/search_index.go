@@ -5,6 +5,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/job"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/spf13/cobra"
 )
@@ -35,7 +36,7 @@ func (a *app) searchIndexCommand() *cobra.Command {
 					return err
 				}
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				result, err := endpoint.SearchIndexStatus(ctx, client)
 				if err != nil || jobID == "" {
 					return result, err
@@ -55,7 +56,7 @@ func (a *app) searchIndexCommand() *cobra.Command {
 		Example: searchIndexRebuildExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return endpoint.RebuildSearchIndex(ctx, client, options)
 			})
 		},

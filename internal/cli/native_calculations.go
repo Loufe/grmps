@@ -5,6 +5,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/write"
@@ -46,7 +47,7 @@ func (a *app) nativeCalculationCommand(mode string) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+		return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 			result, raw, err := endpoint.NativeCalculation(ctx, client, mode, args, options)
 			if a.raw {
 				return raw, err
@@ -80,10 +81,10 @@ func (a *app) statisticsCommand() *cobra.Command {
 		if err := endpoint.ValidateFactsSelection(anchor, options); err != nil {
 			return fault.InvalidInput(err)
 		}
-		return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+		return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 			result, raw, err := endpoint.NativeFacts(ctx, client, anchor, options)
 			if a.raw {
-				return raw, err
+				return resource.Objects(raw), err
 			}
 			return result, err
 		})
@@ -108,7 +109,7 @@ func (a *app) researcherCommand() *cobra.Command {
 		Example: researcherGetExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return endpoint.Researcher(ctx, client)
 			})
 		},

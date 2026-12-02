@@ -7,6 +7,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/write"
@@ -75,7 +76,7 @@ func (a *app) nameFormatReadCommand(action string) *cobra.Command {
 					return fault.InvalidInput(errors.New("format number must be an integer"))
 				}
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runNameFormats(ctx, client, options)
 			})
 		},
@@ -95,7 +96,7 @@ type selectedNameFormat struct {
 	resource.Object `json:",embed"`
 }
 
-func runNameFormats(ctx context.Context, client *gramps.Client, options nameFormatOptions) (any, error) {
+func runNameFormats(ctx context.Context, client *gramps.Client, options nameFormatOptions) (output.Text, error) {
 	catalog, err := endpoint.NameFormats(ctx, client)
 	if err != nil {
 		return nil, err
@@ -140,7 +141,7 @@ func (a *app) nameGroupReadCommand(action string) *cobra.Command {
 					return fault.InvalidInput(err)
 				}
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runNameGroups(ctx, client, options)
 			})
 		},
@@ -155,7 +156,7 @@ type nameGroupCatalog struct {
 	UnmappedSurnamesGroupAsThemselves bool              `json:"unmapped_surnames_group_as_themselves"`
 }
 
-func runNameGroups(ctx context.Context, client *gramps.Client, options nameGroupOptions) (any, error) {
+func runNameGroups(ctx context.Context, client *gramps.Client, options nameGroupOptions) (output.Text, error) {
 	if options.get {
 		group, err := endpoint.NameGroup(ctx, client, options.surname)
 		if err != nil {
@@ -218,7 +219,7 @@ func (a *app) namePeopleGetCommand() *cobra.Command {
 		Example: namePeopleGetExample,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runNamePeopleGet(ctx, client, args[0])
 			})
 		},
@@ -233,7 +234,7 @@ type personNames struct {
 	AlternateNames any `json:"alternate_names"`
 }
 
-func runNamePeopleGet(ctx context.Context, client *gramps.Client, ref string) (any, error) {
+func runNamePeopleGet(ctx context.Context, client *gramps.Client, ref string) (output.Text, error) {
 	person, err := resource.NewLookup(client).Find(ctx, resource.People, ref)
 	if err != nil {
 		return nil, err

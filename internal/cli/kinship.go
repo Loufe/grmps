@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/spf13/cobra"
 )
@@ -21,7 +22,7 @@ func (a *app) kinshipCommand() *cobra.Command {
 		Example: kinshipExample,
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				options.Raw = a.raw
 				return endpoint.Kinship(ctx, client, args[0], args[1], options)
 			})

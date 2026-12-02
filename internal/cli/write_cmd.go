@@ -58,7 +58,7 @@ func nativeWriteFlags(cmd *cobra.Command, options *native.ImportOptions, preview
 }
 
 // readFunc runs one read with the authenticated client.
-type readFunc func(context.Context, *gramps.Client) (any, error)
+type readFunc func(context.Context, *gramps.Client) (output.Text, error)
 
 // runRead opens the authenticated client after the command's local checks,
 // runs the read and outputs its value.

@@ -140,7 +140,7 @@ func dnaSide(side string) string {
 	}
 }
 
-func DNAData(ctx context.Context, client *gramps.Client, ref, mode string, options DNAOptions) (DNAReport, any, error) {
+func DNAData(ctx context.Context, client *gramps.Client, ref, mode string, options DNAOptions) (DNAReport, output.Text, error) {
 	route, query, err := options.query(mode)
 	if err != nil {
 		return DNAReport{}, nil, err
@@ -183,5 +183,5 @@ func DNAData(ctx context.Context, client *gramps.Client, ref, mode string, optio
 	}
 	count := len(shown)
 	result.Matches, result.Count, result.Total, result.Complete = shown, &count, &total, count == total
-	return result, matches, nil
+	return result, resource.Objects(matches), nil
 }

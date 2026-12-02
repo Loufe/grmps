@@ -7,6 +7,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/graph"
+	"github.com/Loufe/grmps/internal/output"
 )
 
 type GraphOptions struct {
@@ -312,7 +313,7 @@ type RelationshipView struct {
 	MaxPeople   int         `json:"max_people"`
 }
 
-func ReadPersonGraph(ctx context.Context, lookup *Lookup, ref, second string, options GraphOptions) (any, error) {
+func ReadPersonGraph(ctx context.Context, lookup *Lookup, ref, second string, options GraphOptions) (output.Text, error) {
 	if err := options.Validate(); err != nil {
 		return nil, err
 	}

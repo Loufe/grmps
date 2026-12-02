@@ -61,7 +61,7 @@ func (a *app) showCommand(kind resource.Type) *cobra.Command {
 			if err := options.Validate(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				options.Expand = !a.raw
 				value, err := runReadMany(ctx, client, options)
 				if err != nil {

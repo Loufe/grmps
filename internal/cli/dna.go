@@ -51,7 +51,7 @@ func (a *app) dnaCommand() *cobra.Command {
 			if err := structure.Err(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				native, err := endpoint.DNAParse(ctx, client, string(data))
 				if err != nil {
 					return nil, err
@@ -63,7 +63,7 @@ func (a *app) dnaCommand() *cobra.Command {
 					}
 				}
 				if a.raw {
-					return native, nil
+					return resource.Objects(native), nil
 				}
 				return dnaParsed{Segments: native, Count: len(native), Analysis: analysis}, nil
 			})
@@ -85,7 +85,7 @@ func (a *app) dnaCommand() *cobra.Command {
 				if err := options.Validate(mode); err != nil {
 					return fault.InvalidInput(err)
 				}
-				return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+				return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 					result, native, err := endpoint.DNAData(ctx, client, args[0], mode, options)
 					if a.raw {
 						return native, err

@@ -28,7 +28,7 @@ func (a *app) syncTokenCommand() *cobra.Command {
 		Args:    cobra.NoArgs,
 		Example: syncTokenListExample,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				tokens, err := endpoint.SyncTokens(ctx, client)
 				if err != nil {
 					return nil, err

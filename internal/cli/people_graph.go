@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/research"
 )
@@ -47,7 +48,7 @@ func (a *app) peopleGraphCommand(direction string) *cobra.Command {
 			if err := options.Validate(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				second := ""
 				if len(args) > 1 {
 					second = args[1]
@@ -85,7 +86,7 @@ func (a *app) peopleTimelineCommand() *cobra.Command {
 			if err := view.Validate(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return research.PersonTimeline(ctx, resource.NewLookup(client), view, args[0], families, filter, limit)
 			})
 		},

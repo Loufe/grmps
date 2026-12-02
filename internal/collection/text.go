@@ -21,6 +21,15 @@ func (r FileSummary) WriteText(w io.Writer) error {
 	return p.Err()
 }
 
+// WriteText shows the full record --result record selects as data.
+func (r Record) WriteText(w io.Writer) error { return output.WriteData(w, r) }
+
+// WriteText shows the full bundle --result record selects as data.
+func (b Bundle) WriteText(w io.Writer) error { return output.WriteData(w, b) }
+
+// WriteText shows the full file --result record selects as data.
+func (s *Snapshot) WriteText(w io.Writer) error { return output.WriteData(w, s) }
+
 func (r BundleSummary) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	r.Origin.renderText(p)

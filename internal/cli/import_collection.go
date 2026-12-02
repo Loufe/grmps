@@ -11,6 +11,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/importplan"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -57,7 +58,7 @@ func (a *app) collectionMatchCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				mapping, err := importplan.MatchCollection(ctx, client, bundle, prior, match.Match)
 				if err != nil {
 					return nil, err
@@ -100,7 +101,7 @@ func (a *app) collectionDiffCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				mapping, err := importplan.MatchCollection(ctx, client, bundle, prior, importplan.MatchOptions{})
 				if err != nil {
 					return nil, err
@@ -152,7 +153,7 @@ func (a *app) collectionPrepareCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				plan, report, err := runImportPrepare(ctx, client, input, options)
 				if a.raw && !prep.DryRun && err == nil {
 					return plan, nil
@@ -198,7 +199,7 @@ func loadImportMatch(ctx context.Context, path, previous string) (collection.Bun
 	}
 	return b, prior, nil
 }
-func runImportPrepare(ctx context.Context, client *gramps.Client, input importplan.CollectionPreparation, o importPrepareOptions) (planmodel.Reconciliation, any, error) {
+func runImportPrepare(ctx context.Context, client *gramps.Client, input importplan.CollectionPreparation, o importPrepareOptions) (planmodel.Reconciliation, output.Text, error) {
 	prepared, err := reconcile.PrepareLoadedCollection(ctx, client, input, reconcile.CollectionPrepareOptions{Expect: o.Expect, Convert: o.Convert, DryRun: o.DryRun, Limits: o.Limits})
 	if err == nil && !o.DryRun {
 		if err = reconcile.Create(o.Output, prepared.Plan); err == nil {

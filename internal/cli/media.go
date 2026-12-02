@@ -6,6 +6,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/media"
@@ -63,7 +64,7 @@ func (a *app) mediaVerifyCommand() *cobra.Command {
 				return err
 			}
 			defer func() { _ = file.Close() }()
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return resource.VerifyMedia(ctx, client, args[0], file)
 			})
 		},

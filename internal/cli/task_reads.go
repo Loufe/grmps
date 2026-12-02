@@ -41,7 +41,7 @@ func (a *app) taskListCommand() *cobra.Command {
 			if err := validateTaskList(options); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				result, err := resource.ListTasks(ctx, client, options)
 				page := collectionEnvelope(result, options.Paging.All)
 				if options.Records {
@@ -74,7 +74,7 @@ func (a *app) taskReadCommand(show bool) *cobra.Command {
 		Example: taskReadExample(name),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return review.Task(ctx, client, args[0], show, a.raw)
 			})
 		},
