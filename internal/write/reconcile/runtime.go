@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/Loufe/grmps/internal/output"
+	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 )
@@ -17,6 +18,8 @@ import (
 type Options struct {
 	ApplyOptions
 	DryRun, Full bool
+	Expect       string
+	ScopePlan    func(*planmodel.Reconciliation) error
 }
 
 func (options ApplyOptions) validate() error {
@@ -38,6 +41,10 @@ func Run(ctx context.Context, r write.Runtime, path string, options Options) (wr
 	if err := options.validate(); err != nil {
 		return write.Result{}, err
 	}
+	review := write.Review{DryRun: options.DryRun, Expect: options.Expect}
+	if err := review.Validate(); err != nil {
+		return write.Result{}, err
+	}
 	if options.DryRun {
 		return previewReconciliationApply(ctx, path, options)
 	}
@@ -48,9 +55,18 @@ func Run(ctx context.Context, r write.Runtime, path string, options Options) (wr
 	defer session.Close()
 	// Load progress only under the lock, so a queued writer resumes from the
 	// progress its predecessor saved. before stays independent for diffs.
-	plan, err := Load(ctx, path)
+	plan, err := options.loadPlan(ctx, path)
 	if err != nil {
 		return write.Result{}, err
+	}
+	if options.Expect != "" {
+		hash, err := options.reviewHash(path, plan)
+		if err != nil {
+			return write.Result{}, err
+		}
+		if err := review.Check(hash, "reconciliation plan, progress or apply settings changed"); err != nil {
+			return write.Result{}, err
+		}
 	}
 	before, err := plan.Clone()
 	if err != nil {
@@ -77,6 +93,30 @@ func Run(ctx context.Context, r write.Runtime, path string, options Options) (wr
 	return write.Result{Value: details, Outcome: outcome, Diff: reconciliationDiffs(before, plan)}, nil
 }
 
+func (options Options) loadPlan(ctx context.Context, path string) (planmodel.Reconciliation, error) {
+	plan, err := Load(ctx, path)
+	if err == nil && options.ScopePlan != nil {
+		err = options.ScopePlan(&plan)
+	}
+	return plan, err
+}
+
+func (options Options) reviewHash(path string, plan planmodel.Reconciliation) (string, error) {
+	path, err := canonicalReconciliationPath(path)
+	if err != nil {
+		return "", err
+	}
+	return planmodel.SavedHash(struct {
+		Path, StagingDirectory string
+		BatchSize              int
+		Limits                 planmodel.PlanLimits
+		Plan                   planmodel.Reconciliation
+	}{
+		Path: path, StagingDirectory: options.StagingDirectory, BatchSize: options.BatchSize,
+		Limits: plan.Limits.Tighten(options.Limits), Plan: plan,
+	})
+}
+
 // acquirePlan takes the write lock for a command that rewrites the plan at
 // path, recording the plan in the lock's owner metadata.
 func acquirePlan(ctx context.Context, r write.Runtime, path string) (*write.Session, error) {
@@ -89,7 +129,11 @@ func acquirePlan(ctx context.Context, r write.Runtime, path string) (*write.Sess
 }
 
 func previewReconciliationApply(ctx context.Context, path string, options Options) (write.Result, error) {
-	plan, err := Load(ctx, path)
+	plan, err := options.loadPlan(ctx, path)
+	if err != nil {
+		return write.Result{}, err
+	}
+	hash, err := options.reviewHash(path, plan)
 	if err != nil {
 		return write.Result{}, err
 	}
@@ -106,6 +150,7 @@ func previewReconciliationApply(ctx context.Context, path string, options Option
 	if err != nil {
 		return write.Result{}, err
 	}
+	preview.Plan, preview.ReviewHash = path, hash
 	if err := plan.Limits.Check(plan); err != nil {
 		preview.NotReady()
 		return write.Result{Value: preview}, err

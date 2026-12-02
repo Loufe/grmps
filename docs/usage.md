@@ -66,7 +66,7 @@ Give the assistant its own Gramps Web account with the role that fits what it sh
 
 The assistant searches, reads and edits records, evidence, media, tasks and history with the same previews, limits and verification as a terminal. It has three kinds of tool, which the app can approve separately: tools that only read, which are safe to always allow; a tool for writes that need no review hash; and a tool for deletions, merges and other writes confirmed with `--expect`, which is worth approving each time.
 
-`grmps help` lists the commands it has: not `api`, authentication, users, server settings, imports, `reconcile` or `sync`, among others. Claude Desktop uses the extension's **Folder for files** setting. Manual entries use `GRAMPS_FOLDER`. `grmps help assistant` describes file access. The assistant sees images through `media preview`.
+Claude Desktop uses the extension's **Folder for files** setting. Manual entries use `GRAMPS_FOLDER`. `grmps help assistant` describes file access and `gramps_help` lists available commands. The assistant sees images through `media preview`.
 
 ## Writing
 
@@ -182,6 +182,8 @@ grmps reconcile check plan.json && grmps reconcile apply plan.json --progress
 ```
 
 Matching proposes candidates; resolve each identity to `existing` with a reference, `create` or `omit`, reviewing dates and relatives before approving one. Boundary people must be reused or omitted. Preparation refuses to save a plan until every review is acknowledged: exact keys with `--accept-change`, conversion limits with `--accept-omission`, guarded link corrections with `--correct-link`, and competing primary facts with `primary_events` in the mapping. A bare review code accepts a whole displayed group only with `--expect` from the current preview.
+
+Through MCP, configure the file folder and use `gramps_write` to save the selection, mapping and plan in it. `import match --result record` returns the candidates; supply reviewed decisions to `import prepare --choices` as an object keyed by source reference, for example `{"person:123":{"action":"existing","ref":"I0042"}}`. Run `reconcile check` with `gramps_read`. Use `gramps_reviewed_write` to preview `reconcile apply` and pass its `review_hash` as `expect` to apply. Preview again after an interruption to review the remaining work. Whole-file import and manual upload recovery use the terminal CLI.
 
 Imports only add or preserve: existing facts, primary selections and uploaded bytes survive, differing details become evidence notes and source absence never deletes anything. Imports record `Ancestry ID` and `FamilySearch ID` attributes so later exports can reuse reviewed identities; add one during research with `people edit I0001 --familysearch-id TEST-123`.
 

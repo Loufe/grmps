@@ -19,7 +19,7 @@ import (
 var mcpCommands = []string{
 	"status", "search", "people", "families", "events", "places", "citations", "sources", "repositories", "media", "notes", "tags",
 	"tasks", "history", "audit", "dna", "maps", "names", "types", "filters", "bookmarks", "statistics", "schema", "query-schema",
-	"capabilities", "backup", "collection", "export", "report",
+	"capabilities", "backup", "collection", "import", "reconcile", "export", "report",
 }
 
 const mcpHelp = "Serves the tree to an AI assistant, such as Claude Desktop, over the Model Context Protocol on standard input and output. The app's server entry holds its configuration, as below: GRAMPS_URL, GRAMPS_USERNAME and GRAMPS_PASSWORD sign in without auth login, GRAMPS_FOLDER names the one folder whose files a tool call may read and save, and a write may change " + toolRecordChanges + " records unless GRAMPS_MAX_RECORD_CHANGES sets another limit. Each tool call runs one command in this process, so mcp takes no global flags; grmps help assistant is the orientation it sends."
