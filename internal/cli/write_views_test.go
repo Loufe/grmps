@@ -19,6 +19,9 @@ import (
 	"github.com/Loufe/grmps/internal/write/reconcile"
 )
 
+// commandText runs a command with text output, requires each fragment in its
+// view and refuses what no text view prints: a quoted handle key, which means
+// a JSON dump, and the section_status and date_native fields JSON adds.
 func commandText(t *testing.T, base, args []string, fragments ...string) string {
 	t.Helper()
 	out, diagnostic, err := execute(t, "", append(append(slices.Clone(base), "--format", "text"), args...)...)
@@ -28,6 +31,11 @@ func commandText(t *testing.T, base, args []string, fragments ...string) string 
 	for _, fragment := range fragments {
 		if !strings.Contains(out, fragment) {
 			t.Errorf("%v: missing %q in\n%s", args, fragment, out)
+		}
+	}
+	for _, native := range []string{`"handle"`, "section_status", "date_native"} {
+		if strings.Contains(out, native) {
+			t.Errorf("%v: native field or value %q in\n%s", args, native, out)
 		}
 	}
 	return out
