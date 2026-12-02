@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/Loufe/grmps/internal/identity"
+	"github.com/Loufe/grmps/internal/output"
 )
 
 type PeopleOptions struct {
@@ -204,7 +205,7 @@ type MediaView struct {
 	File       *MediaFile `json:"file,omitempty"`
 }
 
-func (s *Snapshot) Show(ctx context.Context, ref string, o ShowOptions) (any, error) {
+func (s *Snapshot) Show(ctx context.Context, ref string, o ShowOptions) (output.Text, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

@@ -144,7 +144,7 @@ func (a *app) apiCommand() *cobra.Command {
 // apiResult is a JSON value, the exact response bytes, or a mutation receipt.
 // A receipt with exact bytes returns the original response for --result record.
 type apiResult struct {
-	value   any
+	value   output.Text
 	body    []byte
 	exact   bool
 	receipt *write.Result

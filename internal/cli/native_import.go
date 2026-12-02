@@ -5,6 +5,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/job"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/native"
 	"github.com/spf13/cobra"
@@ -108,7 +109,7 @@ func (a *app) receiptCommand() *cobra.Command {
 
 // inspectReceipt reads a native operation receipt offline. raw returns the
 // complete receipt, including its reviewed plan.
-func inspectReceipt(ctx context.Context, path string, raw bool) (any, error) {
+func inspectReceipt(ctx context.Context, path string, raw bool) (output.Text, error) {
 	receipt, err := native.ReadImportReceipt(ctx, path)
 	if err != nil || raw {
 		return receipt, err

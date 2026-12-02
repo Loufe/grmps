@@ -56,7 +56,7 @@ func (a *app) reconcilePrepareCommand() *cobra.Command {
 			if err := reconcile.ValidateOperations(request.Operations); err != nil {
 				return fault.InvalidInput(err)
 			}
-			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runReconcilePrepare(ctx, client, request.Operations, options.output, a.limits)
 			})
 		},
@@ -171,7 +171,7 @@ func (a *app) reconcileCheckCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				value, conflicts, checkErr := reconcile.Check(ctx, client, plan)
 				value.Plan = args[0]
 				return value, errors.Join(append(conflicts, checkErr)...)

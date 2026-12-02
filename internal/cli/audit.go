@@ -10,6 +10,7 @@ import (
 	"github.com/Loufe/grmps/internal/audit/repair"
 	"github.com/Loufe/grmps/internal/fileinput"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
@@ -88,7 +89,7 @@ func (a *app) auditCommand() *cobra.Command {
 			if err := options.Validate(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return audit.NewReader(client).Evidence(ctx, options.AuditOptions)
 			})
 		},
@@ -199,7 +200,7 @@ func (a *app) auditAcceptCommand() *cobra.Command {
 			if err := options.Validate(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runAuditAccept(ctx, options, ids, audit.NewReader(client))
 			})
 		},

@@ -2,7 +2,6 @@ package output
 
 import (
 	"bytes"
-	"encoding/json/jsontext"
 	"errors"
 	"io"
 	"strconv"
@@ -30,7 +29,7 @@ func BenchmarkTextNestedDescription(b *testing.B) {
 			if err != nil {
 				b.Fatal(err)
 			}
-			body := jsontext.Value(`[{"name":"Example",` + strings.Repeat(`"detail":{`, depth) + `"value":"end"` + strings.Repeat(`}`, depth) + `}]`)
+			body := NativeData(`[{"name":"Example",` + strings.Repeat(`"detail":{`, depth) + `"value":"end"` + strings.Repeat(`}`, depth) + `}]`)
 			ctx := b.Context()
 			b.ReportAllocs()
 			for b.Loop() {

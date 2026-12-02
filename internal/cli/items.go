@@ -5,6 +5,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
@@ -63,7 +64,7 @@ func (a *app) itemsCommand(kind resource.Type, help itemTypeHelp) *cobra.Command
 			if _, err := resource.ItemPatch(kind, list, nil, nil); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				record, err := resource.NewLookup(client).Find(ctx, kind, args[0])
 				if err != nil {
 					return nil, err

@@ -52,7 +52,7 @@ func (a *app) historyCommand() *cobra.Command {
 				q.Set("new", "true")
 				read.transform = nil
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				page, err := readCollection(ctx, client, "transactions/history/", q, read)
 				return endpoint.HistoryPage{Page: page}, err
 			})
@@ -121,7 +121,7 @@ func (a *app) historyGet(cmd *cobra.Command, args []string) error {
 	if a.raw {
 		return a.get(cmd, path, query)
 	}
-	return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+	return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 		transaction, err := resource.ReadJSON[resource.Object](ctx, client, path, query, "invalid history transaction")
 		if err != nil {
 			return nil, err

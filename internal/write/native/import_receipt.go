@@ -156,6 +156,9 @@ type ImportReceiptView struct {
 	ReceiptStatus
 }
 
+// WriteText shows the full receipt --result record selects as data.
+func (receipt ImportReceipt) WriteText(w io.Writer) error { return output.WriteData(w, receipt) }
+
 func (view ImportReceiptView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	p.Line(nativeOperationLabel(view.Operation), view.Tree)

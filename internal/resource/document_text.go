@@ -13,6 +13,21 @@ func (o Object) WriteText(w io.Writer) error {
 	return output.WriteServer(w, map[string]any(o))
 }
 
+// Objects is a server response holding an array of records.
+type Objects []Object
+
+// WriteText presents each record's native fields.
+func (o Objects) WriteText(w io.Writer) error {
+	items := make([]any, len(o))
+	for i, record := range o {
+		items[i] = map[string]any(record)
+	}
+	return output.WriteServer(w, items)
+}
+
+// WriteText shows query results in the data layout, keeping each selected column.
+func (r QueryResult) WriteText(w io.Writer) error { return output.WriteData(w, r) }
+
 func (r RecordRef) TextLabel() string {
 	return strings.TrimSpace(r.Type + " " + r.GrampsID)
 }

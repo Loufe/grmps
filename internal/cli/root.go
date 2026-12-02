@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"encoding/json/jsontext"
 	"errors"
 	"fmt"
 	"io"
@@ -353,7 +352,7 @@ func (a *app) pageNotice(cmd *cobra.Command, header http.Header, query url.Value
 }
 
 func (a *app) output(cmd *cobra.Command, data []byte) error {
-	return a.outputValue(cmd, jsontext.Value(data))
+	return a.outputValue(cmd, output.NativeData(data))
 }
 
 // writeReport is a write's output: an error message when it failed, its outcome and the diff --result diff asks for, then the command's document under result or the failure's details under details.
@@ -367,7 +366,7 @@ type writeReport struct {
 }
 
 // outputReceipt prints a document and retains the outcome if presentation fails.
-func (a *app) outputReceipt(cmd *cobra.Command, value any, outcome *planmodel.Outcome) error {
+func (a *app) outputReceipt(cmd *cobra.Command, value output.Text, outcome *planmodel.Outcome) error {
 	if a.saved != nil && outcome != nil {
 		a.saved.outcome = outcome
 	}
@@ -390,7 +389,7 @@ func (a *app) outputReceipt(cmd *cobra.Command, value any, outcome *planmodel.Ou
 			return &outputError{Err: err}
 		}
 		unfiltered = data
-		value = jsontext.Value(data)
+		value = output.NativeData(data)
 	}
 	var err error
 	if outcome != nil && a.jq != "" {
@@ -441,7 +440,7 @@ func (a *app) incompleteNotice(cmd *cobra.Command, data []byte) {
 
 // moreText follows a read's text view with how to read past the bounds that
 // left it incomplete.
-func moreText(cmd *cobra.Command, value any) error {
+func moreText(cmd *cobra.Command, value output.Text) error {
 	if !bounded(cmd) {
 		return nil
 	}
@@ -494,13 +493,13 @@ func more(cmd *cobra.Command, data []byte) output.More {
 	return own
 }
 
-func (a *app) outputValue(cmd *cobra.Command, value any) error {
+func (a *app) outputValue(cmd *cobra.Command, value output.Text) error {
 	return a.outputReceipt(cmd, value, nil)
 }
 
 // outputPartial outputs any result retained by a workflow, even one that
 // failed, without hiding that workflow's error.
-func (a *app) outputPartial(cmd *cobra.Command, value any, err error) error {
+func (a *app) outputPartial(cmd *cobra.Command, value output.Text, err error) error {
 	if !retains(value) {
 		return err
 	}
@@ -575,7 +574,7 @@ func (a *app) outputWrite(cmd *cobra.Command, result write.Result) error {
 
 func (a *app) outputOptions(cmd *cobra.Command) output.Options {
 	options := output.Options{Pretty: a.pretty, Query: a.jq, Format: a.format, Terminal: a.terminal, JQRawOutput: a.jqRaw, ExitStatus: a.jqExit}
-	if a.raw || a.result == "diff" || cmd.Annotations["text-style"] == "data" || projectedOutput(cmd) {
+	if a.raw || a.result == "diff" || projectedOutput(cmd) {
 		options.TextStyle = output.DataText
 	}
 	return options

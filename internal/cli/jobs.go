@@ -28,7 +28,7 @@ func (a *app) serverJobCommand() *cobra.Command {
 		Example: serverJobListExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				response, err := client.Get(ctx, "tasks/", nil)
 				if err != nil {
 					return nil, err
@@ -46,7 +46,7 @@ func (a *app) serverJobCommand() *cobra.Command {
 			if err := job.ValidateID(args[0]); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				status, err := (job.Runtime{Client: client}).Get(ctx, args[0])
 				return jobObservation(status, err)
 			})
@@ -65,7 +65,7 @@ func (a *app) serverJobCommand() *cobra.Command {
 			if err := job.ValidateID(args[0]); err != nil {
 				return err
 			}
-			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				status, err := (job.Runtime{Client: client, PollInterval: limits.PollInterval}).Wait(ctx, args[0], limits.MaxWait)
 				return jobObservation(status, err)
 			})
@@ -76,7 +76,7 @@ func (a *app) serverJobCommand() *cobra.Command {
 	return cmd
 }
 
-func jobObservation(status job.Status, err error) (any, error) {
+func jobObservation(status job.Status, err error) (output.Text, error) {
 	if status.Record == nil {
 		return nil, err
 	}

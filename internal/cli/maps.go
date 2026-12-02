@@ -7,6 +7,7 @@ import (
 	"github.com/Loufe/grmps/internal/collection"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
@@ -45,7 +46,7 @@ func (a *app) mapsCommand() *cobra.Command {
 				Args:    args,
 				Long:    mapReadHelp(kind, action),
 				RunE: func(cmd *cobra.Command, args []string) error {
-					return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+					return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 						ref := ""
 						if len(args) > 0 {
 							ref = args[0]

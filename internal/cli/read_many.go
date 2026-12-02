@@ -67,7 +67,7 @@ func (a *app) getCommand(t resource.Type) *cobra.Command {
 			if err := options.Validate(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runReadMany(ctx, client, options)
 			})
 		},

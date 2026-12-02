@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/spf13/cobra"
 )
@@ -28,7 +29,7 @@ func (a *app) syncCommand() *cobra.Command {
 		Example: syncStatusExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return endpoint.SyncStatus(ctx, client)
 			})
 		},
@@ -45,7 +46,7 @@ func (a *app) syncCommand() *cobra.Command {
 			if err := endpoint.ValidateTransactionID(after); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return endpoint.SyncChanges(ctx, client, after, paging.Paging)
 			})
 		},

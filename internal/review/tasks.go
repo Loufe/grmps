@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
@@ -33,7 +34,7 @@ func newTaskSubject(kind resource.Type, record resource.Object) taskSubject {
 }
 
 // Task gets a native task and optionally includes its descriptions and their subjects.
-func Task(ctx context.Context, client *gramps.Client, ref string, show, records bool) (any, error) {
+func Task(ctx context.Context, client *gramps.Client, ref string, show, records bool) (output.Text, error) {
 	lookup := resource.NewLookup(client)
 	task, err := resource.FindTask(ctx, lookup, ref)
 	if err != nil {

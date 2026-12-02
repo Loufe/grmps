@@ -6,6 +6,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/resource/schema"
@@ -47,7 +48,7 @@ func (a *app) exportCommand() *cobra.Command {
 			if err := endpoint.ArtifactID(args[0]); err != nil {
 				return fault.InvalidInput(err)
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				profile, err := endpoint.ExporterProfile(ctx, client, args[0])
 				if err != nil {
 					return nil, err

@@ -9,6 +9,9 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
+// WriteText shows the full plan --result record selects as data.
+func (plan Reconciliation) WriteText(w io.Writer) error { return output.WriteData(w, plan) }
+
 func (o Outcome) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	o.RenderText(p, nil)

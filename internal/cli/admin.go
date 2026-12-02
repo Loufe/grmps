@@ -9,6 +9,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/resource/schema"
@@ -53,7 +54,7 @@ func (a *app) permissionsCommand() *cobra.Command {
 		Example: permissionsExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runAdminCapabilities(ctx, client)
 			})
 		},
@@ -121,7 +122,7 @@ func (a *app) adminReadCommand(kind, action string) *cobra.Command {
 			if err := options.validate(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runAdminRead(ctx, client, options)
 			})
 		},
@@ -157,7 +158,7 @@ func (o *adminReadOptions) validate() error {
 }
 
 // runAdminRead reads one redacted target, or lists every visible one.
-func runAdminRead(ctx context.Context, client *gramps.Client, options adminReadOptions) (any, error) {
+func runAdminRead(ctx context.Context, client *gramps.Client, options adminReadOptions) (output.Text, error) {
 	kind := options.kind
 	if options.action == "list" {
 		return endpoint.AdminList(ctx, client, endpoint.AdminListOptions{Kind: kind, Tree: options.tree, Role: options.role})

@@ -10,10 +10,11 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 )
 
 // MapMedia shows where one image sits on the map, or lists the images with map:bounds attributes.
-func MapMedia(ctx context.Context, client *gramps.Client, ref string, limit int) (any, error) {
+func MapMedia(ctx context.Context, client *gramps.Client, ref string, limit int) (output.Text, error) {
 	if ref != "" {
 		record, err := NewLookup(client).Find(ctx, Media, ref)
 		if err != nil {
@@ -118,7 +119,7 @@ type PlacesMap struct {
 }
 
 // MapPlaces shows one place's map point, or lists places with theirs.
-func MapPlaces(ctx context.Context, client *gramps.Client, ref string, limit int, geoJSON bool) (any, error) {
+func MapPlaces(ctx context.Context, client *gramps.Client, ref string, limit int, geoJSON bool) (output.Text, error) {
 	if ref != "" {
 		body, err := Get(ctx, client, Places, ref, url.Values{"profile": {"all"}})
 		if err != nil {

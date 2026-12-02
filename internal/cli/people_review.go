@@ -5,6 +5,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/audit"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/review"
 	"github.com/spf13/cobra"
 )
@@ -53,7 +54,7 @@ func (a *app) peopleReviewCommand() *cobra.Command {
 			if err := options.validate(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runPeopleReview(ctx, client, options)
 			})
 		},

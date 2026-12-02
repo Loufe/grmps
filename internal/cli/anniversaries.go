@@ -6,6 +6,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/write"
@@ -34,7 +35,7 @@ func (a *app) anniversariesCommand() *cobra.Command {
 			if err != nil {
 				return fault.InvalidInput(err)
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				result, err := endpoint.AnniversaryQuery(ctx, client, options, selection)
 				if err != nil {
 					return nil, err
@@ -155,7 +156,7 @@ func (a *app) calendarTokenCommand() *cobra.Command {
 		Example: calendarTokenStatusExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				active, err := endpoint.CalendarTokenStatus(ctx, client)
 				if err != nil {
 					return nil, err

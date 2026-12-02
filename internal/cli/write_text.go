@@ -40,11 +40,7 @@ func (t applyText) WriteText(w io.Writer) error {
 	return p.Err()
 }
 
-func (a *app) withApplyCommand(cmd *cobra.Command, value any) any {
-	preview, ok := value.(output.Text)
-	if !ok {
-		return value
-	}
+func (a *app) withApplyCommand(cmd *cobra.Command, value output.Text) output.Text {
 	head, ok := value.(interface{ ReviewPreview() write.PreviewHead })
 	if !ok || !head.ReviewPreview().DryRun {
 		return value
@@ -57,7 +53,7 @@ func (a *app) withApplyCommand(cmd *cobra.Command, value any) any {
 	if flags, ok := value.(interface{ ApplyFlags() []string }); ok {
 		missing = flags.ApplyFlags()
 	}
-	return applyText{preview, a.applyCommand(cmd, head.ReviewPreview().ReviewHash, missing)}
+	return applyText{value, a.applyCommand(cmd, head.ReviewPreview().ReviewHash, missing)}
 }
 
 // replayFlags snapshots the original arguments before handlers open input files.

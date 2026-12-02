@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 	"github.com/Loufe/grmps/internal/resource/research"
@@ -58,7 +59,7 @@ func (a *app) nativeTimelineCommand(kind resource.Type) *cobra.Command {
 		if err := options.Validate(kind); err != nil {
 			return err
 		}
-		return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+		return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 			return endpoint.NativeTimeline(ctx, client, kind, args[0], options)
 		})
 	}
@@ -86,7 +87,7 @@ func (a *app) placeTimelineCommand() *cobra.Command {
 			if err := view.Validate(); err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return research.PlaceTimeline(ctx, resource.NewLookup(client), view, args[0], options)
 			})
 		},

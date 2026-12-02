@@ -13,6 +13,7 @@ import (
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 )
@@ -51,7 +52,7 @@ func (a *app) filtersCommand() *cobra.Command {
 					return err
 				}
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runFilterDiscovery(ctx, client, namespace, "list", a.raw)
 			})
 		},
@@ -81,7 +82,7 @@ func (a *app) filtersCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return runFilterDiscovery(ctx, client, namespace, "rules", a.raw)
 			})
 		},
@@ -116,7 +117,7 @@ type savedFilterSummary struct {
 
 // runFilterDiscovery returns the native response for raw output, every
 // namespace's filters without a namespace, or one namespace's filters or rules.
-func runFilterDiscovery(ctx context.Context, client *gramps.Client, namespace, action string, raw bool) (any, error) {
+func runFilterDiscovery(ctx context.Context, client *gramps.Client, namespace, action string, raw bool) (output.Text, error) {
 	resp, err := client.Get(ctx, "filters/"+namespace, nil)
 	if err != nil {
 		return nil, err
@@ -173,7 +174,7 @@ func (a *app) typesCommand() *cobra.Command {
 					return err
 				}
 			}
-			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				return endpoint.DiscoverTypes(ctx, client, kind, datatype, localized)
 			})
 		},

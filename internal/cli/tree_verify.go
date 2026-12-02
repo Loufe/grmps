@@ -79,7 +79,7 @@ func (a *app) treeVerifyCommand() *cobra.Command {
 		if err := options.Selection.Validate(); err != nil {
 			return fault.InvalidInput(err)
 		}
-		return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
+		return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 			return endpoint.VerifyTree(ctx, client, options)
 		})
 	}
@@ -105,7 +105,7 @@ func (a *app) missingMediaCommand() *cobra.Command {
 		Long:    missingMediaHelp,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (any, error) {
+			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
 				result, err := resource.MissingMedia(ctx, client, paging.Paging, owners, a.raw)
 				if err != nil {
 					return nil, err

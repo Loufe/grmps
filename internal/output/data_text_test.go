@@ -2,7 +2,6 @@ package output
 
 import (
 	"bytes"
-	"encoding/json/jsontext"
 	"reflect"
 	"strings"
 	"testing"
@@ -26,11 +25,11 @@ func TestDataTextPreservesCompositeValues(t *testing.T) {
 				t.Fatal(err)
 			}
 			var buffer bytes.Buffer
-			if err := formatter.Write(t.Context(), &buffer, jsontext.Value(body)); err != nil {
+			if err := formatter.Write(t.Context(), &buffer, NativeData(body)); err != nil {
 				t.Fatal(err)
 			}
 			var before, after any
-			if jsoninput.Decode(jsontext.Value(body), &before) != nil || jsoninput.Decode(buffer.Bytes(), &after) != nil || !reflect.DeepEqual(before, after) {
+			if jsoninput.Decode([]byte(body), &before) != nil || jsoninput.Decode(buffer.Bytes(), &after) != nil || !reflect.DeepEqual(before, after) {
 				t.Fatal("text output reinterpreted selected data", body, buffer.String())
 			}
 			if len(body) > 2 && !strings.Contains(buffer.String(), "\n  ") {
@@ -52,7 +51,7 @@ func TestDataTextKeepsReadableScalarEscaping(t *testing.T) {
 				t.Fatal(err)
 			}
 			var buffer bytes.Buffer
-			if err := formatter.Write(t.Context(), &buffer, jsontext.Value(test.body)); err != nil || buffer.String() != test.want {
+			if err := formatter.Write(t.Context(), &buffer, NativeData(test.body)); err != nil || buffer.String() != test.want {
 				t.Fatal("scalar text changed", test.body, buffer.String(), err)
 			}
 		}
@@ -65,7 +64,7 @@ func TestDataTextPolicyDoesNotChangeJSONFormatting(t *testing.T) {
 		t.Fatal(err)
 	}
 	var buffer bytes.Buffer
-	if err := formatter.Write(t.Context(), &buffer, jsontext.Value(`{"status_code":422}`)); err != nil || buffer.String() != "{\"status_code\":422}\n" {
+	if err := formatter.Write(t.Context(), &buffer, NativeData(`{"status_code":422}`)); err != nil || buffer.String() != "{\"status_code\":422}\n" {
 		t.Fatal("data text policy changed explicit JSON", buffer.String(), err)
 	}
 }
