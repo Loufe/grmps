@@ -190,7 +190,8 @@ func command(line func(arguments) []string) func(call, arguments) *mcp.CallToolR
 func help(c call, a arguments) *mcp.CallToolResult {
 	out := c.run(append([]string{"help"}, a.Command...), "")
 	if len(a.Command) == 0 && out.Exit == 0 {
-		out.Stdout = slices.Concat([]byte(c.instructions+"\n\n"), out.Stdout)
+		lead := c.instructions + "\n\n"
+		out.Stdout = Capture{kept: slices.Concat([]byte(lead), out.Stdout.kept), size: len(lead) + out.Stdout.size}
 	}
 	return textResult(out)
 }

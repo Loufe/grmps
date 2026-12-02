@@ -1,14 +1,12 @@
 package cli
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
 	"github.com/Loufe/grmps/internal/connect"
 	"github.com/Loufe/grmps/internal/fault"
@@ -44,21 +42,12 @@ func (a *app) mcpCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var logMu sync.Mutex
-			run := func(ctx context.Context, class mcpserver.Class, args []string, input string) mcpserver.Output {
-				var out, diagnostics bytes.Buffer
-				err := Run(ctx, a.version, args, Streams{In: strings.NewReader(input), Out: &out, Err: &diagnostics}, toolEnvironment(a.env, class, folder))
-				// A call stopped by the client, or by its disconnecting, may not
-				// deliver its result, so a write's outcome and recovery steps
-				// also go to the server log.
-				if ctx.Err() != nil && diagnostics.Len() > 0 {
-					logMu.Lock()
-					_, _ = cmd.ErrOrStderr().Write(diagnostics.Bytes())
-					logMu.Unlock()
-				}
-				return mcpserver.Output{Stdout: out.Bytes(), Stderr: diagnostics.Bytes(), Exit: ExitCode(err)}
+			run := func(ctx context.Context, class mcpserver.Class, args []string, input string) (out mcpserver.Output) {
+				err := Run(ctx, a.version, args, Streams{In: strings.NewReader(input), Out: &out.Stdout, Err: &out.Stderr}, toolEnvironment(a.env, class, folder))
+				out.Exit = ExitCode(err)
+				return out
 			}
-			options := mcpserver.Options{Version: a.version, Instructions: assistantTopic, Run: run, ShowEvidence: showEvidence(cmd.Root())}
+			options := mcpserver.Options{Version: a.version, Instructions: assistantTopic, Run: run, ShowEvidence: showEvidence(cmd.Root()), Log: cmd.ErrOrStderr()}
 			ctx, cancel := context.WithCancel(cmd.Context())
 			defer cancel()
 			if browserSetup {
