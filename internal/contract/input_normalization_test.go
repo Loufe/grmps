@@ -63,3 +63,31 @@ func TestNativeInputNormalizationGaps(t *testing.T) {
 		})
 	}
 }
+
+// TestNativeIncompleteReplacementClearsOmittedFields documents that the
+// pinned server completes an incomplete PUT body with defaults, clearing the
+// fields it omits, which is why api PUT refuses such a body
+// (native.CheckReplacement). A failure means upstream changed the behaviour;
+// review the check and the incomplete-replacements server gap.
+func TestNativeIncompleteReplacementClearsOmittedFields(t *testing.T) {
+	requireContract(t)
+	s := startServer(t)
+	response, err := s.writer.Do(t.Context(), gramps.Request{Method: "POST", Path: "sources/", Body: []byte(`{"title":"Synthetic register","author":"Synthetic clerk"}`)})
+	var created []resource.Object
+	if err != nil || jsoninput.Decode(response.Body, &created) != nil || len(created) != 1 {
+		t.Fatal("source creation failed", err)
+	}
+	handle := created[0].Obj("new").Str("handle")
+	body := `{"handle":"` + handle + `","gramps_id":"` + created[0].Obj("new").Str("gramps_id") + `","title":"Synthetic register"}`
+	var output, diagnostics bytes.Buffer
+	args := append(append([]string{}, s.base...), "api", "PUT", "sources/"+handle, "--data", body)
+	if err := cli.Run(t.Context(), "contract-test", args, cli.Streams{In: strings.NewReader(""), Out: &output, Err: &diagnostics}, s.env); err == nil || s.stored(t, resource.Sources, handle).Str("author") != "Synthetic clerk" {
+		t.Fatal("api PUT sent a replacement missing a stored field", err, output.String())
+	}
+	if _, err := s.writer.Do(t.Context(), gramps.Request{Method: "PUT", Path: "sources/" + handle, Body: []byte(body)}); err != nil {
+		t.Fatal("pinned API no longer accepts an incomplete replacement", err)
+	}
+	if author := s.stored(t, resource.Sources, handle).Str("author"); author != "" {
+		t.Fatal("pinned API no longer clears a field the replacement omits", author)
+	}
+}
