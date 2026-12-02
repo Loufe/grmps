@@ -75,6 +75,9 @@ func assertExpandedResearchText(t *testing.T, base []string) {
 	if witness, note, clergy := strings.Index(event, "1. Witness"), strings.Index(event, "Witness participation note"), strings.Index(event, "2. Clergy"); witness < 0 || witness >= note || note >= clergy {
 		t.Errorf("participation note is missing or belongs to the wrong role:\n%s", event)
 	}
+	if identity, _, _ := strings.Cut(event, "Place hierarchy"); strings.Count(identity, "1880") != 1 {
+		t.Errorf("event date is not shown once:\n%s", identity)
+	}
 	for _, test := range []struct {
 		args []string
 		want []string

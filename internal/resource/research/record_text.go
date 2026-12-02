@@ -24,7 +24,8 @@ func (v RecordView) writeIdentity(p *output.Layout) {
 	p.Fields(output.Field("Private", privateLabel(s["private"])))
 	switch v.kind {
 	case resource.Events:
-		p.Fields(output.Field("Date", s.Str("date")), output.Field("Place", placeLabel(s["place"])))
+		// The title already holds the date.
+		p.Fields(output.Field("Place", placeLabel(s["place"])))
 	case resource.Places:
 		placeFields(p, s)
 	case resource.Citations:
