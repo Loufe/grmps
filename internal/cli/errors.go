@@ -61,7 +61,7 @@ func Run(ctx context.Context, version string, args []string, streams Streams, en
 		err = invalidCommandLine(commandErr)
 	} else if err == nil {
 		var failed *cobra.Command
-		failed, err = root.ExecuteContextC(ctx)
+		failed, err = root.ExecuteContextC(context.WithValue(ctx, runScope{}, env.Scope))
 		if err = a.finishSave(err); err != nil && commandErr != nil {
 			err = invalidCommandLine(err)
 		}

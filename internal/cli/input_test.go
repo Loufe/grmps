@@ -165,7 +165,7 @@ func TestReadInputPreservesBytesAndSuccessfulInputOwnership(t *testing.T) {
 	}
 	for _, value := range []string{payload, "@" + path, "@-"} {
 		input := &closeTrackedInput{Reader: strings.NewReader(payload)}
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(context.WithValue(context.Background(), runScope{}, Scope{}))
 		cmd := &cobra.Command{}
 		cmd.SetContext(ctx)
 		cmd.SetIn(input)
