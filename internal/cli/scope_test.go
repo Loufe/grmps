@@ -113,9 +113,9 @@ func TestScopeRemoteNamesNoLocalFile(t *testing.T) {
 		{[]string{"--max-record-changes", "0", "notes", "create", "--text", "Synthetic note"}, "--max-record-changes cannot be set here"},
 		{[]string{"people", "review", "I0001", "--accepted", refs}, "--accepted names a local file"},
 		{[]string{"media", "download", "O0001", "--output", saved}, "--output names a local file"},
-		{[]string{"media", "upload", refs}, `unknown command "upload"`},
-		{[]string{"receipt", "show", refs}, `unknown command "receipt"`},
-		{[]string{"bookmarks", "export", "--output", saved}, `unknown command "export"`},
+		{[]string{"media", "upload", refs}, "requires access to local files"},
+		{[]string{"receipt", "show", refs}, "requires access to local files"},
+		{[]string{"bookmarks", "export", "--output", saved}, "requires access to local files"},
 	} {
 		out, _, err := executeScoped(t, remote, "", tc.args...)
 		if err == nil || out != "" || !strings.Contains(err.Error(), tc.want) {

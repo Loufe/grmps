@@ -30,6 +30,8 @@ type Scope struct {
 	// Folder is the one directory whose files a remote caller may name, as an
 	// absolute path with its links resolved. Without it the caller names none.
 	Folder string
+	// browserSetup is available through the bundled plugin's setup tool.
+	browserSetup bool
 }
 
 // WriteScope is how far a run may change the tree.
@@ -111,6 +113,10 @@ func savedArgument(cmd *cobra.Command, complete cobra.CompletionFunc) *cobra.Com
 // terminalAnnotation marks a command no remote run has.
 const terminalAnnotation = "grmps-terminal"
 
+// missingFolderAnnotation keeps a disabled command recognizable by name while
+// leaving it out of the command list.
+const missingFolderAnnotation = "grmps-missing-folder"
+
 // terminalOnly keeps cmd from every remote run.
 func terminalOnly(cmd *cobra.Command) *cobra.Command {
 	if cmd.Annotations == nil {
@@ -135,24 +141,39 @@ func restrict(root *cobra.Command, scope Scope) {
 		}
 	}
 	if scope.Remote {
-		removeUnusable(root, scope.Folder != "")
+		restrictRemote(root, scope)
 	}
 }
 
-// removeUnusable removes the terminal-only commands, those that require a
-// fixed flag and, without a folder, those that cannot run without a local path.
-func removeUnusable(group *cobra.Command, folder bool) {
+// restrictRemote removes commands whose permissions cannot be granted here and
+// marks commands that can run after the user configures a folder.
+func restrictRemote(group *cobra.Command, scope Scope) {
 	for _, cmd := range group.Commands() {
 		_, path := cmd.Annotations[pathArgumentAnnotation]
-		if cmd.Annotations[terminalAnnotation] == "true" || requiresFlag(cmd, fixedAnnotation) || !folder && (path || requiresFlag(cmd, pathAnnotation)) {
+		if cmd.Annotations[terminalAnnotation] == "true" || requiresFlag(cmd, fixedAnnotation) {
 			group.RemoveCommand(cmd)
-		} else if cmd.HasSubCommands() {
-			removeUnusable(cmd, folder)
-			if !cmd.HasSubCommands() && !cmd.Runnable() {
-				group.RemoveCommand(cmd)
+			continue
+		}
+		hadChildren := cmd.HasSubCommands()
+		restrictRemote(cmd, scope)
+		switch {
+		case hadChildren && !cmd.HasSubCommands() && !cmd.Runnable():
+			group.RemoveCommand(cmd)
+		case scope.Folder == "" && (path || requiresFlag(cmd, pathAnnotation) || hadChildren && !cmd.Runnable() && !cmd.HasAvailableSubCommands()):
+			cmd.Hidden = true
+			if cmd.Annotations == nil {
+				cmd.Annotations = map[string]string{}
 			}
+			cmd.Annotations[missingFolderAnnotation] = scope.folderAdvice()
 		}
 	}
+}
+
+func (s Scope) folderAdvice() string {
+	if s.browserSetup {
+		return "open Gramps Web → Set up in Codex, or request the browser link with gramps_setup, and fill in Folder for files"
+	}
+	return "set Folder for files in the Gramps extension settings, or set GRAMPS_FOLDER in the MCP server configuration, then reconnect"
 }
 
 // requiresFlag reports whether cmd requires a flag marked with annotation
@@ -253,7 +274,7 @@ func (s Scope) inFolder(name, path, advice string) (string, error) {
 		return "", fault.InvalidInput(fmt.Errorf("%s names no path", name))
 	}
 	if s.Folder == "" {
-		return "", fault.InvalidInput(fmt.Errorf("%s names a local file, which this caller cannot reach until the user sets a folder for grmps (GRAMPS_FOLDER)%s", name, advice))
+		return "", fault.InvalidInput(fmt.Errorf("%s names a local file, which this caller cannot reach until the user sets a folder for grmps: %s%s", name, s.folderAdvice(), advice))
 	}
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(s.Folder, path)

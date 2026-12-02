@@ -55,7 +55,7 @@ func Run(ctx context.Context, version string, args []string, streams Streams, en
 	if streams.Err != nil {
 		root.SetErr(streams.Err)
 	}
-	err := unknownSubcommand(command, rest)
+	err := commandLookupError(command, rest)
 	if err == nil && commandErr != nil && env.Scope.fixedTree() {
 		err = invalidCommandLine(commandErr)
 	} else if err == nil {

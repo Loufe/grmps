@@ -77,7 +77,7 @@ func configureHelp(root *cobra.Command, brief bool) {
 		if err != nil {
 			return invalidCommandLine(err)
 		}
-		if err := unknownSubcommand(target, rest); err != nil {
+		if err := commandLookupError(target, rest); err != nil {
 			return err
 		}
 		target.InitDefaultHelpFlag()
