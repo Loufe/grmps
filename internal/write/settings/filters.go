@@ -303,7 +303,8 @@ func savedFilterWrite(input SavedFilterInput) write.Reviewed[SavedFilterPlan] {
 	}
 }
 
-// applySavedFilter verifies the whole expected catalog.
+// applySavedFilter verifies the whole expected catalog, since saved-filter
+// writes return only a message (server gap: responses without stored state).
 func applySavedFilter(ctx context.Context, session *write.Session, plan SavedFilterPlan) (write.Result, error) {
 	client := session.Client()
 	if len(plan.Blockers) > 0 {

@@ -16,7 +16,8 @@ type EventSort struct {
 }
 
 // SortEvents reorders the owner's complete event references in one typed
-// update; primary birth and death indexes follow their references. A person
+// update, as no endpoint sorts them (server gap: missing operations); primary
+// birth and death indexes follow their references. A person
 // sort the server would answer by selecting different vital events is refused
 // by the person write guard, already in the dry run.
 func (runtime Runtime) SortEvents(ctx context.Context, options EventSort) (MutationResult, error) {

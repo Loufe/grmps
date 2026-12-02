@@ -418,8 +418,10 @@ func adminWrite(input AdminInput, reviewKey []byte) write.Reviewed[AdminPlan] {
 	}
 }
 
-// applyAdmin sends the reviewed administrative change; the raw password of a
-// new user is added only here.
+// applyAdmin sends the reviewed administrative change, then reads the target
+// back, since these writes return an empty body or an echo of their arguments
+// (server gap: responses without stored state); the raw password of a new
+// user is added only here.
 func applyAdmin(ctx context.Context, session *write.Session, plan AdminPlan, input AdminInput) (write.Result, error) {
 	client := session.Client()
 	value := &adminValue{adminTarget: adminTarget{plan.Kind, plan.Target}, Record: endpoint.AdminRedact(plan.Kind, plan.Target, plan.After)}

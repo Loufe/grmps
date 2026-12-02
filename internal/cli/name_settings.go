@@ -192,6 +192,8 @@ func (a *app) nameGroupEditCommand(action string) *cobra.Command {
 		Annotations: map[string]string{"write": "true"},
 		Long:        nameGroupEditHelp,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// No endpoint removes a mapping, so reset maps the surname to
+			// itself (server gap: missing operations).
 			options.Surname, options.Group = args[0], args[0]
 			if action == "set" {
 				options.Group = args[1]
