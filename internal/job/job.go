@@ -16,6 +16,7 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/observe"
+	"github.com/Loufe/grmps/internal/output"
 )
 
 // State is a native Celery task state.
@@ -129,7 +130,7 @@ func (r Runtime) Wait(ctx context.Context, id string, limit time.Duration) (Stat
 				err = fmt.Errorf("%w; the last status poll failed: %w", err, failed)
 			}
 		}
-		return fmt.Errorf("waiting for job %s stopped; check later with server-job get %s: %w", id, id, err)
+		return fmt.Errorf("waiting for job %s stopped; check later with %s: %w", id, output.Command("server-job get", nil, id), err)
 	}
 	for {
 		status, err := r.Get(ctx, id)

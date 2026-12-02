@@ -52,7 +52,7 @@ type app struct {
 	terminal          bool
 	formatter         *output.Formatter
 	commandArgs       []string
-	applyFlags        []string
+	applyFlags        []output.Flag
 	errorFormat       string
 	verbose, progress bool
 	reporter          *diagnostics

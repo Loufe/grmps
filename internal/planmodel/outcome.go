@@ -23,18 +23,11 @@ type RecordEffect struct {
 // merely planned or rejected. Verified means every affected change was
 // established.
 type Outcome struct {
-	Outcome      Status       `json:"outcome"`
-	Affected     []Record     `json:"affected"`
-	Verified     bool         `json:"verified"`
-	Recovery     []string     `json:"recovery,omitempty"`
-	DiffComplete *bool        `json:"diff_complete,omitempty"`
-	RecoveryText RecoveryText `json:"-"`
-}
-
-// RecoveryText gives one instruction a shell-safe text version while keeping
-// the wording of the saved JSON receipt.
-type RecoveryText struct {
-	Instruction, Display string
+	Outcome      Status   `json:"outcome"`
+	Affected     []Record `json:"affected"`
+	Verified     bool     `json:"verified"`
+	Recovery     []string `json:"recovery,omitempty"`
+	DiffComplete *bool    `json:"diff_complete,omitempty"`
 }
 
 // Status is a write's or affected record's execution outcome.

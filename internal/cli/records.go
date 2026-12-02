@@ -13,6 +13,7 @@ import (
 	"github.com/Loufe/grmps/internal/audit"
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/schema"
 
@@ -305,7 +306,7 @@ func (a *app) recordListCommand(t resource.Type) *cobra.Command {
 				// The server answers a rule its namespace lacks with a bare 404
 				// (pinned gramps-web-api api/resources/filters.py:491-493; see
 				// the misleading-refusals server gap).
-				return fmt.Errorf("%w (a --filter-rules rule may be unavailable for its namespace; inspect filters rules %s)", err, name)
+				return fmt.Errorf("%w (a --filter-rules rule may be unavailable for its namespace; inspect with %s)", err, output.Command("filters rules", nil, name))
 			}
 			return err
 		},

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 )
 
 type NativeOptions struct {
@@ -86,7 +87,7 @@ func NativeOperation(ctx context.Context, client *gramps.Client, send Send, path
 	}
 	if parsed.Result == nil && !emptySuccess {
 		if result.JobID != "" {
-			return result, errors.New("native job completed without a result; inspect server-job get " + result.JobID)
+			return result, errors.New("native job completed without a result; inspect with " + output.Command("server-job get", nil, result.JobID))
 		}
 		return result, errors.New("native operation completed without a result; inspect native jobs before repeating")
 	}

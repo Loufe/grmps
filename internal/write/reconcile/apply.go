@@ -8,6 +8,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/observe"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/endpoint"
@@ -312,7 +313,7 @@ func (initial invocationStart) outcome(plan planmodel.Reconciliation, path strin
 	outcome = outcome.Add(parts...)
 	if err != nil {
 		outcome = outcome.Failed()
-		resume := "Resume reconcile apply with the same plan file " + path
+		resume := "Resume with " + output.Command("reconcile apply", nil, path)
 		if plan.MergesCompleted < len(plan.Merges) && plan.Merges[plan.MergesCompleted].Pending != nil {
 			outcome.Recovery = append(outcome.Recovery, resume+" to verify the pending merge")
 		} else {

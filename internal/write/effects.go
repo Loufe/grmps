@@ -6,6 +6,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -69,7 +70,7 @@ func resolveLostWrite(ctx context.Context, client *gramps.Client, step Step, cau
 	handle := step.After.Str("handle")
 	cause = fmt.Errorf("%s %s/%s: %w", step.action(), step.Type.Name, handle, cause)
 	unknown := func(err error) error {
-		return uncertain(fmt.Errorf("%w; inspect %s get %s and history list before retrying", err, step.Type.Name, handle), step.After)
+		return uncertain(fmt.Errorf("%w; inspect with %s and history list before retrying", err, output.Command(step.Type.Name+" get", nil, handle)), step.After)
 	}
 	var current resource.Object
 	err := ResolveLost(ctx, cause, unknown, func(ctx context.Context) (bool, bool, error) {

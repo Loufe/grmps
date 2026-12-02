@@ -3,7 +3,6 @@ package job
 import (
 	"encoding/json"
 	"io"
-	"strings"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/output"
@@ -43,11 +42,7 @@ func renderFollow(p *output.Layout, id string) {
 
 // WaitCommand returns a copyable command for observing an existing job.
 func WaitCommand(id string) string {
-	arg := output.ShellWord(id)
-	if strings.HasPrefix(id, "-") {
-		arg = "-- " + arg
-	}
-	return "grmps server-job wait " + arg
+	return output.Command("server-job wait", nil, id)
 }
 
 func (r DownloadReport) WriteText(w io.Writer) error {

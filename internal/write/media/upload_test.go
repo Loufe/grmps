@@ -84,7 +84,7 @@ func TestMediaIncompleteStagesAndResume(t *testing.T) {
 			runtime := write.NewRuntime(writer, lockPath)
 			options := UploadOptions{File: file, Title: "Scan", To: []string{"person:I1"}}
 			failed, err := Upload(context.Background(), runtime, options)
-			if err == nil || !strings.Contains(err.Error(), "--resume media-1") {
+			if err == nil || !strings.Contains(err.Error(), "--resume=media-1") {
 				t.Fatalf("stage recovery missing: %v", err)
 			}
 			if stage == "attachment" {

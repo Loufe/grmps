@@ -208,7 +208,7 @@ func TestMediaArchiveWithoutFileNameKeepsJobID(t *testing.T) {
 	defer srv.Close()
 	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
 	ready, err := prepareMediaArchive(t.Context(), client, time.Second)
-	if ready != nil || err == nil || !strings.Contains(err.Error(), "file name; inspect server-job get t1") {
+	if ready != nil || err == nil || !strings.Contains(err.Error(), "file name; inspect with grmps server-job get t1") {
 		t.Fatalf("unusable archive result lost its job ID: ready=%v, err=%v", ready, err)
 	}
 }

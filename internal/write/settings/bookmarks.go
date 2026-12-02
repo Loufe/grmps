@@ -159,7 +159,7 @@ func applyBookmark(ctx context.Context, session *write.Session, plan BookmarkPla
 		Affected: []planmodel.Record{{Type: "bookmark", Handle: handle, Outcome: status}},
 		Value:    value,
 		Diff:     []planmodel.RecordDiff{{RecordRef: resource.RecordRef{Type: "bookmark", Handle: handle}, Changes: resource.Changes(plan.Before, plan.After)}},
-		Recovery: "Inspect bookmarks list " + plan.Namespace + " before retrying; the native record itself was not changed.",
+		Recovery: "Inspect with " + output.Command("bookmarks list", nil, plan.Namespace) + " before retrying; the native record itself was not changed.",
 		Details:  settingIntent{Namespace: plan.Namespace, Handle: plan.Handle, Intended: plan.After[plan.Namespace]},
 	})
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/job"
 	"github.com/Loufe/grmps/internal/observe"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
@@ -537,7 +538,7 @@ func prepareMediaArchive(ctx context.Context, client *gramps.Client, limit time.
 		err = errors.New("the server did not report the media archive's file name")
 	}
 	if err != nil && operation.JobID != "" {
-		err = fmt.Errorf("%w; inspect server-job get %s", err, operation.JobID)
+		err = fmt.Errorf("%w; inspect with %s", err, output.Command("server-job get", nil, operation.JobID))
 	}
 	if err != nil {
 		return nil, err

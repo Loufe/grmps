@@ -133,7 +133,7 @@ func failedExecution(steps []Step, execution Execution, failed int, err error) (
 		result = result.Add(planmodel.Single(receipt))
 	}
 	for _, step := range steps[failed:] {
-		result.Recovery = append(result.Recovery, "Inspect "+step.Type.Name+" get "+step.After.Str("handle")+" before retrying")
+		result.Recovery = append(result.Recovery, "Inspect with "+output.Command(step.Type.Name+" get", nil, step.After.Str("handle"))+" before retrying")
 	}
 	result.Recovery = append(result.Recovery, "Inspect history list for related effects; no mutation is automatically retried")
 	cause := err

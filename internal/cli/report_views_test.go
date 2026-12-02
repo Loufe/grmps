@@ -191,7 +191,7 @@ func TestImportPreparationDocumentViews(t *testing.T) {
 	mapping := filepath.Join(t.TempDir(), "mapping.json")
 	commandText(t, base, []string{"import", "match", branch, "--create-unmatched", "--output", mapping}, "Mapping decisions", "Unresolved records (0)", "create", mapping)
 	commandText(t, base, []string{"import", "prepare", branch, "--mapping", mapping, "--dry-run"},
-		"Dry run", "Review hash", "Record steps", "grmps import prepare", "--output", "--expect ")
+		"Dry run", "Review hash", "Record steps", "grmps import prepare", "--output=OUTPUT_FILE", "--expect=")
 	plan := filepath.Join(t.TempDir(), "plan.json")
 	commandText(t, base, []string{"import", "prepare", branch, "--mapping", mapping, "--output", plan},
 		"Reconciliation plan "+plan, "Source format", "Baseline records", "Planned steps")
