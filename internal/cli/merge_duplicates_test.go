@@ -266,7 +266,7 @@ func TestSourceAndNoteDuplicateMergesUseTheirAuditIdentity(t *testing.T) {
 		t.Fatal("boilerplate note was grouped", short)
 	}
 	notes := executeImport(t, base, "notes", "merge-duplicates", "--group", "N3,N1", "--dry-run")
-	if notes["can_apply"] != false || fmt.Sprint(notes["discarded_fields"]) != "[text]" || resource.List(notes["groups"])[0].Obj("survivor").Str("type") != "Transcript" {
+	if notes["can_apply"] != false || fmt.Sprint(notes["discarded_fields"]) != "[text]" || resource.List(notes["groups"])[0].Obj("survivor").Str("type") != "Transcript" || resource.List(notes["groups"])[0].Obj("survivor").Obj("text").Str("string") == "" {
 		t.Fatal("normalized note text was not reviewed as a discard", notes)
 	}
 	notes = executeImport(t, base, "notes", "merge-duplicates", "--group", "N3,N1", "--accept-discard", "text", "--dry-run")
