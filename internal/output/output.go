@@ -113,9 +113,6 @@ type NativeDocument struct {
 func (d NativeDocument) WriteText(w io.Writer) error { return d.View.WriteText(w) }
 
 func (f *Formatter) Write(ctx context.Context, writer io.Writer, value Text) error {
-	if value == nil {
-		value = NativeData("null")
-	}
 	if f.UsesText() {
 		return value.WriteText(writer)
 	}
