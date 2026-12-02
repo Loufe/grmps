@@ -17,14 +17,10 @@ jobs:
     with:
       full: true
 
-  release:
+  build:
     needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
     env:
       RELEASE_TAG: ${{ github.ref_name }}
     steps:
@@ -32,40 +28,46 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # A full-depth checkout fetches every branch, including origin/main.
+      - name: Require the tagged commit on main
+        run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: Build standalone archives
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          # Keep in step with GORELEASER in the Makefile.
-          version: v2.18.3
-          args: release --clean
-      - name: Pack the Claude and Codex desktop bundles
-        run: make bundle
+          # Build release assets without restoring caches other runs wrote.
+          cache: false
+      - name: Build standalone archives and desktop bundles
+        run: make dist DIST_FLAGS=
       - name: Verify archives, desktop bundles and the packaged command
-        shell: bash
-        run: |
-          cd dist
-          sha256sum --check checksums.txt
-          tar -xzf "grmps_${RELEASE_TAG}_linux_amd64.tar.gz" -C "$RUNNER_TEMP"
-          test "$("$RUNNER_TEMP/grmps/grmps" --version)" = "grmps version $RELEASE_TAG"
-          "$RUNNER_TEMP/grmps/grmps" audit rules
-          unzip -q "grmps_${RELEASE_TAG}.mcpb" -d "$RUNNER_TEMP/mcpb"
-          test "$(jq -r .version "$RUNNER_TEMP/mcpb/manifest.json")" = "${RELEASE_TAG#v}"
-          test -x "$RUNNER_TEMP/mcpb/server/grmps"
-          test -f "$RUNNER_TEMP/mcpb/server/grmps.exe"
-          codex_bundle="$RUNNER_TEMP/codex-bundle"
-          unzip -q "grmps_${RELEASE_TAG}_codex_windows_amd64.zip" -d "$codex_bundle"
-          manifest="$codex_bundle/.codex-plugin/plugin.json"
-          jq -e 'all(.author.name, (.interface | .displayName, .shortDescription, .longDescription, .developerName, .category); type == "string" and test("\\S")) and (.interface.capabilities | type == "array")' "$manifest" > /dev/null
-          test "$(jq -r .version "$manifest")" = "${RELEASE_TAG#v}"
-          test -f "$codex_bundle/$(jq -r .mcpServers "$manifest")"
-          test -f "$codex_bundle/$(jq -r .onboardingSkill "$manifest")"
-          test -s "$codex_bundle/$(jq -er .interface.composerIcon "$manifest")"
-          test -s "$codex_bundle/$(jq -er .interface.logo "$manifest")"
-          test -s "$codex_bundle/bin/grmps-codex.exe"
-          unzip -p "grmps_${RELEASE_TAG}_windows_amd64.zip" grmps/grmps.exe | cmp "$codex_bundle/bin/grmps.exe" -
+        run: scripts/check-dist.sh dist "$RELEASE_TAG"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.mcpb
+            dist/checksums.txt
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: dist
+      - name: Verify the downloaded assets
+        working-directory: dist
+        run: sha256sum --check --strict checksums.txt
       - name: Attest release archives and desktop bundles
         if: ${{ github.event.repository.private == false }}
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

@@ -63,6 +63,27 @@ jobs:
             test -s "$RUNNER_TEMP/grmps-$shell"
           done
 
+  dist:
+    name: Release packaging (snapshot)
+    # The release workflow builds and checks the tagged archives itself.
+    if: ${{ !inputs.full }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # The Makefile pins the GoReleaser this job builds.
+          cache-dependency-path: |
+            go.mod
+            go.sum
+            Makefile
+      - run: make dist
+      - run: scripts/check-dist.sh dist
+
   native-contracts:
     name: Native contracts (ordinary and queued)
     runs-on: ubuntu-24.04

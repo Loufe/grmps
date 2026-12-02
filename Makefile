@@ -2,8 +2,10 @@ GO ?= go
 VERSION ?= $(or $(shell git describe --tags --always --dirty 2>/dev/null),dev)
 # Without -trimpath the build cache keys include the checkout path, so every worktree fills the cache with its own copy.
 export GOFLAGS := -trimpath $(GOFLAGS)
-# Keep in step with the goreleaser-action version in .github/workflows/release.yml.
+# The only GoReleaser pin: the release workflow runs make dist too.
 GORELEASER ?= $(GO) run github.com/goreleaser/goreleaser/v2@v2.18.3
+# The release workflow clears this to build the tagged version.
+DIST_FLAGS ?= --snapshot
 # golangci-lint is pinned in its own module so its dependencies stay out of the main module.
 GOLANGCI_LINT ?= $(GO) tool -modfile=tools/go.mod golangci-lint
 # Each native contract owns API containers; budget tests independently of CPU count.
@@ -16,12 +18,11 @@ build:
 	$(GO) build -buildvcs=false -trimpath -ldflags="-X main.version=$(VERSION)" -o bin/grmps ./cmd/grmps
 
 dist:
-	$(GORELEASER) release --snapshot --clean
+	$(GORELEASER) release $(DIST_FLAGS) --clean
 	$(MAKE) bundle
 
 # Packs the desktop bundles from the release binaries and adds them to dist/checksums.txt.
 bundle:
-	GOOS=windows GOARCH=amd64 CGO_ENABLED=0 $(GO) build -buildvcs=false -o dist/grmps-codex.exe ./cmd/grmps-codex
 	python3 scripts/desktop-bundles.py dist
 
 test:
