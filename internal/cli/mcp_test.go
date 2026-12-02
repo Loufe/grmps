@@ -140,22 +140,13 @@ func TestMCPBrowserSetupSavesNamedSession(t *testing.T) {
 	if _, failed := callTool(t, session, "gramps_read", map[string]any{"args": []string{"status"}}); !failed {
 		t.Fatal("a connection should require sign-in")
 	}
-	result, failed := callTool(t, session, "gramps_setup", nil)
-	_, link, found := strings.Cut(result, "\n")
-	if failed || !found {
-		t.Fatalf("setup failed: %s", result)
-	}
-	parsed, err := url.Parse(link)
-	if err != nil || parsed.Hostname() != "127.0.0.1" || parsed.Scheme != "http" || parsed.Path == "/" {
-		t.Fatal("setup must return a private loopback link")
-	}
-	if repeated, failed := callTool(t, session, "gramps_setup", nil); failed || repeated != result {
+	link, origin := browserSetupLink(t, session)
+	if repeated, _ := browserSetupLink(t, session); repeated != link {
 		t.Fatal("a pending sign-in link should be reused")
 	}
 
 	client := &http.Client{Timeout: 10 * time.Second}
 	form := url.Values{"server": {fake.URL}, "username": {user}, "password": {password}}
-	origin := "http://" + parsed.Host
 	page := browserResponse(t, client, http.MethodGet, link, "", "")
 	if page.status != http.StatusOK || !strings.Contains(page.body, `type="password"`) {
 		t.Fatal("missing browser sign-in form")
@@ -165,6 +156,7 @@ func TestMCPBrowserSetupSavesNamedSession(t *testing.T) {
 		want         int
 	}{
 		{origin + "/wrong-path", origin, http.StatusNotFound},
+		{strings.Replace(link, "127.0.0.1", "localhost", 1), origin, http.StatusNotFound},
 		{link, "https://other.example.com", http.StatusForbidden},
 	} {
 		if response := browserResponse(t, client, http.MethodPost, request.link, request.origin, form.Encode()); response.status != request.want {
@@ -173,7 +165,7 @@ func TestMCPBrowserSetupSavesNamedSession(t *testing.T) {
 	}
 	form.Set("password", "incorrect-password")
 	page = browserResponse(t, client, http.MethodPost, link, origin, form.Encode())
-	if page.status != http.StatusBadRequest || !strings.Contains(page.body, `role="alert"`) || strings.Contains(page.body, "incorrect-password") {
+	if page.status != http.StatusBadRequest || !strings.Contains(page.body, `<p role="alert">`) || strings.Contains(page.body, "incorrect-password") {
 		t.Fatal("a failed sign-in should show an error without echoing the password")
 	}
 	form.Set("password", password)
@@ -181,14 +173,47 @@ func TestMCPBrowserSetupSavesNamedSession(t *testing.T) {
 	if page.status != http.StatusOK || !strings.Contains(page.body, "Connected.") || strings.Contains(page.body, password) {
 		t.Fatal("browser sign-in did not complete")
 	}
-	newResult, failed := callTool(t, session, "gramps_setup", nil)
-	if failed || newResult == result {
+	if next, _ := browserSetupLink(t, session); next == link {
 		t.Fatal("a completed sign-in link should not be reused")
 	}
 	text, failed := callTool(t, session, "gramps_read", map[string]any{"args": []string{"status"}})
 	if failed || !strings.Contains(text, "Fake tree") {
 		t.Fatalf("MCP could not reuse the saved session: %s", text)
 	}
+}
+
+func TestMCPBrowserSetupConfirmsPlainHTTPRemoteAddress(t *testing.T) {
+	t.Parallel()
+	_, session, _ := serveMCPWithArgs(t, []string{"mcp", "--browser-setup"}, "GRAMPS_ACCOUNT=codex", "GRAMPS_ACCOUNT_LOCKED=1")
+	link, origin := browserSetupLink(t, session)
+	client := &http.Client{Timeout: 10 * time.Second}
+	// 0.0.0.0 is not loopback, so it warns, yet a sign-in there fails at
+	// once without leaving this computer.
+	const remote, password = "http://0.0.0.0:1", "local-test-password"
+	form := url.Values{"server": {remote}, "username": {"Test Assistant"}, "password": {password}}
+	page := browserResponse(t, client, http.MethodPost, link, origin, form.Encode())
+	if page.status != http.StatusBadRequest || !strings.Contains(page.body, "without encryption to 0.0.0.0:1") || strings.Count(page.body, `<p role="alert">`) != 1 ||
+		!strings.Contains(page.body, `value="`+remote+`"`) || strings.Contains(page.body, " checked") || strings.Contains(page.body, password) {
+		t.Fatal("a plain HTTP address should warn and await confirmation before sending the password")
+	}
+	form.Set("insecure", remote)
+	page = browserResponse(t, client, http.MethodPost, link, origin, form.Encode())
+	if page.status != http.StatusBadRequest || strings.Count(page.body, `<p role="alert">`) != 2 || !strings.Contains(page.body, " checked") {
+		t.Fatal("a confirmed plain HTTP address should be tried")
+	}
+}
+
+// browserSetupLink asks for the browser sign-in link, which must be private
+// to this computer, and returns it with its origin.
+func browserSetupLink(t *testing.T, session *mcp.ClientSession) (link, origin string) {
+	t.Helper()
+	result, failed := callTool(t, session, "gramps_setup", nil)
+	_, link, found := strings.Cut(result, "\n")
+	parsed, err := url.Parse(link)
+	if failed || !found || err != nil || parsed.Hostname() != "127.0.0.1" || parsed.Scheme != "http" || parsed.Path == "/" {
+		t.Fatalf("setup must return a private loopback link: %s", result)
+	}
+	return link, "http://" + parsed.Host
 }
 
 type signInResponse struct {

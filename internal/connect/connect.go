@@ -590,19 +590,30 @@ func (l *Login) adopt(ctx context.Context, server, username string, tokens gramp
 // WarnInsecureLogin warns on out before a password is sent over plain HTTP
 // to a server other than this computer.
 func WarnInsecureLogin(out io.Writer, server string) error {
+	warning := InsecureLogin(server)
+	if warning == "" {
+		return nil
+	}
+	_, err := fmt.Fprintf(out, "Warning: %s\n", warning)
+	return err
+}
+
+// InsecureLogin returns the warning for a sign-in that would send a password
+// over plain HTTP to a server other than this computer, or "" when there is
+// none.
+func InsecureLogin(server string) string {
 	target, err := url.Parse(server)
 	if err != nil || target.Scheme != "http" {
-		return nil
+		return ""
 	}
 	host := target.Hostname()
 	if strings.EqualFold(strings.TrimSuffix(host, "."), "localhost") {
-		return nil
+		return ""
 	}
 	if address := net.ParseIP(host); address != nil && address.IsLoopback() {
-		return nil
+		return ""
 	}
-	_, err = fmt.Fprintf(out, "Warning: HTTP sends your password without encryption to %s. Use HTTPS for remote servers.\n", target.Host)
-	return err
+	return fmt.Sprintf("HTTP sends your password without encryption to %s. Use HTTPS for remote servers.", target.Host)
 }
 
 // reload adopts the login saved for the same server, user and tree.
