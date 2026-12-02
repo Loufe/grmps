@@ -58,16 +58,19 @@ func (b *browserSetup) savedFolder(ctx context.Context) (string, error) {
 
 // Read the saved setting for each tool call so a new choice or revocation
 // takes effect on active connections. A moved folder grants no new access.
-func (b *browserSetup) currentFolder(ctx context.Context) string {
+func (b *browserSetup) currentFolder(ctx context.Context) (string, error) {
 	named, err := b.savedFolder(ctx)
 	if err != nil {
-		return ""
+		return "", err
 	}
 	folder, err := checkToolFolder(b.options, named, browserFolderLabel)
-	if err != nil || folder != named {
-		return ""
+	if err != nil {
+		return "", err
 	}
-	return folder
+	if folder != named {
+		return "", errors.New("the saved path now resolves to a different folder")
+	}
+	return folder, nil
 }
 
 func (b *browserSetup) open(ctx context.Context) (string, error) {
