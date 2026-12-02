@@ -54,7 +54,7 @@ func TestHistoryListLimitKeepsTheTotal(t *testing.T) {
 		}
 	}
 	out, diagnostics, err := execute(t, "", append(base, "history", "list", "--limit", "2", "--jq", "[.count, .total]")...)
-	if err != nil || out != "[2,3]\n" || server.LatestTransaction() == "" || !strings.Contains(diagnostics, "The unfiltered result reports complete: false, which --jq may hide. --all or a larger --limit reads the rest.") {
+	if err != nil || out != "[2,3]\n" || server.LatestTransaction() == "" || !strings.Contains(diagnostics, "The unfiltered result reports complete: false, which --jq may hide. Read more with a larger --limit, --all or --page 2.") {
 		t.Fatal("history list limit or its incomplete notice", out, diagnostics, err)
 	}
 	if _, diagnostics, err = execute(t, "", append(base, "history", "list", "--all", "--jq", ".count")...); err != nil || diagnostics != "" {

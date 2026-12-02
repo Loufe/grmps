@@ -45,6 +45,7 @@ func (a *app) gazetteerCommand() *cobra.Command {
 	search.Flags().StringVar(&opts.Province, "province", "", "Province or territory abbreviation (e.g. ON) or CGNDB code (e.g. 35)")
 	search.Flags().StringVar(&opts.Type, "type", "", "CGNDB concise feature type code, e.g. CITY, TOWN or VILG")
 	intRangeFlag(search.Flags(), &opts.Limit, "limit", opts.Limit, 1, gazetteer.MaxLimit, fmt.Sprintf("must be between 1 and %d", gazetteer.MaxLimit), fmt.Sprintf("Maximum candidates (1 to %d); complete is false when more may exist", gazetteer.MaxLimit))
+	boundFlag(search, "limit", "complete")
 	get := &cobra.Command{
 		Use:     "get FEATURE_ID",
 		Short:   "Fetch one Canadian Geographical Names Database record",

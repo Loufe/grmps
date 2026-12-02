@@ -46,7 +46,7 @@ func (r Report) WriteText(w io.Writer) error {
 		})
 	}
 	if r.Records != nil && r.Count < r.Total {
-		p.Linef("Showing %d of %d findings. Increase --limit or use --limit 0.", r.Count, r.Total)
+		p.Linef("Showing %d of %d findings.", r.Count, r.Total)
 	}
 	if r.Acceptance != nil {
 		r.Acceptance.renderText(p)

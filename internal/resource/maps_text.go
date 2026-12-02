@@ -25,7 +25,7 @@ func (r PlacesMap) WriteText(w io.Writer) error {
 		}
 		places = append(places, r.Unmapped...)
 	}
-	ListingOf(places, r.Total, r.Complete).RenderText(p, "Places", "increase or remove --limit",
+	ListingOf(places, r.Total, r.Complete).RenderText(p, "Places", "",
 		[]string{"ID", "Place", "Latitude", "Longitude", "Status"}, func(place PlaceMap) []string {
 			return []string{place.GrampsID, place.Name, coordinate(place.Latitude), coordinate(place.Longitude), place.Reason}
 		})
@@ -59,7 +59,7 @@ type MediaMaps struct{ Listing[MediaMap] }
 
 func (r MediaMaps) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	r.RenderText(p, "Media", "increase or remove --limit", []string{"ID", "Description", "Map bounds"}, func(media MediaMap) []string {
+	r.RenderText(p, "Media", "", []string{"ID", "Description", "Map bounds"}, func(media MediaMap) []string {
 		return []string{media.GrampsID, media.Description, fmt.Sprint(media.Count)}
 	})
 	return p.Err()

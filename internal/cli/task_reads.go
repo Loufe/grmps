@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"fmt"
 	"io"
 
 	"github.com/spf13/cobra"
@@ -88,10 +87,6 @@ type taskPage struct{ resource.Page[resource.Object] }
 
 func (v taskPage) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	more := "use --all to read all matching tasks"
-	if v.NextPage != nil {
-		more = fmt.Sprintf("use --page %d or --all to read more", *v.NextPage)
-	}
-	resource.TaskRows(p, v.Listing, "Tasks", more)
+	resource.TaskRows(p, v.Listing, "Tasks")
 	return p.Err()
 }

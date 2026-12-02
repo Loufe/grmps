@@ -52,7 +52,7 @@ func TestPlaceAndOwnTimelineFiltersHierarchyAndLimits(t *testing.T) {
 		assertViewText(t, base, args, append(test.want, "1 of 3 records, incomplete", "--limit"))
 	}
 	assertViewText(t, base, []string{"places", "timeline", "P1", "--descendants", "--max-places", "1"},
-		[]string{"Places read:", "1 record, total unknown, incomplete", "--max-places"})
+		[]string{"Places read:", "1 record, total unknown, incomplete", "Read more with a larger --max-places.\n"})
 	assertViewText(t, base, []string{"people", "timeline", "I1", "--events", "Census"},
 		[]string{"Includes family events:", "Matching events:", "1 of 3", "Events (1)", "E2"})
 	if len(mutations(fake.Requests()[start:])) != 0 {

@@ -26,7 +26,7 @@ func (h HistoryPage) WriteText(w io.Writer) error {
 			entry.Str("description"), changeCounts(resource.List(entry["changes"]))}
 	}
 	p.Table([]string{"Transaction", "Time (UTC)", "User", "Description", "Changes"}, rows)
-	h.Completeness(p, "use --page or increase --limit")
+	h.Completeness(p)
 	return p.Err()
 }
 

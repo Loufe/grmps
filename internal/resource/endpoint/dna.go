@@ -86,7 +86,7 @@ func (r DNAReport) WriteText(w io.Writer) error {
 }
 
 func (r DNAReport) renderMatches(p *output.Layout) {
-	resource.ListingOf(r.Matches, r.Total, r.Complete).RenderText(p, "DNA matches", "Run again without --limit to show all matches.",
+	resource.ListingOf(r.Matches, r.Total, r.Complete).RenderText(p, "DNA matches", "",
 		[]string{"Association index", "Relationship", "Segments"}, func(match resource.Object) []string {
 			return []string{match.Str("person_ref_idx"), match.Str("relation"), strconv.Itoa(len(resource.List(match["segments"])))}
 		})

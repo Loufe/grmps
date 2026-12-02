@@ -15,26 +15,24 @@ func (v PersonTimelineView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	p.Line(resource.PersonLabel(v.Person))
 	p.Fields(output.Field("Includes family events", v.IncludeFamilies))
-	v.writeText(p, "Increase --limit or use --limit 0.")
+	v.writeText(p)
 	return p.Err()
 }
 
 func (v PlaceTimelineView) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	p.Line(v.Place.Str("gramps_id"), resource.PlaceName(v.Place))
-	more := "Increase --limit or use --limit 0."
 	if v.IncludeDescendants {
 		p.Fields(output.Field("Places read", v.PlacesRead))
 	}
 	if !v.ScopeComplete {
 		v.Total = nil // A partial place walk cannot report a total for the whole timeline.
-		more = "Increase --max-places and, if needed, --limit."
 	}
-	v.writeText(p, more)
+	v.writeText(p)
 	return p.Err()
 }
 
-func (v Timeline) writeText(p *output.Layout, more string) {
+func (v Timeline) writeText(p *output.Layout) {
 	var matching string
 	if v.Total != nil && *v.Total < v.ScopeTotal {
 		matching = fmt.Sprintf("%d of %d", *v.Total, v.ScopeTotal)
@@ -42,7 +40,7 @@ func (v Timeline) writeText(p *output.Layout, more string) {
 	p.Fields(output.Field("Dates", v.Dates), output.Field("Event categories", strings.Join(v.EventClasses, ", ")),
 		output.Field("Event types", strings.Join(v.EventTypes, ", ")), output.Field("Matching events", matching))
 	headers := append(slices.Clone(eventColumns), "Category")
-	v.RenderText(p, "Events", more, headers, func(event TimelineEvent) []string {
+	v.RenderText(p, "Events", "", headers, func(event TimelineEvent) []string {
 		return append(eventTextRow(event.LinkedEvent), event.Category)
 	})
 	for _, event := range v.Records {

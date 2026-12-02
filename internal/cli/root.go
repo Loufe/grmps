@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
@@ -404,6 +405,9 @@ func (a *app) outputReceipt(cmd *cobra.Command, value any, outcome *planmodel.Ou
 		}
 	} else {
 		err = formatter.Write(cmd.Context(), cmd.OutOrStdout(), value)
+		if err == nil && outcome == nil && formatter.UsesText() {
+			err = moreText(cmd, value)
+		}
 	}
 	if err != nil {
 		return &outputError{Err: err, Result: outcome}
@@ -425,11 +429,7 @@ func (a *app) incompleteNotice(cmd *cobra.Command, data []byte) {
 	switch {
 	case jsoninput.Decode(data, &head) != nil:
 	case head.Complete != nil && !*head.Complete:
-		notice = "The unfiltered result reports complete: false, which --jq may hide."
-		// Every paged read declares --page-size beside --all and --limit.
-		if cmd.Flags().Lookup("page-size") != nil {
-			notice += " --all or a larger --limit reads the rest."
-		}
+		notice = output.Join(" ", "The unfiltered result reports complete: false, which --jq may hide.", more(cmd, data).String())
 	case head.SectionsComplete != nil && !*head.SectionsComplete:
 		notice = "The unfiltered result reports sections_complete: false, which --jq may hide; section_status names the partial sections."
 	}
@@ -437,6 +437,61 @@ func (a *app) incompleteNotice(cmd *cobra.Command, data []byte) {
 		// Notices are best effort; the result has already been output.
 		_, _ = fmt.Fprintln(a.diagnosticWriter(cmd), notice)
 	}
+}
+
+// moreText follows a read's text view with how to read past the bounds that
+// left it incomplete.
+func moreText(cmd *cobra.Command, value any) error {
+	if !bounded(cmd) {
+		return nil
+	}
+	data, err := output.JSON(value)
+	if err != nil {
+		return err
+	}
+	if hint := more(cmd, data).String(); hint != "" {
+		_, err = fmt.Fprintln(cmd.OutOrStdout(), hint)
+	}
+	return err
+}
+
+// bounded reports whether cmd is a read with a flag that bounds its result.
+func bounded(cmd *cobra.Command) bool {
+	if cmd.Annotations["write"] == "true" {
+		return false
+	}
+	found := false
+	cmd.Flags().VisitAll(func(flag *pflag.Flag) { found = found || flag.Annotations[boundAnnotation] != nil })
+	return found
+}
+
+// more is how to read past the bounds that the read result data reports cut
+// it short: each bound flag whose field is false, preferring a bound with its
+// own field over those that report through complete, and the next page.
+func more(cmd *cobra.Command, data []byte) output.More {
+	var head map[string]json.RawMessage
+	if !bounded(cmd) || jsoninput.Decode(data, &head) != nil {
+		return output.More{}
+	}
+	var own, overall output.More
+	cmd.Flags().VisitAll(func(flag *pflag.Flag) {
+		bound := flag.Annotations[boundAnnotation]
+		if len(bound) == 0 || string(head[bound[0]]) != "false" {
+			return
+		}
+		hit := &own
+		if bound[0] == "complete" {
+			hit = &overall
+		}
+		hit.Raise, hit.Use = append(hit.Raise, "--"+flag.Name), append(hit.Use, bound[1:]...)
+	})
+	if own.Raise == nil {
+		own = overall
+	}
+	if next := string(head["next_page"]); next != "" && next != "null" && cmd.Flags().Lookup("page") != nil {
+		own.Use = append(own.Use, "--page "+next)
+	}
+	return own
 }
 
 func (a *app) outputValue(cmd *cobra.Command, value any) error {

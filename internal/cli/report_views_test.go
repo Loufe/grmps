@@ -239,6 +239,6 @@ func TestGazetteerDocumentViews(t *testing.T) {
 	}))
 	defer server.Close()
 	setCGNDB(t, server.URL)
-	commandText(t, nil, []string{"maps", "gazetteer", "search", "Example", "--limit", "1"}, "Candidates (1)", "Example Falls", "previously official", "45.0", "-79.0", "Increase --limit")
+	commandText(t, nil, []string{"maps", "gazetteer", "search", "Example", "--limit", "1"}, "Candidates (1)", "Example Falls", "previously official", "45.0", "-79.0", "More candidates may exist.\nRead more with a larger --limit.\n")
 	commandText(t, nil, []string{"maps", "gazetteer", "get", "TEST"}, "TEST Example Falls", "Ontario", "Latitude", "Longitude")
 }

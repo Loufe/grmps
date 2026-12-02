@@ -18,7 +18,7 @@ func (v PeopleResult) WriteText(w io.Writer) error {
 		}
 		p.Document(profile)
 	}
-	v.Completeness(p, "Increase --limit or use --limit 0.")
+	v.Completeness(p)
 	return p.Err()
 }
 
@@ -31,7 +31,7 @@ func (v PersonReview) WriteText(w io.Writer) error {
 	resource.CompleteListing(v.Events).RenderText(p, "Events", "", []string{"ID", "Event", "Date", "Place", "Owner", "Role", "Primary vital", "Citations", "Notes"}, reviewEventRow)
 	resource.CompleteListing(v.Families).RenderText(p, "Families", "", []string{"ID", "Role in family", "Relationship", "Father", "Mother", "Children", "Citations", "Child link citations"}, reviewFamilyRow)
 	resource.NoteExcerpts(p, resource.CompleteListing(v.Notes), "")
-	resource.TaskRows(p, v.Tasks, "Open tasks", "")
+	resource.TaskRows(p, v.Tasks, "Open tasks")
 	if v.Findings != nil {
 		p.Line("Audit:")
 		p.Indent(func(p *output.Layout) { p.Document(*v.Findings) })

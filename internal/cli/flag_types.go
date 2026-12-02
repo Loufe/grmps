@@ -247,6 +247,20 @@ func positiveIntFlag(cmd *cobra.Command, p *int, name string, value int, usage s
 // countLimitFlag declares a nonnegative --limit where 0 means unbounded.
 func countLimitFlag(cmd *cobra.Command, p *int, usage string) {
 	intRangeFlag(cmd.Flags(), p, "limit", 0, 0, math.MaxInt, "must be nonnegative (0 means unbounded)", usage)
+	boundFlag(cmd, "limit", "complete", "--limit 0")
+}
+
+// boundAnnotation marks a flag that bounds a read. Its first value is the
+// top-level result field that is false when the bound cut the result short;
+// any others are flags or values that lift the bound.
+const boundAnnotation = "grmps-bound"
+
+// boundFlag marks the flag name as a bound of the read, which the read's
+// continuation hint names when field is false.
+func boundFlag(cmd *cobra.Command, name, field string, lift ...string) {
+	if err := cmd.Flags().SetAnnotation(name, boundAnnotation, append([]string{field}, lift...)); err != nil {
+		panic(err)
+	}
 }
 
 // batchSizeFlag declares the records grouped per transaction.

@@ -220,7 +220,30 @@ func Join(sep string, parts ...string) string {
 	return strings.Join(present, sep)
 }
 
-// Incomplete describes a bounded list and the flag that continues it.
+// More is how to read past the bounds that left a result incomplete: a larger
+// value of each Raise flag, or each Use flag or value, such as --all.
+type More struct{ Raise, Use []string }
+
+// String is the one wording of a continuation hint, empty when there is no
+// way to read more.
+func (m More) String() string {
+	ways := make([]string, 0, len(m.Raise)+len(m.Use))
+	for _, flag := range m.Raise {
+		ways = append(ways, "a larger "+flag)
+	}
+	ways = append(ways, m.Use...)
+	if len(ways) == 0 {
+		return ""
+	}
+	last := len(ways) - 1
+	if last == 0 {
+		return "Read more with " + ways[0] + "."
+	}
+	return "Read more with " + strings.Join(ways[:last], ", ") + " or " + ways[last] + "."
+}
+
+// Incomplete describes a bounded list and, for a section bounded apart from
+// its command's result, the flag that continues it.
 func Incomplete(count int, total *int, more string) string {
 	n := fmt.Sprint(count)
 	if total != nil && *total != count {

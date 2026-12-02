@@ -320,8 +320,8 @@ func (s TaskSummaryText) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Status", task.Str("status")), output.Field("Priority", task.Str("priority")))
 }
 
-func TaskRows(p *output.Layout, tasks Listing[Object], label, more string) {
-	tasks.RenderText(p, label, more, []string{"ID", "Title", "Status", "Priority"}, func(task Object) []string {
+func TaskRows(p *output.Layout, tasks Listing[Object], label string) {
+	tasks.RenderText(p, label, "", []string{"ID", "Title", "Status", "Priority"}, func(task Object) []string {
 		return []string{task.Str("gramps_id"), task.Str("title"), task.Str("status"), task.Str("priority")}
 	})
 }

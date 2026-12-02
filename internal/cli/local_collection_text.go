@@ -15,7 +15,7 @@ type localPeoplePage struct {
 func (r localPeoplePage) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	collection.RenderPeople(p, r.Records)
-	r.Completeness(p, "use --all to read all matches")
+	r.Completeness(p)
 	return p.Err()
 }
 

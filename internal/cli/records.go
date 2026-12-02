@@ -147,6 +147,7 @@ func (f *pageFlags) attach(cmd *cobra.Command, noun string, numbered bool) {
 	intRangeFlag(cmd.Flags(), &f.Limit, "limit", 0, 0, math.MaxInt, "must be nonnegative", "Read pages until this many "+noun+" or the end; 0 reads one page")
 	cmd.Flags().BoolVar(&f.All, "all", false, "Read every page, checking that none changed")
 	cmd.MarkFlagsMutuallyExclusive("all", "limit")
+	boundFlag(cmd, "limit", "complete", "--all")
 	if numbered {
 		positiveIntFlag(cmd, &f.Page, "page", 1, "Page to start from")
 		cmd.MarkFlagsMutuallyExclusive("all", "page")

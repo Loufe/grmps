@@ -49,7 +49,7 @@ func (r MissingMediaReport) WriteText(w io.Writer) error {
 				})
 			}
 		}
-		r.Completeness(p, "increase or remove --limit")
+		r.Completeness(p)
 	})
 	return p.Err()
 }
