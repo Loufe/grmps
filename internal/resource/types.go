@@ -85,8 +85,8 @@ type Summary struct {
 func (t Type) Summary() Summary { return summaries[t] }
 
 var summaries = map[Type]Summary{
-	People: {"handle,gramps_id,profile", true, func(_, p Object) Object {
-		return Object{"name": p.Str("name_display"), "sex": p.Str("sex"), "birth": eventText(p.Obj("birth")), "death": eventText(p.Obj("death"))}
+	People: {"handle,gramps_id,profile", true, func(r, p Object) Object {
+		return Object{"name": cmp.Or(p.Str("name_display"), NameText(r.Obj("primary_name"))), "sex": p.Str("sex"), "birth": eventText(p.Obj("birth")), "death": eventText(p.Obj("death"))}
 	}},
 	Families: {"handle,gramps_id,type,father_handle,mother_handle,child_ref_list,profile", true, familySummaryFields},
 	Events: {"handle,gramps_id,type,date,description,profile", true, func(r, p Object) Object {
@@ -96,8 +96,8 @@ var summaries = map[Type]Summary{
 		}
 		return Object{"summary": p.Str("summary"), "type": r.Str("type"), "date": date, "place": p.Str("place_name"), "description": r.Str("description")}
 	}},
-	Places: {"handle,gramps_id,profile", true, func(_, p Object) Object {
-		return Object{"name": p.Str("name"), "type": p.Str("type")}
+	Places: {"handle,gramps_id,profile", true, func(r, p Object) Object {
+		return Object{"name": cmp.Or(p.Str("name"), PlaceName(r)), "type": p.Str("type")}
 	}},
 	Sources: {"handle,gramps_id,title,author,pubinfo,abbrev,reporef_list,attribute_list", false, func(r, _ Object) Object {
 		summary := Object{"title": r.Str("title"), "author": r.Str("author"), "publication": r.Str("pubinfo"), "abbreviation": r.Str("abbrev"), "repositories": r["reporef_list"]}
