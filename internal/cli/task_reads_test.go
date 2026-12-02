@@ -86,6 +86,9 @@ func TestTaskReadConfirmsTaskAndShowsSubjects(t *testing.T) {
 	if strings.Contains(out, `"gramps_id":"I3"`) {
 		t.Fatal("note shared on an event reference treated as a subject", out)
 	}
+	if !strings.Contains(out, `"type":"event","handle":"e1","gramps_id":"E1","summary":{`) || !strings.Contains(out, `"type":"Baptism"`) {
+		t.Fatal("an event subject lost its record type or event type", out)
+	}
 	people := 0
 	for _, request := range server.Requests()[start:] {
 		if strings.HasPrefix(request.Path, "/api/people/") {

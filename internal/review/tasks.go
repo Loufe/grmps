@@ -22,15 +22,16 @@ type TaskDescription struct {
 	Subjects []taskSubject   `json:"subjects"`
 }
 
+// taskSubject is a record a task concerns and its summary, kept under a key of
+// its own because a summary's type is the record's own, such as an event's.
 type taskSubject struct {
-	Summary resource.Object `json:",embed"`
+	resource.RecordRef
+	Summary resource.Object `json:"summary"`
 	title   string
 }
 
 func newTaskSubject(kind resource.Type, record resource.Object) taskSubject {
-	summary := kind.Summary().Of(record)
-	summary["type"] = kind.Singular
-	return taskSubject{Summary: summary, title: kind.Title(record)}
+	return taskSubject{resource.RefOf(kind, record), kind.Summary().Detail(record), kind.Title(record)}
 }
 
 // Task gets a native task and optionally includes its descriptions and their subjects.
