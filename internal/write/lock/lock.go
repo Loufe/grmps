@@ -48,8 +48,8 @@ var (
 )
 
 // Write takes the machine-wide write lock at path, calling waiting once if
-// another process holds it. Concurrent writes make the SQLite-backed server
-// fail with HTTP 500 for up to a minute, so writers queue instead.
+// another process holds it, so this machine's writers queue (see One local
+// writer in docs/design.md).
 // A zero timeout tries once without waiting; negative timeouts are invalid.
 // The returned release may be called more than once.
 func Write(ctx context.Context, path string, owner Owner, timeout time.Duration, waiting func()) (release func(), err error) {
