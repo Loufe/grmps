@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -59,10 +60,7 @@ func TestSavedFilterAndTypeDiscovery(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "fake")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "GET" {
 			t.Error("discovery attempted mutation")
 		}

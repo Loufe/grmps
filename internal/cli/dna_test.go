@@ -11,6 +11,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/Loufe/grmps/internal/write/lock"
@@ -21,10 +22,7 @@ func TestDNAParserAndGenericParserPOSTReadWhileWriteLockIsHeld(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "opaque")
 	text := "\t1,100,200,12.5,300,P,évidence\n"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" || r.URL.Path != "/api/parsers/dna-match" {
 			t.Error("incorrect parser endpoint", r.Method, r.URL.Path)
 		}

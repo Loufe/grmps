@@ -15,6 +15,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/config"
 	"github.com/Loufe/grmps/internal/gramps"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -30,10 +31,7 @@ func TestNamedAccountsKeepLoginRefreshAndLogoutSeparate(t *testing.T) {
 		t.Fatal(err)
 	}
 	var requests []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/token/":
 			var credentials map[string]string
@@ -168,10 +166,7 @@ func TestRecordCommandsAndSearch(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "external-token")
 	var path string
 	var query url.Values
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		path, query = r.URL.Path, r.URL.Query()
 		if r.Header.Get("Authorization") != "Bearer external-token" {
 			t.Error("missing token")
@@ -218,10 +213,7 @@ func TestRecordCommandsAndSearch(t *testing.T) {
 func TestLoginPersistsAndStatusDoesNotPrintTokens(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/token/" {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
@@ -263,10 +255,7 @@ func TestGenericAPI(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	var method, body, authorization string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		method, authorization = r.Method, r.Header.Get("Authorization")
 		var buffer bytes.Buffer
 		testcheck.Check(t).Result(buffer.ReadFrom(r.Body))
@@ -294,10 +283,7 @@ func TestRefreshPersistsAcrossCLIInvocations(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	refreshes := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	srv := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/token/refresh/" {
 			refreshes++
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"renewed"}`))
@@ -357,10 +343,7 @@ func TestCLIRequestsUseSuppliedVersion(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
 	const version = "v1.2.3-4-gabcdef"
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("User-Agent"); got != "grmps/"+version {
 			t.Errorf("User-Agent = %q; want grmps/%s", got, version)
 		}

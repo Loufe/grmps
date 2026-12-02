@@ -15,6 +15,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -24,10 +25,7 @@ func TestQueryTextPreservesUserAliases(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "synthetic-token")
 	selections := []string{"gender as gender_code", "given_name as source_raw"}
 	requests := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		body, err := io.ReadAll(r.Body)
 		if err != nil {

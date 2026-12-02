@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -17,10 +18,7 @@ func TestExportTypedFiltersAndUnsupportedOptions(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	var posts atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /api/exporters/ged7":
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"extension":"ged7","name":"GEDCOM 7"}`))

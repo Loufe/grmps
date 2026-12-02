@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -42,10 +43,7 @@ func TestReadManyRefusesMissingOrMalformedBacklinksWithoutOutput(t *testing.T) {
 	t.Parallel()
 	_, base := recordServer(t)
 	for _, metadata := range []string{"", `,"backlinks":null`, `,"backlinks":{"person":"p"}`, `,"backlinks":{"person":[42]}`} {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if serveServerVersion(t, w, r) {
-				return
-			}
+		server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("X-Total-Count", "1")
 			testcheck.Check(t).Result(fmt.Fprintf(w, `[{"handle":"s","gramps_id":"S1"%s}]`, metadata))
 		}))

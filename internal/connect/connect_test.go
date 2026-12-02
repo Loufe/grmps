@@ -75,17 +75,13 @@ func TestSimultaneousAccountRefreshesReuseRotatedCredentials(t *testing.T) {
 	const count = 4
 	var expired, refreshes atomic.Int32
 	allExpired := make(chan struct{})
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/token/refresh/" {
 			if refreshes.Add(1) != 1 || r.Header.Get("Authorization") != "Bearer refresh" {
 				http.Error(w, "refresh token already rotated", http.StatusUnauthorized)
 				return
 			}
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"access_token":"renewed","refresh_token":"rotated"}`))
-			return
-		}
-		if r.URL.Path == "/api/metadata/server/" {
-			testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, grampsfake.APIVersion))
 			return
 		}
 		if r.Header.Get("Authorization") == "Bearer expired" {

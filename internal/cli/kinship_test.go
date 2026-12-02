@@ -9,6 +9,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 )
 
 func TestNativeKinshipNamesAncestorsUnknownFieldsAndBounds(t *testing.T) {
@@ -18,10 +19,7 @@ func TestNativeKinshipNamesAncestorsUnknownFieldsAndBounds(t *testing.T) {
 			cleanEnvironment(t)
 			setEnv(t, "GRAMPS_TOKEN", "token")
 			calls := []string{}
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if serveServerVersion(t, w, r) {
-					return
-				}
+			server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 				calls = append(calls, r.Method+" "+r.URL.Path)
 				serveKinshipFixture(t, mode, w, r)
 			}))

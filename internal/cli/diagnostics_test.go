@@ -15,6 +15,7 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/observe"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -147,10 +148,7 @@ func TestReconciliationDiagnosticsIncludeSafeRequestAndAggregatedPhaseTimes(t *t
 func TestVerboseCountsLoginAndKeepsJSONNoticesFreeOfSecrets(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" || r.URL.Path != "/api/token/" {
 			t.Error("unexpected login request", r.Method, r.URL.Path)
 		}

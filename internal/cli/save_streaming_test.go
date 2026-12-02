@@ -18,6 +18,7 @@ import (
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -27,10 +28,7 @@ func TestSaveStreamsLargeBinaryDownloadWithBoundedMemory(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "synthetic-token")
 	const size = 32 << 20
 	block := bytes.Repeat([]byte{0, 0xff, 0x1a, '\n'}, 16<<10)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return
@@ -81,10 +79,7 @@ func TestSavePublishesPartialOutputAfterCancellation(t *testing.T) {
 	cleanEnvironment(t)
 	setEnv(t, "GRAMPS_TOKEN", "synthetic-token")
 	block := bytes.Repeat([]byte("synthetic partial binary\x00"), 4096)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return
@@ -158,10 +153,7 @@ func TestSaveReplaysBinaryAfterPublicationFailure(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "original.bin")
 	payload := bytes.Repeat([]byte{0, 0xff, '\n', 0x1a}, 2048)
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return

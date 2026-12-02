@@ -21,6 +21,7 @@ import (
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/resource/schema"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -30,10 +31,7 @@ func TestTypedMediaDownloadsPreserveBinaryAndDestinationErrors(t *testing.T) {
 	setEnv(t, "GRAMPS_TOKEN", "token")
 	payload := []byte{0xff, 0, 10, 13, 0xfe}
 	requests := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1","mime":"image/jpeg"}`))
@@ -87,10 +85,7 @@ func (w failedBinaryWriter) Write([]byte) (int, error) { return 0, w.err }
 
 func TestMediaDownloadReadFailuresRemovePartialFiles(t *testing.T) {
 	t.Parallel()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1"}`))
 			return
@@ -134,10 +129,7 @@ func TestMediaConvertedDownloadAndFailedConversionCleanup(t *testing.T) {
 	}
 	payload := imageBytes.Bytes()
 	requests := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if serveServerVersion(t, w, r) {
-			return
-		}
+	server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, r *http.Request) {
 		requests++
 		if r.URL.Path == "/api/media/abc" {
 			testcheck.Check(t).Result(fmt.Fprint(w, `{"handle":"abc","gramps_id":"O1","mime":"application/pdf"}`))
