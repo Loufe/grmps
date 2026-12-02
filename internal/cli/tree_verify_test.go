@@ -93,11 +93,11 @@ func TestMissingMediaUsesNativeCompletenessAndOwners(t *testing.T) {
 	}))
 	defer server.Close()
 	out, _, err := execute(t, "", "--url", server.URL, "--config", filepath.Join(t.TempDir(), "session"), "media", "missing", "--fail-if-missing")
-	if err == nil || !strings.Contains(out, `"complete":true`) || !strings.Contains(out, "crop evidence") || !strings.Contains(out, "missing.png") || !strings.Contains(out, `"checksum":"sum"`) {
+	if err == nil || !strings.Contains(out, `"complete":true`) || !strings.Contains(out, "crop evidence") || !strings.Contains(out, "missing.png") || !strings.Contains(out, `"checksum":"sum"`) || !strings.Contains(out, `"name":"Owner"`) {
 		t.Fatal("missing-media details/failure policy lost", out, err)
 	}
 	commandText(t, []string{"--url", server.URL, "--config", filepath.Join(t.TempDir(), "session")},
-		[]string{"media", "missing"}, "Unique paths:", "Missing originals (1)", "O1", "missing.png", "Owners (1)", "people I1")
+		[]string{"media", "missing"}, "Unique paths:", "Missing originals (1)", "O1", "missing.png", "Owners (1)", "people I1", "Owner")
 }
 
 func TestTreeVerifyOptionsTextView(t *testing.T) {
