@@ -74,6 +74,7 @@ def pack_codex(dist, version, windows, documents):
     documents = {
         **documents,
         **{manifest[key].removeprefix("./"): source / manifest[key] for key in ("mcpServers", "onboardingSkill")},
+        "assets/logo.svg": ROOT / "docs/logo.svg",
     }
     path = dist / f"grmps_v{version}_codex_windows_amd64.zip"
     write_bundle(path, manifest_path, manifest, files, documents, windows)

@@ -57,10 +57,12 @@ jobs:
           codex_bundle="$RUNNER_TEMP/codex-bundle"
           unzip -q "grmps_${RELEASE_TAG}_codex_windows_amd64.zip" -d "$codex_bundle"
           manifest="$codex_bundle/.codex-plugin/plugin.json"
-          jq -e '.interface | all(.displayName, .shortDescription, .longDescription, .developerName; type == "string" and test("\\S"))' "$manifest" > /dev/null
+          jq -e 'all(.author.name, (.interface | .displayName, .shortDescription, .longDescription, .developerName, .category); type == "string" and test("\\S")) and (.interface.capabilities | type == "array")' "$manifest" > /dev/null
           test "$(jq -r .version "$manifest")" = "${RELEASE_TAG#v}"
           test -f "$codex_bundle/$(jq -r .mcpServers "$manifest")"
           test -f "$codex_bundle/$(jq -r .onboardingSkill "$manifest")"
+          test -s "$codex_bundle/$(jq -er .interface.composerIcon "$manifest")"
+          test -s "$codex_bundle/$(jq -er .interface.logo "$manifest")"
           test -s "$codex_bundle/bin/grmps-codex.exe"
           unzip -p "grmps_${RELEASE_TAG}_windows_amd64.zip" grmps/grmps.exe | cmp "$codex_bundle/bin/grmps.exe" -
       - name: Attest release archives and desktop bundles

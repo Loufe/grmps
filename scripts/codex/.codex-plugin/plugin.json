@@ -1,14 +1,21 @@
 {
   "name": "grmps",
   "description": "Connect Codex to your Gramps Web tree on Windows x64.",
+  "author": {
+    "name": "grmps contributors"
+  },
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "onboardingSkill": "./skills/setup/SKILL.md",
   "requires_local_executor": true,
   "interface": {
     "displayName": "Gramps Web",
-    "shortDescription": "Connect to your Gramps Web tree",
+    "shortDescription": "Research your Gramps Web tree",
     "longDescription": "Use Codex to search your Gramps Web family tree, review sources and citations, and update records your account can edit. Requires a Gramps Web account and Codex desktop on Windows x64.",
-    "developerName": "grmps contributors"
+    "developerName": "grmps contributors",
+    "category": "Education & Research",
+    "capabilities": ["Search family trees", "Review sources and citations", "Update genealogy records"],
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg"
   }
 }
