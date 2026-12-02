@@ -81,7 +81,7 @@ The shortcut tools print readable text. Other reads print JSON, which --jq filte
 
 Preview every write with dry_run and check what it would change. Send dependent writes one at a time, checking each outcome before sending the next. Deletions, merges and other reviewed writes go through gramps_reviewed_write, which previews, then applies with expect set to the preview's review_hash. history undo reverses a recorded change, including deleting records it created, so preview it with dry_run and ask the user before applying it. A write is refused when it may change more records than the user's limit, 25 unless they set another; make a smaller change or ask the user. Never repeat a write that failed or is uncertain before inspecting the records it names and history list (see grmps help writes).
 
-If a call reports a missing or expired login, stop and tell the user: an assistant cannot sign in.
+If a call reports a missing or expired login, stop and tell the user, who alone can sign in; when a gramps_setup tool is offered, give them the sign-in link it returns.
 
 To add a record you found, work from the source down: find the source with search or sources list, or create it; cite it; create the event with that citation, linked to the person; for parents not yet in the tree, create each person, then their family.
 
