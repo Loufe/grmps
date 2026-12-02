@@ -1,4 +1,4 @@
-name: Draft release
+name: Release
 
 on:
   push:
@@ -70,7 +70,7 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: dist/checksums.txt
-      - name: Create a draft for owner review
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -80,5 +80,5 @@ jobs:
             flags+=(--prerelease)
           fi
           gh release create "$RELEASE_TAG" dist/*.tar.gz dist/*.zip dist/*.mcpb dist/checksums.txt \
-            --verify-tag --draft --generate-notes \
+            --verify-tag --generate-notes \
             --title "grmps $RELEASE_TAG" "${flags[@]}"

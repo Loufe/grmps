@@ -70,6 +70,6 @@ checksum:
 changelog:
   disable: true
 
-# The release workflow packs and verifies the desktop bundles before creating the draft release itself.
+# The release workflow packs and verifies the desktop bundles before publishing the GitHub release.
 release:
   disable: true

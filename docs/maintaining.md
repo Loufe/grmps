@@ -15,7 +15,7 @@ Both contract targets default to two parallel tests. Override the test concurren
 
 The queued profile exercises real pending Celery jobs, CLI process interruption and recovery. Its container keeps a filesystem broker and SQLite result database under the container's `/tmp`, and jobs stay pending until a test starts a Celery worker in the same container. It needs no external queue service.
 
-On pushes to `main` and on pull requests, GitHub Actions runs the repository checks (`make check-repo`) on Linux and runs the tests, vulnerability scan, build and CLI smoke checks on Linux, macOS and Windows. Routine runs use the race detector on Linux. The draft release workflow enables it on all three platforms before building archives.
+On pushes to `main` and on pull requests, GitHub Actions runs the repository checks (`make check-repo`) on Linux and runs the tests, vulnerability scan, build and CLI smoke checks on Linux, macOS and Windows. Routine runs use the race detector on Linux. The release workflow enables it on all three platforms before building archives.
 
 Both contract profiles share one Ubuntu 24.04 job. It skips Docker when all changes are to `README.md`, `CONTRIBUTING.md` or Markdown under `docs/`. Release tags and runs without a verifiable base commit always run both profiles. No production tree or saved login is used.
 
@@ -55,7 +55,6 @@ Run `make check` and build on native Linux, macOS and Windows before distributin
 ## GitHub releases
 
 1. Push a version tag such as `v0.1.0`. The release workflow runs the checks workflow, then GoReleaser with the same configuration builds the six standalone archives and `make bundle` packs both desktop bundles.
-2. The workflow verifies `checksums.txt`, runs the packaged Linux amd64 command, checks the desktop bundles' manifest versions and files, attests the archives and bundles when the repository is public, and uploads them with their checksums to a draft GitHub release, marked as a prerelease when the tag contains a hyphen.
-3. Review the draft's assets and generated notes, then publish it. The workflow never publishes.
+2. The workflow verifies `checksums.txt`, runs the packaged Linux amd64 command, checks the desktop bundles' manifest versions and files, attests the archives and bundles when the repository is public, and publishes a GitHub release with the assets, checksums and generated notes. Tags containing a hyphen publish as prereleases.
 
 The release goes to the repository running the workflow; no owner name is configured in it.
