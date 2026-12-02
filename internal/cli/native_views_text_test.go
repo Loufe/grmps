@@ -67,8 +67,7 @@ func TestReviewedApplyUsesOriginalCredentialFileFlag(t *testing.T) {
 	if err := os.WriteFile(path, []byte("synthetic-hidden-password"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	args := append(slices.Clone(base), "--format", "text", "server-settings", "set", "EMAIL_HOST_PASSWORD", "--value", "@"+path, "--dry-run")
-	out, diag, err := execute(t, "", args...)
+	out, diag, err := executeText(t, "", append(slices.Clone(base), "server-settings", "set", "EMAIL_HOST_PASSWORD", "--value", "@"+path, "--dry-run")...)
 	if err != nil || !strings.Contains(out, "server-settings set EMAIL_HOST_PASSWORD") || !strings.Contains(out, "--value='@"+path+"'") ||
 		!strings.Contains(out, "--expect=") || strings.Contains(out+diag, "synthetic-hidden-password") {
 		t.Fatal(out, diag, err)
@@ -181,8 +180,8 @@ func TestAnniversaryExportTextReceipt(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, calendar))
 	})
 	dest := filepath.Join(t.TempDir(), "example.ics")
-	args := append(slices.Clone(base), "anniversaries", "export", "--token", "@-", "--output", dest, "--format", "text")
-	out, diagnostic, err := execute(t, savedCalendarCredential(t, fake.URL, secret), args...)
+	args := append(slices.Clone(base), "anniversaries", "export", "--token", "@-", "--output", dest)
+	out, diagnostic, err := executeText(t, savedCalendarCredential(t, fake.URL, secret), args...)
 	if err != nil || !strings.Contains(out, "text/calendar") || !strings.Contains(out, dest) ||
 		!strings.Contains(out, "Tree:         one") || !strings.Contains(out, fmt.Sprint(len(calendar))) ||
 		strings.Contains(out+diagnostic, secret) {

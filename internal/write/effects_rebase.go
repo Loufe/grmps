@@ -50,13 +50,13 @@ func RebaseEffect(before, after resource.Object, effect planmodel.RecordEffect) 
 			continue
 		}
 		if !slices.Contains(personMaintenance, key) {
-			return nil, nil, fault.StaleReview(fmt.Errorf("native person effect changed %s outside automatic relationship maintenance; inspect %s before continuing", key, effect.Handle))
+			return nil, nil, fault.StaleReview(fmt.Errorf("native person effect changed %s outside automatic relationship maintenance; inspect %s before continuing", resource.People.Kind().FieldLabel(key), effect.Handle))
 		}
 		if !reflect.DeepEqual(expected[key], effect.Before[key]) {
-			return nil, nil, fault.StaleReview(fmt.Errorf("person %s prior %s differs from native old state", effect.Handle, key))
+			return nil, nil, fault.StaleReview(fmt.Errorf("person %s prior %s differs from native old state", effect.Handle, resource.People.Kind().FieldLabel(key)))
 		}
 		if (key == "family_list" || key == "parent_family_list") && !reflect.DeepEqual(expected[key], wanted[key]) && !reflect.DeepEqual(value, wanted[key]) {
-			return nil, nil, fault.StaleReview(fmt.Errorf("person %s has overlapping planned and native edits to %s; inspect relationships before continuing", effect.Handle, key))
+			return nil, nil, fault.StaleReview(fmt.Errorf("person %s has overlapping planned and native edits to %s; inspect relationships before continuing", effect.Handle, resource.People.Kind().FieldLabel(key)))
 		}
 		if reflect.DeepEqual(expected[key], wanted[key]) {
 			wanted[key] = value

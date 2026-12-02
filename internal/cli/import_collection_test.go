@@ -288,7 +288,7 @@ func TestNativeImportRequiresReviewForCompetingUnflaggedBirths(t *testing.T) {
 	if preview["ready"] != false || !strings.Contains(fmt.Sprint(preview["issues"]), "primary_birth") {
 		t.Fatal("competing births did not require review", preview)
 	}
-	text, _, err := execute(t, "", append(slices.Clone(base), "import", "prepare", branch, "--mapping", mapping, "--dry-run", "--format", "text")...)
+	text, _, err := executeText(t, "", append(slices.Clone(base), "import", "prepare", branch, "--mapping", mapping, "--dry-run")...)
 	for _, line := range []string{"Issues (", "primary_birth:person:1", "--accept-omission CODE:SOURCE", preview.Str("review_hash")} {
 		if err == nil || !strings.Contains(text, line) {
 			t.Fatalf("import preview lost an issue or its review command: %v\n%s", err, text)

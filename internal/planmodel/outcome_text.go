@@ -73,16 +73,20 @@ func (r RecordDiff) RenderText(p *output.Layout) {
 		status = "(unverified)"
 	}
 	p.Line(r.TextLabel(), r.Action, status)
-	p.Indent(func(p *output.Layout) {
-		fields := make([]output.Pair, 0, len(r.Changes))
-		for _, change := range r.Changes {
-			path := change.Str("field")
-			if name := readableField(r.RecordRef, path); name != "" {
-				fields = append(fields, output.Field(name, recordChangeText(change, path)))
-			}
+	p.Indent(r.RenderChanges)
+}
+
+// RenderChanges lists the changed fields, labelled for r's record type,
+// without the record line RenderText leads with.
+func (r RecordDiff) RenderChanges(p *output.Layout) {
+	fields := make([]output.Pair, 0, len(r.Changes))
+	for _, change := range r.Changes {
+		path := change.Str("field")
+		if name := readableField(r.RecordRef, path); name != "" {
+			fields = append(fields, output.Field(name, recordChangeText(change, path)))
 		}
-		p.Fields(fields...)
-	})
+	}
+	p.Fields(fields...)
 }
 
 func recordChangeText(change resource.Object, path string) string {

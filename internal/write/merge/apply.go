@@ -168,11 +168,11 @@ func mergeLabel(ref resource.TitledRef) string {
 }
 
 func (v MergePreview) renderEffects(p *output.Layout) {
+	survivor := resource.RecordRef{Type: v.Type}
 	if len(v.Changed) > 0 {
 		p.Line("Changed survivor fields:")
-		p.Indent(func(p *output.Layout) { p.Document(planmodel.RecordDiff{Changes: v.Changed}) })
+		p.Indent(planmodel.RecordDiff{RecordRef: survivor, Changes: v.Changed}.RenderChanges)
 	}
-	survivor := resource.RecordRef{Type: v.Type}
 	v.Carried.renderText(p, survivor)
 	if len(v.Discarded) > 0 {
 		p.Section("Discarded fields", len(v.Discarded), func(p *output.Layout) {

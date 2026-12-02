@@ -234,7 +234,7 @@ type savedFilterPreview struct {
 func (v savedFilterPreview) RenderText(p *output.Layout) {
 	p.Line("Saved filter:", v.Namespace, v.Name)
 	p.Fields(output.Field("Action", v.Action), output.Field("Can apply", v.CanApply), output.Field("Changes planned", v.Changed))
-	p.Document(planmodel.RecordDiff{Changes: resource.Changes(v.Before, v.After)})
+	planmodel.RecordDiff{Changes: resource.Changes(v.Before, v.After)}.RenderChanges(p)
 	renderRemovedFilters(p, v.Removed)
 	if len(v.Blockers) > 0 {
 		p.Section("Blockers", len(v.Blockers), func(p *output.Layout) {

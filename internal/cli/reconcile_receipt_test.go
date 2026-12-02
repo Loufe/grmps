@@ -86,7 +86,7 @@ func TestReconcileFailureKeepsProgressAndHidesPlanUnlessRequested(t *testing.T) 
 			t.Fatal("failure receipt embedded full snapshots or mappings", out)
 		}
 	}
-	out, _, err := execute(t, "", append(slices.Clone(base), "reconcile", "apply", path, "--format", "text")...)
+	out, _, err := executeText(t, "", append(slices.Clone(base), "reconcile", "apply", path)...)
 	if err == nil || !strings.Contains(out, "Recovery (") || !strings.Contains(out, "Plan:") || !strings.Contains(out, "Next phase:") || strings.Contains(out, private) {
 		t.Fatal("failure lost saved progress or exposed a snapshot", out, err)
 	}

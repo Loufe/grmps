@@ -95,7 +95,7 @@ func TestReviewedSourceLinkRemovalsPreserveResearchAndReciprocalMemberships(t *t
 		t.Fatal("unchanged source-owned links blocked or silently selected", preview)
 	}
 	args := correctionArgs(preview, second, mapping, "set_father:family:5", "remove_event:person:1:event:7")
-	commandText(t, base, append(args, "--dry-run"), "Link corrections (2)", "set_father:family:5", "Reciprocal memberships", "remove_event:person:1:event:7")
+	commandText(t, base, append(args, "--dry-run"), "Link corrections (2)", "set_father:family:5", "set_father:family:5\n    Reciprocal memberships: 3", "Event references:      1 entry → 0 entries", "remove_event:person:1:event:7")
 	plan := correctionPlan(t, base, second, mapping, "set_father:family:5", "remove_event:person:1:event:7")
 	executeImport(t, base, "reconcile", "check", plan)
 	executeImport(t, base, "reconcile", "apply", plan)

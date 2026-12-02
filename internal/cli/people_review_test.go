@@ -49,7 +49,7 @@ func TestPeopleReviewDigestsProfileEvidenceTasksAndFindings(t *testing.T) {
 		t.Fatal("findings", findings)
 	}
 	start := len(fake.Requests())
-	text, _, err := execute(t, "I1 # reviewed person\n", append(base, "people", "review", "@-", "--audit=false", "--format", "text")...)
+	text, _, err := executeText(t, "I1 # reviewed person\n", append(base, "people", "review", "@-", "--audit=false")...)
 	if err != nil || strings.Contains(text, "Findings") || strings.Contains(text, `{"`) {
 		t.Fatal("readable text review", text, err)
 	}

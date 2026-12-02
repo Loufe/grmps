@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -22,10 +21,9 @@ func TestNativeFilterConveniencesAndTextCompleteness(t *testing.T) {
 	server.SeedJSON(t, "sources", `{"handle":"s1","gramps_id":"S1","title":"Register","tag_list":["tag1"]}`)
 	server.SeedJSON(t, "sources", `{"handle":"s2","gramps_id":"S2","title":"Other","tag_list":[]}`)
 	for _, args := range [][]string{{"--tag", "Research"}, {"--filter-rules", `{"function":"and","rules":[{"name":"HasTag","values":["Research"]}]}`}} {
-		command := append(slices.Clone(base), "sources", "list", "--all", "--format", "text")
-		out, _, err := execute(t, "", append(command, args...)...)
-		if err != nil || !strings.Contains(out, "Register") || strings.Contains(out, "Other") || strings.Contains(out, "incomplete") {
-			t.Fatal(out, err)
+		out := commandText(t, base, append([]string{"sources", "list", "--all"}, args...), "Register")
+		if strings.Contains(out, "Other") || strings.Contains(out, "incomplete") {
+			t.Fatal(out)
 		}
 	}
 	// Nested sub-filters, namespace bridges and rules without values are the

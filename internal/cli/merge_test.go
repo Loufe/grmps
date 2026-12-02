@@ -123,7 +123,7 @@ func TestEventMergeRefusesNativeVitalReselection(t *testing.T) {
 			})
 			preview := executeImport(t, base, "events", "merge", "E1", "E2", "--dry-run")
 			blocked := mode == "reselected"
-			if merges.Load() != 0 || preview["can_apply"] != !blocked || len(resource.List(preview["incoming"])) != 1 || blocked != strings.Contains(fmt.Sprint(preview["blockers"]), "would move person p's selected birth_ref_index") {
+			if merges.Load() != 0 || preview["can_apply"] != !blocked || len(resource.List(preview["incoming"])) != 1 || blocked != strings.Contains(fmt.Sprint(preview["blockers"]), "would move person p's selected Birth reference index") {
 				t.Fatal("incorrect or mutating event merge preview", preview)
 			}
 			// Removing the equivalent reference renumbers the later selections; a collapsed selection goes to the first Primary birth.
@@ -154,9 +154,8 @@ func TestEventMergeRefusesNativeVitalReselection(t *testing.T) {
 func TestMergeExecutionRedirectsMetadataAndReportsUncertainResponses(t *testing.T) {
 	t.Parallel()
 	flags := map[string][]string{
-		"success-raw":        {"--result", "record"},
-		"success-jq-error":   {"--result", "record", "--jq", `error("stop")`, "--error-format", "json"},
-		"lost-response-text": {"--format", "text"},
+		"success-raw":      {"--result", "record"},
+		"success-jq-error": {"--result", "record", "--jq", `error("stop")`, "--error-format", "json"},
 	}
 	for _, mode := range []string{"success", "success-raw", "success-jq-error", "rejected", "lost-response", "lost-response-text", "bad-readback"} {
 		t.Run(mode, func(t *testing.T) {
@@ -171,7 +170,11 @@ func TestMergeExecutionRedirectsMetadataAndReportsUncertainResponses(t *testing.
 				t.Fatal("bad preview", preview)
 			}
 			args := append(slices.Clone(base), "sources", "merge", "S1", "S2", "--expect", preview.Str("review_hash"))
-			out, diagnostic, err := execute(t, "", append(args, flags[mode]...)...)
+			run := execute
+			if mode == "lost-response-text" {
+				run = executeText
+			}
+			out, diagnostic, err := run(t, "", append(args, flags[mode]...)...)
 			if posts.Load() != 1 {
 				t.Fatal("merge was retried", posts.Load())
 			}
@@ -254,7 +257,7 @@ func TestMergeRejectsStaleReviewAndUnacceptedDiscards(t *testing.T) {
 	}
 	current := executeImport(t, base, "sources", "merge", "S1", "S2", "--dry-run")
 	args := slices.Concat(base, []string{"sources", "merge", "S1", "S2", "--expect", current.Str("review_hash")})
-	if _, _, err := execute(t, "", args...); err == nil || !strings.Contains(err.Error(), "merge would discard nonempty field title") || len(mutations(fake.Requests())) != 0 {
+	if _, _, err := execute(t, "", args...); err == nil || !strings.Contains(err.Error(), "merge would discard nonempty field Title; preserve it first or explicitly supply --accept-discard title") || len(mutations(fake.Requests())) != 0 {
 		t.Fatal("unaccepted discard sent", err)
 	}
 	fake.SeedJSON(t, "citations", `{"handle":"c","gramps_id":"C1","source_handle":"s2"}`)

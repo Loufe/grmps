@@ -343,7 +343,7 @@ func verifyNativeArchive(ctx context.Context, client *gramps.Client, plan Import
 			return nil, err
 		}
 		if field != "" {
-			return nil, fmt.Errorf("native media %s metadata differs after import (field %s)", handle, field)
+			return nil, fmt.Errorf("native media %s metadata differs after import (field %s)", handle, resource.Media.Kind().FieldLabel(field))
 		}
 	}
 	if failures := archiveUploadFailures(result); len(skipped) > 0 && failures != "" && failures != "0" {

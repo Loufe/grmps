@@ -148,7 +148,7 @@ func checkUnlinkedEffects(kind resource.Type, handle string, planned []string, e
 		if !slices.Contains(planned, key) || effect.Before == nil || effect.After == nil {
 			return fmt.Errorf("the server also changed %s, which was not planned", key)
 		}
-		if err := checkUnlinked(key, effect.Before, effect.After, handle); err != nil {
+		if err := checkUnlinked(effect.Type, key, effect.Before, effect.After, handle); err != nil {
 			return err
 		}
 	}
@@ -166,7 +166,7 @@ func readUnlinkedOwners(ctx context.Context, client *gramps.Client, handle strin
 		if err != nil {
 			return nil, err
 		}
-		if err := checkUnlinked(key, owners[key], current, handle); err != nil {
+		if err := checkUnlinked(ownerKind, key, owners[key], current, handle); err != nil {
 			return nil, err
 		}
 		effects = append(effects, planmodel.RecordEffect{Type: ownerKind, Handle: ownerHandle, Before: owners[key], After: current})
@@ -177,7 +177,7 @@ func readUnlinkedOwners(ctx context.Context, client *gramps.Client, handle strin
 
 // checkUnlinked requires after to be expected with handle's note references
 // removed, apart from the change stamp; both must use the same encoding.
-func checkUnlinked(key string, expected, after resource.Object, handle string) error {
+func checkUnlinked(owner resource.Type, key string, expected, after resource.Object, handle string) error {
 	want, err := resource.WithoutListReferences(expected, resource.Notes, handle)
 	if err != nil {
 		return err
@@ -187,7 +187,7 @@ func checkUnlinked(key string, expected, after resource.Object, handle string) e
 		return err
 	}
 	if field != "" {
-		return fmt.Errorf("%s changed beyond losing the note (field %s)", key, field)
+		return fmt.Errorf("%s changed beyond losing the note (field %s)", key, owner.Kind().FieldLabel(field))
 	}
 	return nil
 }

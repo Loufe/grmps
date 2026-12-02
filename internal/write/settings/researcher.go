@@ -63,7 +63,7 @@ type researcherPreview struct {
 
 func (v researcherPreview) RenderText(p *output.Layout) {
 	p.Document(researcherValue{Record: v.After})
-	p.Document(planmodel.RecordDiff{Changes: v.Changes})
+	planmodel.RecordDiff{Changes: v.Changes}.RenderChanges(p)
 	v.PreviewHead.RenderText(p)
 }
 

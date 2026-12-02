@@ -413,7 +413,7 @@ func (plan DuplicatePlan) Validate(accepted []string) error {
 	}
 	for _, field := range discarded {
 		if !slices.Contains(accepted, field) {
-			return fault.InvalidInput(fmt.Errorf("a merge would discard nonempty field %s; preserve it first or explicitly supply --accept-discard %s", field, field))
+			return fault.InvalidInput(fmt.Errorf("a merge would discard nonempty field %s; preserve it first or explicitly supply --accept-discard %s", plan.Type.Kind().FieldLabel(field), field))
 		}
 	}
 	return nil
@@ -655,7 +655,7 @@ func mergeDuplicateStep(ctx context.Context, session *write.Session, change writ
 	if step.merge >= 0 {
 		for _, field := range current.Discarded {
 			if !slices.Contains(group.Merges[step.merge].Discarded, field) {
-				return write.Result{}, fmt.Errorf("merging %s into %s would now discard unreviewed field %s", step.OtherID, step.SurvivorID, field)
+				return write.Result{}, fmt.Errorf("merging %s into %s would now discard unreviewed field %s", step.OtherID, step.SurvivorID, kind.Kind().FieldLabel(field))
 			}
 		}
 	} else {

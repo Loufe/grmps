@@ -43,7 +43,7 @@ func familyState(ctx context.Context, client *gramps.Client, plan planmodel.Reco
 			if field, err := reconciliationSnapshotDifference(base, current, true); err != nil {
 				return plan, states, err
 			} else if field != "" {
-				return plan, states, fmt.Errorf("family %s changed outside its planned members (field %s)", handle, field)
+				return plan, states, fmt.Errorf("family %s changed outside its planned members (field %s)", handle, resource.Families.Kind().FieldLabel(field))
 			}
 		}
 		state := CheckEntry{RecordRef: resource.RefOf(resource.Families, family.After), State: "ready"}
@@ -53,7 +53,7 @@ func familyState(ctx context.Context, client *gramps.Client, plan planmodel.Reco
 				return plan, states, err
 			}
 			if family.Stored == nil || field != "" {
-				return plan, states, fmt.Errorf("completed family %s changed (field %s)", handle, field)
+				return plan, states, fmt.Errorf("completed family %s changed (field %s)", handle, resource.Families.Kind().FieldLabel(field))
 			}
 			state.State = "completed"
 		} else if applied {
@@ -181,7 +181,7 @@ func applyFamily(ctx context.Context, w writer, path string, plan planmodel.Reco
 		if field, err := reconciliationSnapshotDifference(write.after, stored, true); err != nil {
 			return plan, err
 		} else if field != "" {
-			return plan, fmt.Errorf("family %s changed outside its planned members (field %s)", family.After.Str("handle"), field)
+			return plan, fmt.Errorf("family %s changed outside its planned members (field %s)", family.After.Str("handle"), resource.Families.Kind().FieldLabel(field))
 		}
 	} else if plan, stored, err = executeFamilyWrite(ctx, w, path, plan, i, write.step, files); err != nil {
 		return plan, err
@@ -218,7 +218,7 @@ func planFamilyWrite(ctx context.Context, client *gramps.Client, plan planmodel.
 		if field, err := reconciliationSnapshotDifference(before, current, true); err != nil {
 			return familyWrite{}, err
 		} else if field != "" {
-			return familyWrite{}, fault.StaleReview(fmt.Errorf("family changed since preparation (field %s)", field))
+			return familyWrite{}, fault.StaleReview(fmt.Errorf("family changed since preparation (field %s)", resource.Families.Kind().FieldLabel(field)))
 		}
 	}
 	if pending.after, err = resource.Clone(current); err != nil {
@@ -260,7 +260,7 @@ func familyMemberCheck(ctx context.Context, client *gramps.Client, plan planmode
 	if field, err := reconciliationSnapshotDifference(base, actual, true); err != nil {
 		return err
 	} else if field != "" {
-		return fmt.Errorf("family participant %s changed (field %s)", handle, field)
+		return fmt.Errorf("family participant %s changed (field %s)", handle, resource.People.Kind().FieldLabel(field))
 	}
 	return nil
 }

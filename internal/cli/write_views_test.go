@@ -19,28 +19,6 @@ import (
 	"github.com/Loufe/grmps/internal/write/reconcile"
 )
 
-// commandText runs a command with text output, requires each fragment in its
-// view and refuses what no text view prints: a quoted handle key, which means
-// a JSON dump, and the section_status and date_native fields JSON adds.
-func commandText(t *testing.T, base, args []string, fragments ...string) string {
-	t.Helper()
-	out, diagnostic, err := execute(t, "", append(append(slices.Clone(base), "--format", "text"), args...)...)
-	if err != nil {
-		t.Fatalf("%v: %v\n%s\n%s", args, err, diagnostic, out)
-	}
-	for _, fragment := range fragments {
-		if !strings.Contains(out, fragment) {
-			t.Errorf("%v: missing %q in\n%s", args, fragment, out)
-		}
-	}
-	for _, native := range []string{`"handle"`, "section_status", "date_native"} {
-		if strings.Contains(out, native) {
-			t.Errorf("%v: native field or value %q in\n%s", args, native, out)
-		}
-	}
-	return out
-}
-
 func TestRecordWriteTextViews(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
@@ -109,6 +87,7 @@ func TestMergeTextViews(t *testing.T) {
 	}
 	commandText(t, base, append(slices.Clone(args), "--dry-run"), "Merge citation", "Survivor:", "C1", "Merge into survivor:", "C2",
 		"Incoming references (1)", "E2", "Carried to the survivor:", "N2", "Review hash:", "--expect")
+	commandText(t, base, []string{"citations", "merge", "C4", "C5", "--dry-run"}, "Changed survivor fields:\n  Confidence: 2 → 3\n")
 	commandText(t, base, confirmedArgs(t, base, args...), "outcome:", "merged", "Survivor: citation C1", "p. 12, entry 8")
 	if title := executeConfirmedImport(t, base, "citations", "merge", "C1", "C10").Obj("result").Str("title"); title != "p. 12, entry 8" {
 		t.Errorf("JSON merge result does not hold the title its text prints: %q", title)
@@ -410,7 +389,7 @@ func TestMediaUploadRecoveryTextQuotesPath(t *testing.T) {
 	if err := os.WriteFile(file, []byte("test scan data"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	out, _, err := execute(t, "", append(slices.Clone(base), "media", "upload", file, "--format", "text")...)
+	out, _, err := executeText(t, "", append(slices.Clone(base), "media", "upload", file)...)
 	want := "Resume with grmps media upload '" + file + "' --resume=media-1 and"
 	if err == nil || !strings.Contains(out, want) {
 		t.Fatalf("media upload lost its shell-quoted resume command: %v\n%s", err, out)

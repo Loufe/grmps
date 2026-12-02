@@ -112,11 +112,8 @@ func TestFamilyShowBoundsSelectedListsBeforeReadsAndPreservesTotals(t *testing.T
 	if raw.Str("future") != "9007199254740993" || len(fake.Requests()[start:]) != 1 {
 		t.Fatal("raw family view lost unknown data or expanded links", raw, fake.Requests()[start:])
 	}
-	text, _, err := execute(t, "", append(base, "families", "show", "handle:family", "--sections", "attributes", "--linked-limit", "1", "--format", "text")...)
-	if err != nil || !strings.Contains(text, "Attributes (1):\n  Type      Value\n  Selected  First\n") ||
-		!strings.Contains(text, "1 of 2 records, incomplete; Increase --linked-limit") {
-		t.Fatalf("attribute section lost its text table: %v\n%s", err, text)
-	}
+	commandText(t, base, []string{"families", "show", "handle:family", "--sections", "attributes", "--linked-limit", "1"},
+		"Attributes (1):\n  Type      Value\n  Selected  First\n", "1 of 2 records, incomplete; Increase --linked-limit")
 }
 
 func TestFamilyShowHandlesEmptyFamiliesAndBoundsParents(t *testing.T) {

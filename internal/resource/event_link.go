@@ -232,7 +232,7 @@ func PrimaryEventIndices(record Object, refCount int) (map[string]int, error) {
 		}
 		index, err := strconv.Atoi(record.Str(field))
 		if err != nil || index < -1 || index >= refCount {
-			return nil, fmt.Errorf("stored %s is invalid", field)
+			return nil, fmt.Errorf("stored %s is invalid", People.Kind().FieldLabel(field))
 		}
 		indices[field] = index
 	}

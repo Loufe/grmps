@@ -238,7 +238,7 @@ func combinePlannedStep(previous *planmodel.SavedStep, next write.Step) error {
 				if a == b && wasList && isList && includesItems(previousList, from) && includesItems(nextList, previousList) {
 					continue
 				}
-				return fmt.Errorf("incompatible planned changes to %s/%s field %s", previous.Type, previous.After.Str("handle"), b)
+				return fmt.Errorf("incompatible planned changes to %s/%s field %s", previous.Type, previous.After.Str("handle"), previous.Type.Kind().FieldLabel(b))
 			}
 		}
 	}

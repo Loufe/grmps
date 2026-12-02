@@ -64,8 +64,8 @@ func TestHistoryListReportsNumericTotal(t *testing.T) {
 	if changes := resource.List(records[0]["changes"]); len(changes) != 1 || changes[0].Str("obj_class") != "Note" {
 		t.Fatal("history list kept a reference row", out)
 	}
-	if text, _, err := execute(t, "", append(base, "history", "list", "--format", "text")...); err != nil || strings.Contains(text, "added 7") || !strings.Contains(text, "added Note") {
-		t.Fatal("history text counted a reference row", text, err)
+	if text := commandText(t, base, []string{"history", "list"}, "added Note"); strings.Contains(text, "added 7") {
+		t.Fatal("history text counted a reference row", text)
 	}
 	if out, _, err = execute(t, "", append(base, "history", "list", "--result", "record", "--jq", "[.records[0].changes[].obj_class]")...); err != nil || out != "[\"Note\",\"7\"]\n" {
 		t.Fatal("stored history lost its reference row", out, err)

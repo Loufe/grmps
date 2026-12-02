@@ -19,7 +19,7 @@ import (
 )
 
 func TestUpdateStopsOnInterveningChangesEvenWithinSameTimestamp(t *testing.T) {
-	for _, field := range []string{"change", "future", "new_field"} {
+	for field, label := range map[string]string{"change": "Last changed", "future": "future", "new_field": "new field"} {
 		t.Run(field, func(t *testing.T) {
 			before := resource.Object{"handle": "p1", "gramps_id": "I1", "change": json.Number("7"), "note_list": []string{"old"}, "future": "original"}
 			after, _ := resource.Clone(before)
@@ -39,7 +39,7 @@ func TestUpdateStopsOnInterveningChangesEvenWithinSameTimestamp(t *testing.T) {
 				testcheck.Check(t).Error(json.NewEncoder(w).Encode(current))
 			})
 			_, err := testSession(t, writer).Execute(context.Background(), []Step{{Type: resource.People, Before: before, After: after}})
-			if err == nil || !strings.Contains(err.Error(), "field "+field) || !strings.Contains(err.Error(), "this write was not sent") || writes != 0 {
+			if err == nil || !strings.Contains(err.Error(), "(field "+label+")") || !strings.Contains(err.Error(), "this write was not sent") || writes != 0 {
 				t.Fatalf("overwrote an intervening change: %v, writes=%d", err, writes)
 			}
 		})
@@ -71,7 +71,7 @@ func TestLaterStaleStepStopsPlanBeforeFirstWrite(t *testing.T) {
 		{Type: notes, Before: second, After: secondAfter},
 	})
 	var domain *fault.Error
-	if err == nil || !strings.Contains(err.Error(), "N2") || !strings.Contains(err.Error(), "field type") || !strings.Contains(err.Error(), "no write sent") || !errors.As(err, &domain) || domain.Code != fault.StaleReviewCode {
+	if err == nil || !strings.Contains(err.Error(), "N2") || !strings.Contains(err.Error(), "(field Type)") || !strings.Contains(err.Error(), "no write sent") || !errors.As(err, &domain) || domain.Code != fault.StaleReviewCode {
 		t.Fatalf("stale later step was not reported before writing: %v", err)
 	}
 	if fmt.Sprint(requests) != "[GET /api/notes/n2]" || len(execution.Records) != 0 || len(execution.Effects) != 0 {
