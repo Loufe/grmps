@@ -57,7 +57,7 @@ func TestNativeFamilyMembershipContract(t *testing.T) {
 	case <-t.Context().Done():
 		t.Fatal(t.Context().Err())
 	}
-	guest := login(t, s.base[1], 30*time.Second, "SyntheticMembersGuest", "synthetic-members-guest-password")
+	guest := login(t, s.base[1], 30*time.Second, "SyntheticMembersGuest", "synthetic-members-guest-password").Client()
 	for _, client := range []*gramps.Client{s.client, guest} {
 		for _, handles := range [][]string{
 			{father.Str("handle")}, {mother.Str("handle")}, {child.Str("handle")},

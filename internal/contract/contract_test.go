@@ -77,7 +77,7 @@ func open(t *testing.T, rawURL string, timeout time.Duration, tokens *gramps.Tok
 }
 
 // login opens a client at rawURL that sends a fresh login for username.
-func login(t *testing.T, rawURL string, timeout time.Duration, username, password string) *gramps.Client {
+func login(t *testing.T, rawURL string, timeout time.Duration, username, password string) gramps.Writer {
 	t.Helper()
 	anonymous, _, err := gramps.New(gramps.Config{URL: rawURL, Timeout: timeout, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
 	if err != nil {
@@ -87,7 +87,7 @@ func login(t *testing.T, rawURL string, timeout time.Duration, username, passwor
 	if err != nil {
 		t.Fatal(err)
 	}
-	return open(t, rawURL, timeout, &tokens, nil).Client()
+	return open(t, rawURL, timeout, &tokens, nil)
 }
 
 // connect opens a client at rawURL that sends the controlling client's

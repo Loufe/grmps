@@ -1,12 +1,17 @@
 package contract_test
 
 import (
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/resource/schema"
 	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
@@ -70,5 +75,114 @@ func TestNativeAdministration(t *testing.T) {
 		if pending["pending"] != false {
 			t.Fatal("finished native maintenance retained fencing", pending)
 		}
+	}
+}
+
+// TestNativeAdministrationInputGaps documents the user input the pinned
+// server stores changed or unusable, which validateAdminPatch refuses: it
+// casts integer fields, accepts a role outside the permission table, which
+// then fails the user's sign-in, replaces an empty tree with the caller's and
+// strips a new username. A failure means upstream changed the behaviour;
+// review the check and the administration-input server gap.
+func TestNativeAdministrationInputGaps(t *testing.T) {
+	requireContract(t)
+	s := startServerRole(t, 5)
+	send := func(method, path, body string) error {
+		t.Helper()
+		_, err := s.writer.Do(t.Context(), gramps.Request{Method: method, Path: path, Body: []byte(body)})
+		return err
+	}
+	user := func(name string) resource.Object {
+		t.Helper()
+		var stored resource.Object
+		response, err := s.client.Get(t.Context(), "users/"+name+"/", nil)
+		if err != nil || jsoninput.Decode(response.Body, &stored) != nil {
+			t.Fatal("user read failed", name, err)
+		}
+		return stored
+	}
+	if err := send("POST", "users/SyntheticCast/", `{"email":"cast@example.invalid","full_name":"Synthetic Cast","password":"synthetic-cast-password","role":"1","tree":""}`); err != nil {
+		t.Fatal("pinned API no longer accepts a string role or an empty tree", err)
+	}
+	tree, err := s.client.TokenTree()
+	if stored := user("SyntheticCast"); err != nil || stored.Str("role") != "1" || stored.Str("tree") != tree {
+		t.Fatal("pinned API no longer casts a role or replaces an empty tree with the caller's", stored, err)
+	}
+	if err := send("PUT", "users/SyntheticCast/", `{"role":2.9,"name_new":"  SyntheticRenamed  "}`); err != nil {
+		t.Fatal("pinned API no longer accepts a fractional role or a padded username", err)
+	}
+	if stored := user("SyntheticRenamed"); stored.Str("role") != "2" {
+		t.Fatal("pinned API no longer truncates a role or strips a new username", stored)
+	}
+	if err := send("POST", "users/SyntheticRole/", `{"email":"role@example.invalid","full_name":"Synthetic Role","password":"synthetic-role-password","role":9}`); err != nil {
+		t.Fatal("pinned API no longer accepts a role outside the permission table", err)
+	}
+	anonymous, _, err := gramps.New(gramps.Config{URL: s.client.BaseURL(), Timeout: 30 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var refused *gramps.APIError
+	if _, err := anonymous.Login(t.Context(), "SyntheticRole", "synthetic-role-password"); !errors.As(err, &refused) || refused.StatusCode != http.StatusInternalServerError {
+		t.Fatal("pinned API no longer fails the sign-in of a role outside the permission table", err)
+	}
+}
+
+// TestNativeMultiTreeAdministrationGaps documents tree administration the
+// pinned server applies partly or stores changed. A tree owner's rename is
+// applied before the quota permission check refuses the same edit, which
+// treePermissions checks first; tree creation drops min_role_ai without a
+// nonzero quota and names an unnamed tree, renames are stored stripped and
+// quotas are cast, which validateAdminPatch refuses. A failure means
+// upstream changed the behaviour; review those checks and the tree
+// administration order and administration input server gaps.
+func TestNativeMultiTreeAdministrationGaps(t *testing.T) {
+	requireContract(t)
+	container, serverURL, _ := runContainer(t, "*", false)
+	admin := login(t, serverURL, 30*time.Second, "SyntheticAdmin", addUser(t, container, "SyntheticAdmin", 5, ""))
+	send := func(writer gramps.Writer, method, path, body string) (resource.Object, error) {
+		t.Helper()
+		response, err := writer.Do(t.Context(), gramps.Request{Method: method, Path: path, Body: []byte(body)})
+		if err != nil {
+			return nil, err
+		}
+		var value resource.Object
+		if len(response.Body) > 0 && jsoninput.Decode(response.Body, &value) != nil {
+			t.Fatal("invalid response", method, path)
+		}
+		return value, nil
+	}
+	read := func(tree string) resource.Object {
+		t.Helper()
+		stored, err := send(admin, "GET", "trees/"+tree, "")
+		if err != nil {
+			t.Fatal("tree read failed", tree, err)
+		}
+		return stored
+	}
+	created, err := send(admin, "POST", "trees/", `{"name":"Synthetic tree"}`)
+	if err != nil {
+		t.Fatal("tree creation failed", err)
+	}
+	tree := created.Str("id")
+	owner := login(t, serverURL, 30*time.Second, "SyntheticOwner", addUser(t, container, "SyntheticOwner", 4, tree))
+	var refused *gramps.APIError
+	if _, err := send(owner, "PUT", "trees/-", `{"name":"Renamed tree","quota_people":5}`); !errors.As(err, &refused) || refused.StatusCode != http.StatusForbidden {
+		t.Fatal("owner tree quota edit was not refused", err)
+	}
+	if stored := read(tree); stored.Str("name") != "Renamed tree" {
+		t.Fatal("pinned API no longer renames a tree before refusing its quota", stored)
+	}
+	if _, err := send(admin, "PUT", "trees/"+tree, `{"name":"  Padded tree  ","quota_people":"5"}`); err != nil {
+		t.Fatal("pinned API no longer accepts a padded name or a string quota", err)
+	}
+	if stored := read(tree); stored.Str("name") != "Padded tree" || stored.Str("quota_people") != "5" {
+		t.Fatal("pinned API no longer strips a rename or casts a quota", stored)
+	}
+	unnamed, err := send(admin, "POST", "trees/", `{"name":"","quota_media":0,"min_role_ai":2}`)
+	if err != nil {
+		t.Fatal("pinned API no longer creates a tree with an empty name", err)
+	}
+	if stored := read(unnamed.Str("id")); stored.Str("name") != "unnamed tree" || stored["min_role_ai"] != nil {
+		t.Fatal("pinned API no longer names an unnamed tree or drops min_role_ai without a quota", stored)
 	}
 }
