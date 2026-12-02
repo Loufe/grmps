@@ -48,7 +48,7 @@ Sessions are stored as plain text with owner-only permissions (mode 0600 on Unix
 
 - **Claude Desktop:** install the `grmps_vVERSION.mcpb` extension from the release. It contains grmps and asks for the server URL, username and password.
 - **Claude Code:** `claude mcp add --env GRAMPS_URL=https://gramps.example.com --env GRAMPS_USERNAME=assistant --env GRAMPS_PASSWORD=PASSWORD --transport stdio --scope user gramps -- /path/to/grmps mcp`
-- In **Codex desktop on Windows x64**, use **Add plugin** to install `grmps_vVERSION_codex_windows_amd64.zip` from the release. Open **Gramps Web → Set up**, follow the link, and sign in with a Gramps Web username and password in your browser. Return to Codex when the page says **Connected**.
+- In **Codex desktop on Windows x64**, use **Add plugin** to install `grmps_vVERSION_codex_windows_amd64.zip` from the release. Open **Gramps Web → Set up**, follow the link, and sign in with a Gramps Web username and password in your browser. The page has an optional **Folder for files** setting. Return to Codex when the page says **Connected**.
 - **ChatGPT desktop and Codex CLI** share manually configured MCP settings on the same computer. In the desktop app, go to **Settings → MCP servers → Add server** and choose **STDIO**. Use the absolute path to `grmps` as the command and `mcp` as its argument. Set the three environment variables shown below, save, and select **Restart**. [ChatGPT desktop setup](https://learn.chatgpt.com/docs/extend/mcp#configure-in-the-chatgpt-desktop-app)
 
   The Codex CLI can add the same entry for both clients.
@@ -66,7 +66,7 @@ Give the assistant its own Gramps Web account with the role that fits what it sh
 
 The assistant searches, reads and edits records, evidence, media, tasks and history with the same previews, limits and verification as a terminal. It has three kinds of tool, which the app can approve separately: tools that only read, which are safe to always allow; a tool for writes that need no review hash; and a tool for deletions, merges and other writes confirmed with `--expect`, which is worth approving each time.
 
-`grmps help` lists the commands it has: not `api`, authentication, users, server settings, imports, `reconcile` or `sync`, among others. It reaches no file on the computer running grmps unless it is given a folder, through the extension's "Folder for files" setting or `GRAMPS_FOLDER` in other entries; `grmps help assistant` says what it can do there. It sees images through `media preview`.
+`grmps help` lists the commands it has: not `api`, authentication, users, server settings, imports, `reconcile` or `sync`, among others. Claude Desktop uses the extension's **Folder for files** setting. Manual entries use `GRAMPS_FOLDER`. `grmps help assistant` describes file access. The assistant sees images through `media preview`.
 
 ## Writing
 

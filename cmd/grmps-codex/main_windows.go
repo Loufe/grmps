@@ -37,7 +37,6 @@ func run() error {
 		"GRAMPS_ACCOUNT=codex",
 		"GRAMPS_ACCOUNT_LOCKED=1",
 		"GRAMPS_URL=",
-		"GRAMPS_FOLDER=",
 	)
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
 	return command.Run()

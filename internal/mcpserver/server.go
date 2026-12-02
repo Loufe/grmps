@@ -35,7 +35,7 @@ type Options struct {
 	Run          Runner
 	// ShowEvidence lists the record types whose show command takes --evidence.
 	ShowEvidence []string
-	// Setup opens a local sign-in page and returns its URL when enabled.
+	// Setup opens a local setup page and returns its URL when enabled.
 	Setup func() (string, error)
 	// Log is the server log, which keeps what a result may not deliver: a
 	// write's report when its call is stopped or its output cut, and a panic.
@@ -58,7 +58,7 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, options Options) er
 	if options.Setup != nil {
 		setup := &mcp.Tool{
 			Name:        "gramps_setup",
-			Description: "Open a local browser sign-in link for the configured Gramps Web account.",
+			Description: "Open browser setup for Gramps Web sign-in and optional access to a folder for files.",
 			InputSchema: schema(nil),
 		}
 		mcp.AddTool(server, setup, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
@@ -66,7 +66,7 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, options Options) er
 			if err != nil {
 				return nil, nil, err
 			}
-			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Open this sign-in link in your browser.\n" + url}}}, nil, nil
+			return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "Open this setup link in your browser.\n" + url}}}, nil, nil
 		})
 	}
 	return server.Run(ctx, &mcp.IOTransport{Reader: io.NopCloser(in), Writer: writeCloser{out}})

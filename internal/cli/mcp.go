@@ -38,29 +38,46 @@ func (a *app) mcpCommand() *cobra.Command {
 		// Each tool call is a separate run that would not see global flags.
 		Annotations: map[string]string{noGlobalFlagsAnnotation: "set the environment its tool calls read, such as GRAMPS_URL"},
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			folder, err := a.toolFolder()
-			if err != nil {
-				return err
-			}
-			run := func(ctx context.Context, class mcpserver.Class, args []string, input string) (out mcpserver.Output) {
-				err := Run(ctx, a.version, args, Streams{In: strings.NewReader(input), Out: &out.Stdout, Err: &out.Stderr}, toolEnvironment(a.env, class, folder))
-				out.Exit = ExitCode(err)
-				return out
-			}
-			options := mcpserver.Options{Version: a.version, Instructions: assistantTopic, Run: run, ShowEvidence: showEvidence(cmd.Root()), Log: cmd.ErrOrStderr()}
-			ctx, cancel := context.WithCancel(cmd.Context())
-			defer cancel()
-			if browserSetup {
-				options.Setup, err = a.mcpBrowserSetup(ctx)
-				if err != nil {
-					return err
-				}
-			}
-			return mcpserver.Serve(ctx, cmd.InOrStdin(), cmd.OutOrStdout(), options)
+			return a.serveMCP(cmd, browserSetup)
 		},
 	}
-	command.Flags().BoolVar(&browserSetup, "browser-setup", false, "Offer local browser sign-in for the named GRAMPS_ACCOUNT")
+	command.Flags().BoolVar(&browserSetup, "browser-setup", false, "Offer browser sign-in and file access setup for the named GRAMPS_ACCOUNT")
 	return command
+}
+
+func (a *app) serveMCP(cmd *cobra.Command, browser bool) error {
+	ctx, cancel := context.WithCancel(cmd.Context())
+	defer cancel()
+	options := mcpserver.Options{Version: a.version, Instructions: assistantTopic, ShowEvidence: showEvidence(cmd.Root()), Log: cmd.ErrOrStderr()}
+	folder, err := a.mcpFolder(ctx, browser, &options)
+	if err != nil {
+		return err
+	}
+	options.Run = func(ctx context.Context, class mcpserver.Class, args []string, input string) (out mcpserver.Output) {
+		env := toolEnvironment(a.env, class, folder(ctx))
+		env.Scope.browserSetup = browser
+		err := Run(ctx, a.version, args, Streams{In: strings.NewReader(input), Out: &out.Stdout, Err: &out.Stderr}, env)
+		out.Exit = ExitCode(err)
+		return out
+	}
+	return mcpserver.Serve(ctx, cmd.InOrStdin(), cmd.OutOrStdout(), options)
+}
+
+func (a *app) mcpFolder(ctx context.Context, browser bool, options *mcpserver.Options) (func(context.Context) string, error) {
+	if browser {
+		setup, err := a.mcpBrowserSetup()
+		if err != nil {
+			return nil, err
+		}
+		options.Setup = func() (string, error) { return setup.open(ctx) }
+		return setup.currentFolder, nil
+	}
+	named := a.getenv("GRAMPS_FOLDER")
+	if strings.HasPrefix(named, "${") {
+		named = ""
+	}
+	folder, err := checkToolFolder(a.connection(a.timeout), named, "GRAMPS_FOLDER")
+	return func(context.Context) string { return folder }, err
 }
 
 // toolWrites is how far each tool class may change the tree; an unknown
@@ -81,18 +98,14 @@ func toolWrites(class mcpserver.Class) WriteScope {
 // and a login.
 const toolRecordChanges = "25"
 
-// toolFolder is the folder GRAMPS_FOLDER gives the tool calls, with its links
-// resolved, or "" without one. An app may pass an optional setting the user
-// left empty as its ${...} placeholder, which names no folder either. The
-// folder is kept apart from the session files, so no tool call can read a
-// token or replace a login.
-func (a *app) toolFolder() (string, error) {
-	named := a.getenv("GRAMPS_FOLDER")
-	if named == "" || strings.HasPrefix(named, "${") {
+// checkToolFolder resolves the user's chosen path and keeps it apart from
+// the session files, so no tool call can read a token or replace a login.
+func checkToolFolder(options connect.Options, named, label string) (string, error) {
+	if named == "" {
 		return "", nil
 	}
 	if !filepath.IsAbs(named) {
-		return "", fault.InvalidInput(errors.New("GRAMPS_FOLDER must be an absolute directory path"))
+		return "", fault.InvalidInput(fmt.Errorf("%s must be an absolute directory path", label))
 	}
 	folder, err := filepath.EvalSymlinks(named)
 	if err == nil {
@@ -102,9 +115,9 @@ func (a *app) toolFolder() (string, error) {
 		}
 	}
 	if err != nil {
-		return "", fault.InvalidInput(fmt.Errorf("GRAMPS_FOLDER must be an existing directory: %w", err))
+		return "", fault.InvalidInput(fmt.Errorf("%s must be an existing directory: %w", label, err))
 	}
-	sessions, err := connect.SessionDirectories(a.connection(a.timeout))
+	sessions, err := connect.SessionDirectories(options)
 	if err != nil {
 		return "", err
 	}
@@ -113,7 +126,7 @@ func (a *app) toolFolder() (string, error) {
 			return "", err
 		}
 		if within(folder, directory) || within(directory, folder) {
-			return "", fault.InvalidInput(fmt.Errorf("GRAMPS_FOLDER %s holds or lies in %s, where grmps keeps its logins; choose a folder for genealogy files only", folder, directory))
+			return "", fault.InvalidInput(fmt.Errorf("%s %s holds or lies in %s, where grmps keeps its logins; choose a folder for genealogy files only", label, folder, directory))
 		}
 	}
 	return folder, nil

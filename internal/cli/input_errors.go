@@ -47,11 +47,19 @@ func ignoredFlags(cmd *cobra.Command, except string) *pflag.FlagSet {
 	return flags
 }
 
-// unknownSubcommand reports a word that names no subcommand of a command
-// group. Cobra checks unknown words only at the root, and would answer with
-// the group's help and success.
-func unknownSubcommand(cmd *cobra.Command, args []string) error {
-	if cmd == nil || !cmd.HasParent() || cmd.Runnable() || !cmd.HasSubCommands() {
+// commandLookupError explains unavailable commands and unknown subcommands.
+// Cobra checks unknown words only at the root, and would answer with the
+// group's help and success.
+func commandLookupError(cmd *cobra.Command, args []string) error {
+	if cmd == nil {
+		return nil
+	}
+	for target := cmd; target != nil; target = target.Parent() {
+		if advice := target.Annotations[missingFolderAnnotation]; advice != "" {
+			return fault.InvalidInput(fmt.Errorf("%s requires access to local files, but no folder is configured: %s", cmd.CommandPath(), advice))
+		}
+	}
+	if !cmd.HasParent() || cmd.Runnable() || !cmd.HasSubCommands() {
 		return nil
 	}
 	flags := ignoredFlags(cmd, "")

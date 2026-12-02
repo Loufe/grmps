@@ -182,6 +182,58 @@ func TestMCPBrowserSetupSavesNamedSession(t *testing.T) {
 	}
 }
 
+func TestMCPBrowserSetupEnablesFileAccess(t *testing.T) {
+	t.Parallel()
+	configDir := t.TempDir()
+	args := []string{"mcp", "--browser-setup"}
+	settings := []string{"GRAMPS_ACCOUNT=codex", "GRAMPS_ACCOUNT_LOCKED=1", "GRAMPS_CONFIG_DIR=" + configDir}
+	fake, session, end := serveMCPWithArgs(t, args, settings...)
+	const user, password = "Test Assistant", "local-test-password"
+	fake.AddUser(user, password)
+	file := mediaLimitFile(t)
+	folder, err := filepath.EvalSymlinks(filepath.Dir(file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload := map[string]any{"args": []string{"media", "upload", filepath.Base(file), "--title", "Synthetic scan"}}
+	if text, failed := callTool(t, session, "gramps_write", upload); !failed || !strings.Contains(text, "gramps_setup") || !strings.Contains(text, "Folder for files") {
+		t.Fatal("upload without a folder did not direct the user to setup", text)
+	}
+
+	link, origin := browserSetupLink(t, session)
+	client := &http.Client{Timeout: 10 * time.Second}
+	if page := browserResponse(t, client, http.MethodGet, link, "", ""); !strings.Contains(page.body, `name="folder"`) {
+		t.Fatal("setup page has no folder setting", page.body)
+	}
+	form := url.Values{"server": {fake.URL}, "username": {user}, "password": {password}, "folder": {configDir}}
+	if page := browserResponse(t, client, http.MethodPost, link, origin, form.Encode()); page.status != http.StatusBadRequest || !strings.Contains(page.body, "where grmps keeps its logins") {
+		t.Fatal("setup accepted the login folder", page.body)
+	}
+	form.Set("folder", folder)
+	if page := browserResponse(t, client, http.MethodPost, link, origin, form.Encode()); page.status != http.StatusOK || !strings.Contains(page.body, "Connected.") {
+		t.Fatal("setup refused the files folder", page.body)
+	}
+	if text, failed := callTool(t, session, "gramps_write", upload); failed || !strings.Contains(text, "Synthetic scan") || len(fake.Records(resource.Media)) != 1 {
+		t.Fatal("the active connection could not upload from the folder", text)
+	}
+	end()
+
+	fake, session, _ = serveMCPWithArgs(t, args, settings...)
+	fake.AddUser(user, password)
+	link, origin = browserSetupLink(t, session)
+	if page := browserResponse(t, client, http.MethodGet, link, "", ""); !strings.Contains(page.body, `name="folder" value="`+folder+`"`) {
+		t.Fatal("setup did not reload the selected folder", page.body)
+	}
+	form.Set("server", fake.URL)
+	form.Set("folder", "")
+	if page := browserResponse(t, client, http.MethodPost, link, origin, form.Encode()); page.status != http.StatusOK || !strings.Contains(page.body, "Connected.") {
+		t.Fatal("setup could not clear the selected folder", page.body)
+	}
+	if text, failed := callTool(t, session, "gramps_write", upload); !failed || !strings.Contains(text, "no folder is configured") {
+		t.Fatal("clearing the folder did not disable uploads", text)
+	}
+}
+
 func TestMCPBrowserSetupConfirmsPlainHTTPRemoteAddress(t *testing.T) {
 	t.Parallel()
 	_, session, _ := serveMCPWithArgs(t, []string{"mcp", "--browser-setup"}, "GRAMPS_ACCOUNT=codex", "GRAMPS_ACCOUNT_LOCKED=1")
@@ -290,6 +342,12 @@ func TestMCPWithoutAFolderHasNoFileCommands(t *testing.T) {
 	}
 	if text, failed = callTool(t, session, "gramps_write", map[string]any{"args": []string{"--save", "saved.json", "status"}}); !failed || !strings.Contains(text, "until the user sets a folder") {
 		t.Fatal("saved a file without a folder", failed, text)
+	}
+	if text, failed = callTool(t, session, "gramps_read", map[string]any{"args": []string{"collection", "people", "family.ged"}}); !failed || !strings.Contains(text, "no folder is configured") || !strings.Contains(text, "GRAMPS_FOLDER") {
+		t.Fatal("collection did not explain the missing folder", failed, text)
+	}
+	if text, failed = callTool(t, session, "gramps_help", map[string]any{"command": []string{"media", "upload"}}); !failed || !strings.Contains(text, "Folder for files") {
+		t.Fatal("upload help did not direct the user to the folder setting", failed, text)
 	}
 }
 
