@@ -26,7 +26,7 @@ import (
 )
 
 func TestNativeAdditiveImportVerifiesExistingRecordsAndReviewedCounts(t *testing.T) {
-	for _, mode := range []string{"verified", "changed", "extra", "empty", "unsupported"} {
+	for _, mode := range []string{"verified", "changed", "extra", "empty"} {
 		t.Run(mode, func(t *testing.T) {
 			fixture := &additiveImportServer{t: t, mode: mode}
 			server := httptest.NewServer(fixture)
@@ -41,16 +41,7 @@ func TestNativeAdditiveImportVerifiesExistingRecordsAndReviewedCounts(t *testing
 				t.Fatal(err)
 			}
 			options := ImportOptions{Input: ImportInput{Operation: "import", File: file, Extension: "gramps", TargetTree: "one"}, DryRun: true, Job: job.NativeOptions{Wait: true, MaxWait: 5 * time.Second, PollInterval: time.Millisecond}}
-			if mode == "unsupported" {
-				options.Input.Extension = "csv"
-			}
 			preview, err := Import(t.Context(), runtime, options)
-			if mode == "unsupported" {
-				if err == nil || !strings.Contains(err.Error(), "no \"csv\" importer") {
-					t.Fatal("unsupported importer was previewed", err)
-				}
-				return
-			}
 			changes := writetest.Document(t, preview.Value).Obj("changes")
 			if err != nil || changes.Str("people") != "1" && mode != "empty" || changes["messages"] == nil {
 				t.Fatal(preview, err)
@@ -142,8 +133,6 @@ func (f *additiveImportServer) ServeHTTP(w http.ResponseWriter, r *http.Request)
 			return
 		}
 		testcheck.Check(f.t).Result(fmt.Fprint(w, `[{"id":7}]`))
-	case "/api/importers/":
-		testcheck.Check(f.t).Result(fmt.Fprint(w, `[{"extension":"gramps"},{"extension":"ged"}]`))
 	case "/api/importers/gramps/file":
 		if f.mode == "raced" {
 			// Another client commits while the server computes the preview.

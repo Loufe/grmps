@@ -7,13 +7,11 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/job"
-	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/stagedfile"
 )
@@ -27,9 +25,6 @@ func prepareNativeAdditive(ctx context.Context, client *gramps.Client, input Imp
 	var err error
 	plan.Identity, err = nativeImportIdentity(ctx, client, input)
 	if err != nil {
-		return plan, err
-	}
-	if err := requireImporter(ctx, client, input.Extension); err != nil {
 		return plan, err
 	}
 	var records []resource.RecordSnapshot
@@ -61,24 +56,6 @@ func prepareNativeAdditive(ctx context.Context, client *gramps.Client, input Imp
 		return plan, fault.Conflict(errors.New("native tree changed while the import preview was computed; retry"))
 	}
 	return plan, nil
-}
-
-// requireImporter is a capability preflight: the server would 404 a missing
-// importer only once the file is posted (importers.py:111-119), after the
-// full-tree baseline snapshot (see the misleading-refusals server gap).
-func requireImporter(ctx context.Context, client *gramps.Client, extension string) error {
-	response, err := client.Get(ctx, "importers/", nil)
-	if err != nil {
-		return err
-	}
-	var importers []resource.Object
-	if err := jsoninput.Decode(response.Body, &importers); err != nil {
-		return err
-	}
-	if !slices.ContainsFunc(importers, func(importer resource.Object) bool { return strings.EqualFold(importer.Str("extension"), extension) }) {
-		return fault.InvalidInput(fmt.Errorf("server has no %q importer (use import formats)", extension))
-	}
-	return nil
 }
 
 // additiveCounts validates the native ImportResult, retaining its messages and
