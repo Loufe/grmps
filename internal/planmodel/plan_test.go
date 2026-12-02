@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -173,4 +174,121 @@ func TestParseKindAcceptsOnlyCanonicalSingularNames(t *testing.T) {
 			t.Fatal("kind type", kind.Type())
 		}
 	}
+}
+
+func TestOutcomeAddMergeRules(t *testing.T) {
+	rec := func(handle string, outcome Status, verified bool, changed ...string) Record {
+		return Record{Type: "person", Handle: handle, Outcome: outcome, Verified: verified, Changed: changed}
+	}
+	unchanged := func(affected ...Record) Outcome {
+		return Outcome{Outcome: Unchanged, Affected: append([]Record{}, affected...), Verified: true}
+	}
+	yes, no := true, false
+	spare := make([]string, 1, 4)
+	spare[0] = "a"
+	cases := []struct {
+		name  string
+		o     Outcome
+		parts []Outcome
+		want  Outcome
+	}{
+		{"no parts give an empty, not absent, affected list",
+			Outcome{Outcome: Unchanged, Verified: true}, nil,
+			unchanged()},
+		{"no parts still merge the receiver's repeated records",
+			Outcome{Outcome: Updated, Verified: true, Affected: []Record{rec("p1", Updated, true, "a"), rec("p1", Updated, true, "b")}}, nil,
+			Outcome{Outcome: Updated, Verified: true, Affected: []Record{rec("p1", Updated, true, "a", "b")}}},
+		{"a zero receiver is unverified, so an established change reads partial",
+			Outcome{}, []Outcome{Single(rec("p1", Updated, true))},
+			Outcome{Outcome: Partial, Affected: []Record{rec("p1", Updated, true)}}},
+		{"records keep their first position and the type separates equal handles",
+			unchanged(), []Outcome{Single(rec("p1", Updated, true)), Single(Record{Type: "family", Handle: "p1", Outcome: Updated, Verified: true}), Single(rec("p2", Updated, true)), Single(rec("p1", Updated, true))},
+			Outcome{Outcome: Updated, Verified: true, Affected: []Record{rec("p1", Updated, true), {Type: "family", Handle: "p1", Outcome: Updated, Verified: true}, rec("p2", Updated, true)}}},
+		{"an uncertain record stays uncertain after a verified update",
+			unchanged(), []Outcome{Single(rec("p1", Uncertain, false)), Single(rec("p1", Updated, true))},
+			Outcome{Outcome: Uncertain, Affected: []Record{rec("p1", Uncertain, false)}}},
+		{"a later uncertain part makes the record uncertain",
+			unchanged(), []Outcome{Single(rec("p1", Updated, true)), Single(rec("p1", Uncertain, false))},
+			Outcome{Outcome: Uncertain, Affected: []Record{rec("p1", Uncertain, false)}}},
+		{"a creation survives a later update",
+			unchanged(), []Outcome{Single(rec("p1", Created, true)), Single(rec("p1", Updated, true))},
+			Outcome{Outcome: Created, Verified: true, Affected: []Record{rec("p1", Created, true)}}},
+		{"a later deletion replaces a creation on the record, not on the outcome",
+			unchanged(), []Outcome{Single(rec("p1", Created, true)), Single(rec("p1", Deleted, true))},
+			Outcome{Outcome: Created, Verified: true, Affected: []Record{rec("p1", Deleted, true)}}},
+		{"a later unchanged part keeps the record's outcome",
+			unchanged(), []Outcome{Single(rec("p1", Updated, true)), Single(rec("p1", Unchanged, true))},
+			Outcome{Outcome: Updated, Verified: true, Affected: []Record{rec("p1", Updated, true)}}},
+		{"a later change replaces an update",
+			unchanged(), []Outcome{Single(rec("p1", Updated, true)), Single(rec("p1", Deleted, true))},
+			Outcome{Outcome: Deleted, Verified: true, Affected: []Record{rec("p1", Deleted, true)}}},
+		{"a record is verified only if every part verified it, and the outcome is then partial",
+			unchanged(), []Outcome{Single(rec("p1", Updated, true)), Single(rec("p1", Updated, false))},
+			Outcome{Outcome: Partial, Affected: []Record{rec("p1", Updated, false)}}},
+		{"a later Gramps ID replaces an earlier one and an empty one keeps it",
+			unchanged(), []Outcome{Single(Record{Type: "person", Handle: "p1", GrampsID: "I1", Outcome: Created, Verified: true}), Single(Record{Type: "person", Handle: "p1", GrampsID: "I2", Outcome: Updated, Verified: true}), Single(rec("p1", Updated, true))},
+			Outcome{Outcome: Created, Verified: true, Affected: []Record{{Type: "person", Handle: "p1", GrampsID: "I2", Outcome: Created, Verified: true}}}},
+		{"changed fields are listed once each in first-seen order",
+			unchanged(), []Outcome{Single(rec("p1", Updated, true, spare...)), Single(rec("p1", Updated, true, "b", "a", "c"))},
+			Outcome{Outcome: Updated, Verified: true, Affected: []Record{rec("p1", Updated, true, "a", "b", "c")}}},
+		{"records without a handle are one uncertain creation per type",
+			unchanged(), []Outcome{Single(Record{Type: "person", Outcome: Uncertain}), Single(Record{Type: "person", Outcome: Uncertain}), Single(Record{Type: "family", Outcome: Uncertain})},
+			Outcome{Outcome: Uncertain, Affected: []Record{{Type: "person", Outcome: Uncertain}, {Type: "family", Outcome: Uncertain}}}},
+		{"recovery steps follow the parts in order",
+			Outcome{Outcome: Unchanged, Verified: true, Recovery: []string{"r0"}}, []Outcome{{Outcome: Unchanged, Verified: true, Recovery: []string{"r1"}}, {Outcome: Unchanged, Verified: true, Recovery: []string{"r2", "r3"}}},
+			Outcome{Outcome: Unchanged, Verified: true, Affected: []Record{}, Recovery: []string{"r0", "r1", "r2", "r3"}}},
+		{"diff completeness stays unknown while no part reports it",
+			unchanged(), []Outcome{unchanged()},
+			unchanged()},
+		{"the first reported diff completeness is adopted",
+			unchanged(), []Outcome{{Outcome: Unchanged, Verified: true, DiffComplete: &yes}},
+			Outcome{Outcome: Unchanged, Verified: true, Affected: []Record{}, DiffComplete: &yes}},
+		{"an incomplete diff lowers a complete one and a later complete one does not raise it",
+			Outcome{Outcome: Unchanged, Verified: true, DiffComplete: &yes}, []Outcome{{Outcome: Unchanged, Verified: true, DiffComplete: &no}, {Outcome: Unchanged, Verified: true, DiffComplete: &yes}, unchanged()},
+			Outcome{Outcome: Unchanged, Verified: true, Affected: []Record{}, DiffComplete: &no}},
+		{"an uncertain receiver stays uncertain after a verified creation",
+			Single(rec("p1", Uncertain, false)), []Outcome{Single(rec("p2", Created, true))},
+			Outcome{Outcome: Uncertain, Affected: []Record{rec("p1", Uncertain, false), rec("p2", Created, true)}}},
+		{"a partial part makes a verified update partial",
+			Single(rec("p1", Updated, true)), []Outcome{{Outcome: Partial, Verified: true}},
+			Outcome{Outcome: Partial, Verified: true, Affected: []Record{rec("p1", Updated, true)}}},
+		{"an unverified part with nothing affected leaves the outcome unverified, not partial",
+			unchanged(), []Outcome{{Outcome: Unchanged, Affected: []Record{}}},
+			Outcome{Outcome: Unchanged, Affected: []Record{}}},
+		{"a creation outranks a later change of another record",
+			unchanged(), []Outcome{Single(rec("p1", Created, true)), Single(rec("p2", Merged, true))},
+			Outcome{Outcome: Created, Verified: true, Affected: []Record{rec("p1", Created, true), rec("p2", Merged, true)}}},
+		{"a later change replaces an earlier one",
+			Single(rec("p1", Updated, true)), []Outcome{Single(rec("p2", Merged, true))},
+			Outcome{Outcome: Merged, Verified: true, Affected: []Record{rec("p1", Updated, true), rec("p2", Merged, true)}}},
+		{"an unchanged part keeps the outcome",
+			Single(rec("p1", Updated, true)), []Outcome{unchanged()},
+			Outcome{Outcome: Updated, Verified: true, Affected: []Record{rec("p1", Updated, true)}}},
+		{"a started job with nothing affected yet reports started",
+			unchanged(), []Outcome{{Outcome: Started, Affected: []Record{}}},
+			Outcome{Outcome: Started, Affected: []Record{}}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			before := changedBacking(c.o, c.parts)
+			if got := c.o.Add(c.parts...); !reflect.DeepEqual(got, c.want) {
+				t.Fatalf("got %+v, want %+v", got, c.want)
+			}
+			if after := changedBacking(c.o, c.parts); !reflect.DeepEqual(after, before) {
+				t.Fatalf("Add wrote into its inputs' changed fields: %v became %v", before, after)
+			}
+		})
+	}
+}
+
+// changedBacking copies every changed-field list's backing array, up to its
+// capacity, so a test can tell when Add appends into an input's spare room.
+func changedBacking(o Outcome, parts []Outcome) [][]string {
+	var lists [][]string
+	for _, outcome := range append([]Outcome{o}, parts...) {
+		for _, r := range outcome.Affected {
+			lists = append(lists, slices.Clone(r.Changed[:cap(r.Changed)]))
+		}
+	}
+	return lists
 }
