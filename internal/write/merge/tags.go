@@ -115,10 +115,10 @@ func (plan TagPlan) StepLabels() []write.StepLabel {
 // TagMergePreview lists the records a tag merge retags, each marked when it already carries the surviving tag.
 type TagMergePreview struct {
 	write.PreviewHead
-	Action   string    `json:"action"`
-	Type     string    `json:"type"`
-	Survivor MergedTag `json:"survivor"`
-	Other    MergedTag `json:"other"`
+	Action   string             `json:"action"`
+	Type     string             `json:"type"`
+	Survivor resource.TitledRef `json:"survivor"`
+	Other    resource.TitledRef `json:"other"`
 	resource.Listing[TaggedRecord]
 	CanApply bool `json:"can_apply"`
 }
@@ -126,19 +126,13 @@ type TagMergePreview struct {
 func (v TagMergePreview) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	p.Line("Merge tags")
-	p.Fields(output.Field("Survivor", v.Survivor.Name), output.Field("Merge into survivor", v.Other.Name),
+	p.Fields(output.Field("Survivor", v.Survivor.Title), output.Field("Merge into survivor", v.Other.Title),
 		output.Field("Can apply", v.CanApply))
 	v.Listing.RenderText(p, "Records to retag", "", []string{"Type", "ID", "Already tagged"}, func(record TaggedRecord) []string {
 		return []string{record.Type, record.GrampsID, strconv.FormatBool(record.AlreadyTagged)}
 	})
 	v.PreviewHead.RenderText(p)
 	return p.Err()
-}
-
-// MergedTag names a tag in a tag merge.
-type MergedTag struct {
-	resource.RecordRef
-	Name string `json:"name"`
 }
 
 // TaggedRecord is a record the merge retags.
@@ -153,10 +147,7 @@ func (plan TagPlan) Preview(hash string) output.Text {
 		before, _ := move.Before["tag_list"].([]any)
 		records = append(records, TaggedRecord{RecordRef: resource.RefOf(move.Type, move.Before), AlreadyTagged: slices.Contains(before, plan.Survivor["handle"])})
 	}
-	tag := func(record resource.Object) MergedTag {
-		return MergedTag{RecordRef: resource.RefOf(resource.Tags, record), Name: record.Str("name")}
-	}
-	return TagMergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge", Type: resource.Tags.Singular, Survivor: tag(plan.Survivor), Other: tag(plan.Other), Listing: resource.CompleteListing(records), CanApply: true}
+	return TagMergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge", Type: resource.Tags.Singular, Survivor: resource.TitledRefOf(resource.Tags, plan.Survivor), Other: resource.TitledRefOf(resource.Tags, plan.Other), Listing: resource.CompleteListing(records), CanApply: true}
 }
 
 // Tags deletes the merged tag last, only after every move is verified and its

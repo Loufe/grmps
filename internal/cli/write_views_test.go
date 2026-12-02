@@ -51,6 +51,9 @@ func TestRecordWriteTextViews(t *testing.T) {
 	if !strings.HasPrefix(created, "outcome:") {
 		t.Errorf("write receipt did not lead with its outcome\n%s", created)
 	}
+	if title := executeImport(t, base, "sources", "create", "--title", "Copy register").Obj("result").Str("title"); title != "Copy register" {
+		t.Errorf("JSON receipt does not hold the title its text prints: %q", title)
+	}
 	out := commandText(t, base, []string{"sources", "edit", "S1", "--title", "Revised register", "--dry-run"},
 		"Planned steps (1)", "source S1", "Register → Revised register", "Apply:", "sources edit")
 	if strings.Contains(out, "private-source-handle") || strings.Contains(out, "--dry-run") {
@@ -68,10 +71,14 @@ func TestEventAndTaskWriteTextViews(t *testing.T) {
 	fake, base := recordServer(t)
 	fake.SeedJSON(t, "events", `{"handle":"private-event-handle","gramps_id":"E1","type":"Census"}`)
 	fake.SeedJSON(t, "people", `{"handle":"private-person-handle","gramps_id":"I1","birth_ref_index":-1,"death_ref_index":-1,"event_ref_list":[{"ref":"private-event-handle","role":"Witness"}]}`)
+	fake.SeedJSON(t, "people", `{"handle":"private-other-handle","gramps_id":"I2","birth_ref_index":-1,"death_ref_index":-1,"event_ref_list":[{"ref":"private-event-handle","role":"Witness"}]}`)
 	out := commandText(t, base, []string{"events", "detach", "E1", "--from", "person:private-person-handle", "--role", "Witness"},
 		"Unlink event E1", "Subjects (1)", "person:I1")
 	if strings.Contains(out, "private-event-handle") || strings.Contains(out, "private-person-handle") {
 		t.Errorf("event unlink leaked handles\n%s", out)
+	}
+	if id := executeImport(t, base, "events", "detach", "E1", "--from", "person:I2", "--role", "Witness").Obj("result").Str("event_id"); id != "E1" {
+		t.Errorf("JSON unlink receipt does not name the event its text names: %q", id)
 	}
 	out = commandText(t, base, []string{"tasks", "create", "Compare registers", "--text", "Compare the source copies", "--subject", "person:private-person-handle"},
 		"Compare registers", "Subjects (1)", "person:I1")
@@ -90,9 +97,15 @@ func TestMergeTextViews(t *testing.T) {
 	seedDuplicateCitations(t, fake)
 	nativeMerges(t, fake, nil)
 	args := []string{"citations", "merge", "C1", "C2"}
+	if preview := executeImport(t, base, append(slices.Clone(args), "--dry-run")...); preview.Obj("survivor").Str("title") != "p. 12, entry 8" || preview.Obj("other").Str("title") != "p. 12, entry 8" {
+		t.Errorf("JSON merge preview does not hold the titles its text prints: %v %v", preview["survivor"], preview["other"])
+	}
 	commandText(t, base, append(slices.Clone(args), "--dry-run"), "Merge citation", "Survivor:", "C1", "Merge into survivor:", "C2",
 		"Incoming references (1)", "E2", "Carried to the survivor:", "N2", "Review hash:", "--expect")
 	commandText(t, base, confirmedArgs(t, base, args...), "outcome:", "merged", "Survivor: citation C1", "p. 12, entry 8")
+	if title := executeConfirmedImport(t, base, "citations", "merge", "C1", "C10").Obj("result").Str("title"); title != "p. 12, entry 8" {
+		t.Errorf("JSON merge result does not hold the title its text prints: %q", title)
+	}
 
 	fake.SeedJSON(t, "tags", `{"handle":"private-tag-survivor","name":"Research"}`)
 	fake.SeedJSON(t, "tags", `{"handle":"private-tag-removed","name":"research"}`)
@@ -126,6 +139,9 @@ func TestMediaUploadTextViews(t *testing.T) {
 	}
 	replace := []string{"media", "replace", "O0001", file, "--missing"}
 	commandText(t, base, append(slices.Clone(replace), "--dry-run"), "Replace media O0001 Register scan", "Original missing:", "Review hash:", "Apply:")
+	if title := executeImport(t, base, append(slices.Clone(replace), "--dry-run")...).Str("title"); title != "Register scan" {
+		t.Errorf("JSON replacement preview does not hold the title its text prints: %q", title)
+	}
 	commandText(t, base, replace, "outcome:", "unchanged", "media O0001 Register scan", "File verified:")
 }
 
@@ -204,6 +220,9 @@ func TestBookmarkWriteTextViews(t *testing.T) {
 	out := commandText(t, base, args, "outcome:", "Bookmarks people I1", "Bookmarks after:")
 	if strings.Contains(out, "private-person-handle") {
 		t.Error("text exposed bookmark handles", out)
+	}
+	if id := executeConfirmedImport(t, base, "bookmarks", "delete", "person", "I1").Obj("result").Str("gramps_id"); id != "I1" {
+		t.Errorf("JSON bookmark receipt does not name the record its text names: %q", id)
 	}
 	fake.SeedJSON(t, "people", `{"handle":"private-other-handle","gramps_id":"I2","primary_name":{"first_name":"Kelly"}}`)
 	file := filepath.Join(t.TempDir(), "bookmarks.json")
@@ -298,6 +317,9 @@ func TestReconcilePrimaryRepairTextViews(t *testing.T) {
 	}
 	args := []string{"reconcile", "repair-primary", path, "--step", "1"}
 	commandText(t, base, append(slices.Clone(args), "--dry-run"), "Repair primary events I1", path, "Birth event:", "E2", "Dry run", "Apply:")
+	if preview := executeImport(t, base, append(slices.Clone(args), "--dry-run")...); preview.Obj("person").Str("gramps_id") != "I1" || preview.Obj("primary_events").Obj("birth").Str("gramps_id") != "E2" {
+		t.Errorf("JSON repair preview does not name the person and event its text names: %v %v", preview["person"], preview["primary_events"])
+	}
 	out := commandText(t, base, args, "Repair primary events", "Saved plan updated:", "true")
 	if strings.Contains(out, "Dry run") || strings.Contains(out, "private-new-birth") {
 		t.Error("completed repair emitted dry-run text or a native handle", out)

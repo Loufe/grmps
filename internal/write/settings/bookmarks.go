@@ -113,17 +113,17 @@ func (plan BookmarkPlan) Preview(hash string) output.Text {
 
 // bookmarkValue is a bookmark write's record and its namespace's list before and after.
 type bookmarkValue struct {
-	ID        string `json:"-"`
 	Storage   string `json:"storage"`
 	Namespace string `json:"namespace"`
 	Handle    string `json:"handle"`
+	GrampsID  string `json:"gramps_id"`
 	Before    any    `json:"before"`
 	Bookmarks any    `json:"bookmarks"`
 }
 
 func (r bookmarkValue) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line("Bookmarks", r.Namespace, r.ID)
+	p.Line("Bookmarks", r.Namespace, r.GrampsID)
 	renderBookmarkCounts(p, r.Before, r.Bookmarks)
 	return p.Err()
 }
@@ -141,7 +141,7 @@ func bookmarkWrite(input BookmarkInput) write.Reviewed[BookmarkPlan] {
 func applyBookmark(ctx context.Context, session *write.Session, plan BookmarkPlan) (write.Result, error) {
 	client := session.Client()
 	// The list before the change keeps an unreviewed apply reversible from its output.
-	value := bookmarkValue{ID: plan.Record.Str("gramps_id"), Storage: bookmarkStorage, Namespace: plan.Namespace, Handle: plan.Handle, Before: plan.Before[plan.Namespace], Bookmarks: plan.After[plan.Namespace]}
+	value := bookmarkValue{Storage: bookmarkStorage, Namespace: plan.Namespace, Handle: plan.Handle, GrampsID: plan.Record.Str("gramps_id"), Before: plan.Before[plan.Namespace], Bookmarks: plan.After[plan.Namespace]}
 	if !plan.Changed {
 		return write.NoChange(value), nil
 	}

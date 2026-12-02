@@ -270,7 +270,7 @@ func Replace(ctx context.Context, runtime write.Runtime, options ReplaceOptions)
 		},
 		Stale: "media record or tree changed since review; no replacement sent",
 		Preview: func(before resource.Object, hash string) (write.Result, error) {
-			return write.Result{Value: ReplacePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Handle: before.Str("handle"), GrampsID: before.Str("gramps_id"), Title: before.Str("desc"), File: options.File, ExpectedFile: original.FileDigest, MIME: options.MIME, Missing: options.Missing, Backup: options.Backup}}, nil
+			return write.Result{Value: ReplacePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Handle: before.Str("handle"), GrampsID: before.Str("gramps_id"), Title: resource.Media.Title(before), File: options.File, ExpectedFile: original.FileDigest, MIME: options.MIME, Missing: options.Missing, Backup: options.Backup}}, nil
 		},
 		Send: func(ctx context.Context, session *write.Session, before resource.Object) (write.Result, error) {
 			return sendReplacement(ctx, session, before, snapshot, options)
@@ -282,8 +282,8 @@ func Replace(ctx context.Context, runtime write.Runtime, options ReplaceOptions)
 type ReplacePreview struct {
 	write.PreviewHead
 	Handle       string               `json:"handle"`
-	Title        string               `json:"-"`
 	GrampsID     string               `json:"gramps_id"`
+	Title        string               `json:"title"`
 	File         string               `json:"file"`
 	ExpectedFile fileinput.FileDigest `json:"expected_file"`
 	MIME         string               `json:"mime"`

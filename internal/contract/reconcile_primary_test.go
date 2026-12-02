@@ -99,7 +99,7 @@ func repairCommittedPrimaryPlan(t *testing.T, s session, path, person, birth str
 		t.Fatal("failed resume destroyed the recovery snapshot", err)
 	}
 	preview := s.command(t, "", "reconcile", "repair-primary", path, "--step", "1", "--dry-run")
-	if preview["saved_plan_updated"] != false || preview.Obj("primary_events").Str("birth") != birth {
+	if preview["saved_plan_updated"] != false || preview.Obj("primary_events").Obj("birth").Str("handle") != birth {
 		t.Fatal("repair changed the intended event identity", preview)
 	}
 	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(before, after) {

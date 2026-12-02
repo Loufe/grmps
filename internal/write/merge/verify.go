@@ -92,13 +92,12 @@ func (v *mergeVerification) verify(ctx context.Context, client *gramps.Client) (
 	}
 	diff := append([]planmodel.RecordDiff{write.Diff(kind, plan.Survivor, merged), write.Diff(kind, plan.Other, nil)}, changes...)
 	outcome := planmodel.Outcome{Outcome: planmodel.Merged, Verified: true, Affected: append(v.removal(), changed...)}
-	return write.Result{Value: MergeResult{RecordRef: resource.RecordRef{Type: kind.Singular, Handle: survivor, GrampsID: merged.Str("gramps_id")}, Name: kind.Title(merged), RemovedHandle: other, ReviewHash: v.hash, DiscardedFields: plan.Discarded, VitalSelections: plan.Vitals}, Record: merged, Outcome: outcome, Diff: diff}, nil
+	return write.Result{Value: MergeResult{TitledRef: resource.TitledRef{RecordRef: resource.RecordRef{Type: kind.Singular, Handle: survivor, GrampsID: merged.Str("gramps_id")}, Title: kind.Title(merged)}, RemovedHandle: other, ReviewHash: v.hash, DiscardedFields: plan.Discarded, VitalSelections: plan.Vitals}, Record: merged, Outcome: outcome, Diff: diff}, nil
 }
 
 // MergeResult reports a verified merge: the survivor, the removed record's handle, the reviewed plan's hash, and the fields and vital selections the merge discarded or kept.
 type MergeResult struct {
-	resource.RecordRef
-	Name            string                 `json:"-"`
+	resource.TitledRef
 	RemovedHandle   string                 `json:"removed_handle"`
 	ReviewHash      string                 `json:"review_hash"`
 	DiscardedFields []string               `json:"discarded_fields"`
@@ -107,7 +106,7 @@ type MergeResult struct {
 
 func (r MergeResult) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line("Survivor:", r.TextLabel(), r.Name)
+	p.Line("Survivor:", r.TextLabel(), r.Title)
 	renderMergeDetails(p, r.DiscardedFields, nil, r.VitalSelections)
 	return p.Err()
 }

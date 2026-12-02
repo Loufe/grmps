@@ -35,24 +35,23 @@ func RepairPrimary(ctx context.Context, r write.Runtime, path string, number int
 	return repairReconciliationPrimary(ctx, session.Client(), path, number, true)
 }
 
-// PrimaryRepair is a repair-primary result: the plan and step repaired, whether the saved plan changed, the birth and death events kept and the reference order changes.
+// PrimaryRepair is a repair-primary result: the plan and step repaired, the person, whether the saved plan changed, the birth and death events kept and the reference order changes.
 type PrimaryRepair struct {
 	write.PreviewHead
-	Plan             string            `json:"plan"`
-	Step             int               `json:"step"`
-	SavedPlanUpdated bool              `json:"saved_plan_updated"`
-	Completed        int               `json:"completed"`
-	PrimaryEvents    map[string]string `json:"primary_events"`
-	Changes          []resource.Object `json:"changes"`
-	person           resource.Object
-	primaryIDs       map[string]string
+	Plan             string                        `json:"plan"`
+	Step             int                           `json:"step"`
+	Person           resource.TitledRef            `json:"person"`
+	SavedPlanUpdated bool                          `json:"saved_plan_updated"`
+	Completed        int                           `json:"completed"`
+	PrimaryEvents    map[string]resource.RecordRef `json:"primary_events"`
+	Changes          []resource.Object             `json:"changes"`
 }
 
 func (r PrimaryRepair) WriteText(w io.Writer) error {
 	p := output.NewText(w)
-	p.Line("Repair primary events", r.person.Str("gramps_id"), resource.NameText(r.person.Obj("primary_name")))
+	p.Line("Repair primary events", r.Person.GrampsID, r.Person.Title)
 	p.Fields(output.Field("Plan", r.Plan), output.Field("Step", r.Step), output.Field("Saved plan updated", r.SavedPlanUpdated))
-	p.Fields(output.Field("Birth event", r.primaryIDs["birth"]), output.Field("Death event", r.primaryIDs["death"]))
+	p.Fields(output.Field("Birth event", r.PrimaryEvents["birth"].GrampsID), output.Field("Death event", r.PrimaryEvents["death"].GrampsID))
 	p.Document(planmodel.RecordDiff{Changes: r.Changes})
 	r.RenderText(p)
 	return p.Err()
@@ -104,17 +103,12 @@ func repairReconciliationPrimary(ctx context.Context, client *gramps.Client, pat
 		}
 		updated = true
 	}
-	return PrimaryRepair{PreviewHead: write.PreviewHead{DryRun: !save}, Plan: path, Step: number, SavedPlanUpdated: updated, Completed: plan.Completed, PrimaryEvents: selections.handles, Changes: changes, person: after, primaryIDs: selections.ids}, nil
-}
-
-type primarySelections struct {
-	handles map[string]string
-	ids     map[string]string
+	return PrimaryRepair{PreviewHead: write.PreviewHead{DryRun: !save}, Plan: path, Step: number, SavedPlanUpdated: updated, Person: resource.TitledRefOf(resource.People, after), Completed: plan.Completed, PrimaryEvents: selections, Changes: changes}, nil
 }
 
 // normalizePlannedPrimaryEvents reorders references without changing the chosen event identities, checking each choice against its live event first.
-func normalizePlannedPrimaryEvents(ctx context.Context, client *gramps.Client, after resource.Object) (primarySelections, error) {
-	selections := primarySelections{handles: map[string]string{}, ids: map[string]string{}}
+func normalizePlannedPrimaryEvents(ctx context.Context, client *gramps.Client, after resource.Object) (map[string]resource.RecordRef, error) {
+	selections := map[string]resource.RecordRef{}
 	for _, primary := range []string{"birth", "death"} {
 		field := primary + "_ref_index"
 		if after[field] == nil {
@@ -123,7 +117,7 @@ func normalizePlannedPrimaryEvents(ctx context.Context, client *gramps.Client, a
 		index, err := strconv.Atoi(after.Str(field))
 		refs := resource.List(after["event_ref_list"])
 		if err != nil || index < -1 || index >= len(refs) {
-			return primarySelections{}, fmt.Errorf("planned %s is invalid", field)
+			return nil, fmt.Errorf("planned %s is invalid", field)
 		}
 		if index == -1 {
 			continue
@@ -131,14 +125,14 @@ func normalizePlannedPrimaryEvents(ctx context.Context, client *gramps.Client, a
 		handle := refs[index].Str("ref")
 		event, err := resource.Stored(ctx, client, resource.Events, handle)
 		if err != nil {
-			return primarySelections{}, err
+			return nil, err
 		}
 		if err := resource.ValidateEventSelection(event.Str("type"), refs[index].Str("role"), primary); err != nil {
-			return primarySelections{}, err
+			return nil, err
 		}
-		selections.handles[primary], selections.ids[primary] = handle, event.Str("gramps_id")
+		selections[primary] = resource.RefOf(resource.Events, event)
 		if err := resource.SelectPrimaryEventReference(after, primary, index); err != nil {
-			return primarySelections{}, err
+			return nil, err
 		}
 	}
 	return selections, nil

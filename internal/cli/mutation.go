@@ -25,9 +25,9 @@ func mutationValue(r write.MutationResult, summary func(write.MutationResult) ou
 
 // mutationSummary identifies a written record, with a null gramps_id for a tag, then the fields the write changed, the subjects it linked or detached and the record's original URLs.
 type mutationSummary struct {
-	Name     string   `json:"-"`
 	Handle   string   `json:"handle"`
 	GrampsID any      `json:"gramps_id"`
+	Title    string   `json:"title"`
 	Type     any      `json:"type,omitempty"`
 	Changed  []string `json:"changed,omitzero"`
 	Linked   []string `json:"linked,omitzero"`
@@ -39,7 +39,7 @@ type mutationSummary struct {
 func (r mutationSummary) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	id, _ := r.GrampsID.(string)
-	p.Line(id, r.Name)
+	p.Line(id, r.Title)
 	p.Fields(output.Field("Type", nativecode.TypeName(r.Type)),
 		output.Field("Changed fields", strings.Join(r.Changed, ", ")),
 		output.Field("Original URL", r.URLs.Str("original_url")))
@@ -66,7 +66,7 @@ func renderMutationLinks(p *output.Layout, label string, links []string) {
 func summaryOf(r write.MutationResult) mutationSummary {
 	urls := resource.Object{}
 	resource.AddOriginalURLSummary(urls, r.Record)
-	return mutationSummary{Name: r.Kind.Title(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], URLs: urls}
+	return mutationSummary{Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Title: r.Kind.Title(r.Record), URLs: urls}
 }
 
 // changedSummary identifies the record and lists its changed fields.
@@ -83,7 +83,7 @@ func changedFields(r write.MutationResult) mutationSummary {
 
 // linkedSummary identifies a typed record and the subjects linked to it.
 func linkedSummary(r write.MutationResult) output.Text {
-	return mutationSummary{Name: r.Kind.Title(r.Record), Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Type: r.Record["type"], Linked: write.SubjectReferences(r.Linked)}
+	return mutationSummary{Handle: r.Record.Str("handle"), GrampsID: r.Record["gramps_id"], Title: r.Kind.Title(r.Record), Type: r.Record["type"], Linked: write.SubjectReferences(r.Linked)}
 }
 
 func (a *app) mutationCommand(kind resource.Type, create bool) *cobra.Command {

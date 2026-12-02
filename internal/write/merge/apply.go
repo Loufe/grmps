@@ -130,12 +130,10 @@ func (review mergeReview) ReviewHash() (string, error) { return review.hash, nil
 // MergePreview reviews merging other into survivor: the other records the merge commits and their references it moves, what the removed record brings to the survivor, the survivor's values it replaces with the other's, as change entries, the values it loses, the birth and death selections, the selection indexes it shifts, whether the home person moves to the survivor, which history undo does not reverse, what blocks it and the native merge arguments. Media is the survivor's reviewed original, null for other record types.
 type MergePreview struct {
 	write.PreviewHead
-	Action          string             `json:"action"`
-	Type            string             `json:"type"`
-	Survivor        resource.RecordRef `json:"survivor"`
-	Other           resource.RecordRef `json:"other"`
-	survivorName    string
-	otherName       string
+	Action          string                      `json:"action"`
+	Type            string                      `json:"type"`
+	Survivor        resource.TitledRef          `json:"survivor"`
+	Other           resource.TitledRef          `json:"other"`
 	Incoming        []MergeRecord               `json:"incoming"`
 	Carried         MergeCarried                `json:"carried"`
 	Changed         []resource.Object           `json:"changed"`
@@ -153,7 +151,7 @@ type MergePreview struct {
 func (v MergePreview) WriteText(w io.Writer) error {
 	p := output.NewText(w)
 	p.Line("Merge", v.Type)
-	p.Fields(output.Field("Survivor", mergeLabel(v.Survivor, v.survivorName)), output.Field("Merge into survivor", mergeLabel(v.Other, v.otherName)),
+	p.Fields(output.Field("Survivor", mergeLabel(v.Survivor)), output.Field("Merge into survivor", mergeLabel(v.Other)),
 		output.Field("Record changes", v.RecordChanges), output.Field("Can apply", v.CanApply))
 	v.renderEffects(p)
 	renderMergeDetails(p, nil, v.Blockers, v.VitalSelections)
@@ -168,8 +166,8 @@ func (v MergePreview) WriteText(w io.Writer) error {
 	return p.Err()
 }
 
-func mergeLabel(ref resource.RecordRef, name string) string {
-	return strings.TrimSpace(cmp.Or(ref.GrampsID, ref.Handle) + " " + name)
+func mergeLabel(ref resource.TitledRef) string {
+	return strings.TrimSpace(cmp.Or(ref.GrampsID, ref.Handle) + " " + ref.Title)
 }
 
 func (v MergePreview) renderEffects(p *output.Layout) {
@@ -226,7 +224,7 @@ func renderMergeDetails(p *output.Layout, discarded, blockers []string, vitals [
 func (review mergeReview) Preview(hash string) output.Text {
 	plan := review.MergePlan
 	label := func(ref resource.Reference) string { return review.labels[ref] }
-	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: resource.RefOf(plan.Type, plan.Survivor), Other: resource.RefOf(plan.Type, plan.Other), survivorName: plan.Type.Title(plan.Survivor), otherName: plan.Type.Title(plan.Other), Incoming: mergeRecords(plan), Carried: mergeCarried(plan, label), Changed: mergeChanges(plan), Discarded: mergeDiscards(plan, label), VitalSelections: plan.Vitals, VitalShifts: plan.VitalShifts, HomePerson: plan.HomePerson, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, RecordChanges: plan.RecordChanges(), CanApply: plan.ValidateDiscard(review.accepted) == nil}
+	return MergePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_review", Type: plan.Type.Singular, Survivor: resource.TitledRefOf(plan.Type, plan.Survivor), Other: resource.TitledRefOf(plan.Type, plan.Other), Incoming: mergeRecords(plan), Carried: mergeCarried(plan, label), Changed: mergeChanges(plan), Discarded: mergeDiscards(plan, label), VitalSelections: plan.Vitals, VitalShifts: plan.VitalShifts, HomePerson: plan.HomePerson, Blockers: plan.Blockers, Arguments: plan.Arguments, Media: plan.Media, RecordChanges: plan.RecordChanges(), CanApply: plan.ValidateDiscard(review.accepted) == nil}
 }
 
 // Run returns the verified survivor as the result's Record.
