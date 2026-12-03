@@ -66,7 +66,7 @@ Give the assistant its own Gramps Web account with the role that fits what it sh
 
 The assistant searches, reads and edits records, evidence, media, tasks and history with the same previews, limits and verification as a terminal. It has three kinds of tool, which the app can approve separately: tools that only read, which are safe to always allow; a tool for writes that need no review hash; and a tool for deletions, merges and other writes confirmed with `--expect`, which is worth approving each time.
 
-Claude Desktop uses the extension's **Folder for files** setting. Manual entries use `GRAMPS_FOLDER`. `grmps help assistant` describes file access and `gramps_help` lists available commands. The assistant sees images through `media preview`. [MCP scope and limits](mcp-files.md#command-scope-and-limits) lists the terminal-only workflows, tool review fields and call limits. [Files for assistants](mcp-files.md) explains which files the tools use.
+Claude Desktop uses the extension's **Folder for files** setting. Manual entries use `GRAMPS_FOLDER`. `grmps help assistant` describes file access and `gramps_help` lists available commands. Use `gramps_image` to show a Gramps media image or a region in the conversation. [MCP scope and limits](mcp-files.md#command-scope-and-limits) lists the terminal-only workflows, tool review fields and call limits. [Files for assistants](mcp-files.md) explains which files the tools use.
 
 ## Writing
 

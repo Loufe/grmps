@@ -19,7 +19,7 @@ func (a *app) runtime(cmd *cobra.Command, options connect.Options) (write.Runtim
 	if a.env.Scope.Writes == NoWrites {
 		return write.Runtime{}, fault.InvalidInput(errors.New(cmd.CommandPath() + " can change the tree, and this run only reads; nothing was sent"))
 	}
-	if err := checkConfirmation(cmd, a.env.Scope.Writes); err != nil {
+	if err := checkConfirmation(cmd, a.env.Scope); err != nil {
 		return write.Runtime{}, err
 	}
 	options.Operation = cmd.CommandPath()

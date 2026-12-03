@@ -527,6 +527,17 @@ func TestMCPReviewedWritePreviewsThenAppliesWithHash(t *testing.T) {
 	fake, session := connectMCP(t)
 	fake.SeedJSON(t, "notes", `{"handle":"n1","gramps_id":"N0001","type":"Research","text":{"string":"Synthetic note","tags":[]}}`)
 	deletion := []string{"notes", "delete", "N0001"}
+	help, failed := callTool(t, session, "gramps_help", map[string]any{"command": deletion[:2]})
+	if failed || !strings.Contains(help, "MCP previews and approvals") || !strings.Contains(help, "gramps_help") {
+		t.Errorf("write help omitted the MCP review instructions: %s", help)
+	}
+	readable, failed := callTool(t, session, "gramps_reviewed_write", map[string]any{
+		"args": append(slices.Clone(deletion), "--format", "text"),
+	})
+	if failed || !strings.Contains(readable, "gramps_reviewed_write") ||
+		!strings.Contains(readable, "expect field") || strings.Contains(readable, "--expect=") {
+		t.Errorf("readable preview gave the wrong apply instructions: %s", readable)
+	}
 	text, failed := callTool(t, session, "gramps_reviewed_write", map[string]any{"args": deletion})
 	var preview resource.Object
 	if failed || jsoninput.Decode([]byte(text), &preview) != nil || preview.Str("review_hash") == "" {
