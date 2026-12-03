@@ -36,6 +36,19 @@ type ReviewedMedia struct {
 	Transcript  string `json:"transcript,omitempty"`
 }
 
+// parseMetadata validates the media fields shared by captures and reviewed plans.
+// A capture can leave a field blank while it is still being researched.
+func (m ReviewedMedia) parseMetadata() (map[string]any, error) {
+	date, err := dates.ParseDate(m.Date)
+	if err != nil {
+		return nil, err
+	}
+	if err := resource.ValidateOriginalURL(m.OriginalURL); err != nil {
+		return nil, err
+	}
+	return date, nil
+}
+
 func (e *EvidenceReview) aliases(bundleHash string) (map[string]string, error) {
 	aliases := map[string]string{}
 	if e == nil {
@@ -74,15 +87,24 @@ func (p *planner) shareCitation(prior map[string]string, previous string, curren
 	if current.Kind != "citation" {
 		return false
 	}
-	left, right := p.citationAliases[previous], p.citationAliases[current.Source]
-	if left != "" || right != "" {
-		return left == current.Source || right == previous || left != "" && left == right
+	left, right := p.citationRepresentative(previous), p.citationRepresentative(current.Source)
+	if left == right {
+		return true
 	}
 	if prior[previous] != current.Ref || prior[current.Source] != current.Ref {
 		return false
 	}
-	p.citationAliases[current.Source] = previous
+	// A same-snapshot rematch can find exact repeats inside a previously
+	// reviewed group. Join the representatives so both groups survive.
+	p.citationAliases[right] = left
 	return true
+}
+
+func (p *planner) citationRepresentative(ref string) string {
+	for p.citationAliases[ref] != "" {
+		ref = p.citationAliases[ref]
+	}
+	return ref
 }
 
 func (p *planner) reviewEvidence() error {
@@ -101,7 +123,9 @@ func (p *planner) reviewEvidence() error {
 			}
 		}
 	}
-	for ref, owner := range p.citationAliases {
+	for ref := range p.citationAliases {
+		owner := p.citationRepresentative(ref)
+		p.citationAliases[ref] = owner
 		p.aliases[ref] = p.aliases[owner]
 	}
 	return nil
@@ -168,11 +192,8 @@ func (p *planner) applyMediaReview(ctx context.Context, record collection.Record
 	if strings.TrimSpace(review.Title) == "" || strings.TrimSpace(review.Date) == "" || strings.TrimSpace(review.Provenance) == "" {
 		return fmt.Errorf("reviewed media needs a title, date (or text qualification), and provenance")
 	}
-	date, err := dates.ParseDate(review.Date)
+	date, err := review.parseMetadata()
 	if err != nil {
-		return err
-	}
-	if err := resource.ValidateOriginalURL(review.OriginalURL); err != nil {
 		return err
 	}
 	op.Input["desc"], op.Input["date"] = review.Title, date

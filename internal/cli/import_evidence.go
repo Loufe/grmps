@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 
@@ -69,7 +70,7 @@ func readEvidenceCaptureDir(cmd *cobra.Command, directory string) ([]importplan.
 		}
 		entry, err := decodeFlag[importplan.CapturedImage](cmd, "capture-dir", "@"+filepath.Join(directory, file.Name()))
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("capture %q: %w", file.Name(), err)
 		}
 		entries = append(entries, entry)
 	}
