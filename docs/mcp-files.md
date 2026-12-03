@@ -6,6 +6,17 @@ What an assistant connected through `grmps mcp` can do with local files, what be
 
 The user sets one folder: `GRAMPS_FOLDER` in the server entry, the Claude Desktop extension's **Folder for files** setting, or the same field on the Codex plugin's browser setup page. Every path a tool call names is relative to it and must stay inside it. Without a folder, commands that name a path, such as `media upload` and `collection`, are left out of the command list and explain how to set one when called; an assistant that reports them unknown or unavailable has no folder.
 
+## Command scope and limits
+
+| Area | MCP workflow |
+| --- | --- |
+| Commands and credentials | Use `gramps_help` to list the available commands. Each call uses the server and account configured for that MCP server. Use the terminal CLI for account administration, raw API access, whole-tree restore and synchronization. |
+| Files | Paths stay inside **Folder for files**. Use `gramps_write` to create local files such as saved reports, backups and evidence drafts. |
+| Preview and approval | Set `dry_run` on `gramps_write` to preview a write. `gramps_reviewed_write` previews by default. To apply, put the preview's `review_hash` in the tool's `expect` field. Leave `--expect` out of that tool's command arguments and keep any `--dry-run` argument consistent with the tool fields. |
+| Import plans | MCP can prepare and apply selective collection import plans without plan-level merges. Use the CLI to prepare a general reconciliation plan or repair an interrupted upload. Standalone reviewed merges use `gramps_reviewed_write`. |
+| Write limits | A call defaults to 25 record changes. Configure `GRAMPS_MAX_RECORD_CHANGES` and, for image uploads in a plan, `GRAMPS_MAX_IMAGE_UPLOADS` in the server environment. |
+| Waits | The command deadline defaults to two minutes and the lock wait to ten seconds. For a long read, adjust `--deadline` in the command arguments. The desktop client can also cancel its call. |
+
 ## Why grmps opens the files
 
 The assistant sends a path and grmps reads or writes the file directly in the configured folder. This preserves the original bytes of images, databases, archives and saved JSON without spending the assistant's context on the file.

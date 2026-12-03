@@ -53,12 +53,15 @@ func (a *app) serveMCP(cmd *cobra.Command, browser bool) error {
 	if err != nil {
 		return err
 	}
-	options.Run = func(ctx context.Context, class mcpserver.Class, args []string, input string) (out mcpserver.Output) {
+	options.Run = func(ctx context.Context, invocation mcpserver.Invocation) (out mcpserver.Output) {
 		path, folderErr := folder(ctx)
-		env := toolEnvironment(a.env, class, path)
+		env := toolEnvironment(a.env, invocation.Class, path)
+		if invocation.Preview || invocation.Class == mcpserver.Reviewed {
+			env.Scope.review = &toolReview{preview: invocation.Preview, expect: invocation.Expect}
+		}
 		env.Scope.browserSetup = browser
 		env.Scope.folderErr = folderErr
-		err := Run(ctx, a.version, args, Streams{In: strings.NewReader(input), Out: &out.Stdout, Err: &out.Stderr}, env)
+		err := Run(ctx, a.version, invocation.Args, Streams{In: strings.NewReader(invocation.Input), Out: &out.Stdout, Err: &out.Stderr}, env)
 		out.Exit = ExitCode(err)
 		return out
 	}

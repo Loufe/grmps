@@ -497,10 +497,12 @@ func TestMCPWriteDryRunChangesNothing(t *testing.T) {
 	if failed || !strings.Contains(text, `"dry_run":true`) || !strings.Contains(text, "Marie") {
 		t.Fatal("write preview", failed, text)
 	}
-	// A preview flag placed among the words would become a flag's value.
-	text, failed = callTool(t, session, "gramps_write", map[string]any{"args": []string{"notes", "create", "--text", "--"}, "dry_run": true})
-	if failed || !strings.Contains(text, `"dry_run":true`) {
-		t.Fatal("preview of a -- value", failed, text)
+	// Flag-like note text is a value. The command parser decides what is a flag.
+	for _, value := range []string{"--", "--dry-run=false"} {
+		text, failed = callTool(t, session, "gramps_write", map[string]any{"args": []string{"notes", "create", "--text", value}, "dry_run": true})
+		if failed || !strings.Contains(text, `"dry_run":true`) {
+			t.Fatal("preview of flag-like note text", value, failed, text)
+		}
 	}
 	// gramps_reviewed_write previews whenever expect is absent.
 	for tool, arguments := range map[string]map[string]any{"gramps_write": {"dry_run": true}, "gramps_reviewed_write": {}} {
@@ -508,6 +510,11 @@ func TestMCPWriteDryRunChangesNothing(t *testing.T) {
 		text, failed = callTool(t, session, tool, arguments)
 		if !failed || !strings.Contains(text, "flag needs an argument: --text") {
 			t.Fatal(tool, "trailing value flag", failed, text)
+		}
+		arguments["args"] = []string{"notes", "create", "--text", "Synthetic note", "--dry-run=false"}
+		text, failed = callTool(t, session, tool, arguments)
+		if !failed || !strings.Contains(text, "preview") {
+			t.Errorf("%s let a command argument override the tool preview: %s", tool, text)
 		}
 	}
 	if writes := mutations(fake.Requests()); len(writes) != 0 {
@@ -525,6 +532,7 @@ func TestMCPReviewedWritePreviewsThenAppliesWithHash(t *testing.T) {
 	if failed || jsoninput.Decode([]byte(text), &preview) != nil || preview.Str("review_hash") == "" {
 		t.Fatal("reviewed preview", failed, text)
 	}
+	refusedImportTool(t, session, "gramps_reviewed_write", "the tool's expect field", "notes", "delete", "N0001", "--expect", preview.Str("review_hash"))
 	text, failed = callTool(t, session, "gramps_reviewed_write", map[string]any{"args": deletion, "expect": strings.Repeat("0", 64)})
 	if !failed || !strings.Contains(text, "stale_review") || len(fake.Records(resource.Notes)) != 1 {
 		t.Fatal("wrong hash accepted", failed, text)

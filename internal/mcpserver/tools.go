@@ -160,23 +160,13 @@ var tools = []tool{
 		name: "gramps_write", class: Write,
 		description: "Run a grmps write that needs no review hash, such as create, edit, attach, add-child or history undo, or a command that saves a file, such as backup or one with --save. Preview a write with dry_run first. A write that needs review is refused here; use gramps_reviewed_write.",
 		params:      []param{list("args", commandWords).need(), str("input", "Standard input, read where the command takes @-"), flag("dry_run", "Preview without writing")},
-		handle: command(func(a arguments) []string {
-			if a.DryRun {
-				return slices.Concat([]string{"--dry-run=true"}, a.Args)
-			}
-			return a.Args
-		}),
+		handle:      command(func(a arguments) []string { return a.Args }),
 	},
 	{
 		name: "gramps_reviewed_write", class: Reviewed,
-		description: "Run a write that needs a review hash, such as a deletion or merge. Without expect it previews; apply with expect set to the preview's review_hash.",
+		description: "Preview a reviewed write, such as a deletion or merge. Apply it by setting the tool's expect field to the preview's review_hash.",
 		params:      []param{list("args", commandWords).need(), str("input", "Standard input, read where the command takes @-"), str("expect", "review_hash from the preview")},
-		handle: command(func(a arguments) []string {
-			if a.Expect == "" {
-				return slices.Concat([]string{"--dry-run=true"}, a.Args)
-			}
-			return slices.Concat([]string{"--expect=" + a.Expect}, a.Args)
-		}),
+		handle:      command(func(a arguments) []string { return a.Args }),
 	},
 }
 

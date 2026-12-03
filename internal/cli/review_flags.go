@@ -2,6 +2,7 @@ package cli
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -78,4 +79,36 @@ func checkConfirmation(cmd *cobra.Command, writes WriteScope) error {
 		return fault.InvalidInput(errors.New(cmd.CommandPath() + " needs review: its preview's review_hash must be confirmed with --expect in a run that allows reviewed writes; nothing was sent"))
 	}
 	return review.Validate()
+}
+
+// toolReview holds a preview or confirmation given through the MCP tool's
+// fields. The CLI parser still decides which command words are flag values.
+type toolReview struct {
+	preview bool
+	expect  string
+}
+
+func (s Scope) applyToolReview(cmd *cobra.Command) error {
+	if s.review == nil {
+		return nil
+	}
+	flags := cmd.Flags()
+	if s.Writes == AllWrites && flags.Changed("expect") {
+		return fault.InvalidInput(errors.New("put the review hash in the tool's expect field"))
+	}
+	dryRun, _ := flags.GetBool("dry-run")
+	if flags.Changed("dry-run") && dryRun != s.review.preview {
+		return fault.InvalidInput(errors.New("remove the conflicting --dry-run argument to use the tool's preview or approval"))
+	}
+	name, value := "expect", s.review.expect
+	if s.review.preview {
+		name, value = "dry-run", "true"
+	}
+	if flags.Lookup(name) == nil {
+		return fault.InvalidInput(fmt.Errorf("this MCP call requires a command that supports --%s", name))
+	}
+	if err := flags.Set(name, value); err != nil {
+		return fault.InvalidInput(err)
+	}
+	return nil
 }

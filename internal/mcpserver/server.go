@@ -23,9 +23,18 @@ type Output struct {
 	logged bool
 }
 
-// Runner runs one command line, without the program name, with input as its
-// standard input. It stops the command when ctx is done.
-type Runner func(ctx context.Context, class Class, args []string, input string) Output
+// Invocation gives the runner command arguments and the tool's review controls.
+// The runner applies those controls after parsing the command.
+type Invocation struct {
+	Class   Class
+	Args    []string
+	Input   string
+	Preview bool
+	Expect  string
+}
+
+// Runner runs a command and stops it when ctx is done.
+type Runner func(ctx context.Context, invocation Invocation) Output
 
 // Options configure a server.
 type Options struct {
@@ -84,11 +93,14 @@ type dispatcher struct {
 // the server would also stop every call in flight, writes included.
 func (d *dispatcher) handler(t tool) mcp.ToolHandlerFor[arguments, any] {
 	return func(ctx context.Context, _ *mcp.CallToolRequest, a arguments) (result *mcp.CallToolResult, _ any, _ error) {
-		var line []string
+		invocation := Invocation{
+			Class: t.class, Preview: a.DryRun || t.class == Reviewed && a.Expect == "",
+			Expect: a.Expect,
+		}
 		defer func() {
 			if p := recover(); p != nil {
 				message := "grmps stopped on an internal error."
-				if d.log(fmt.Sprintf("grmps mcp: %s %q panicked: %v\n%s", t.name, line, p, debug.Stack())) {
+				if d.log(fmt.Sprintf("grmps mcp: %s panicked: %v\n%s", invocation.logLabel(t.name), p, debug.Stack())) {
 					message += " See the grmps server log for details."
 				}
 				if t.class != Read {
@@ -98,11 +110,11 @@ func (d *dispatcher) handler(t tool) mcp.ToolHandlerFor[arguments, any] {
 			}
 		}()
 		run := func(args []string, input string) Output {
-			line = slices.Concat(callFlags, args)
-			out := d.Run(ctx, t.class, line, input)
+			invocation.Args, invocation.Input = slices.Concat(callFlags, args), input
+			out := d.Run(ctx, invocation)
 			out.write = t.class != Read
 			if out.write {
-				out.logged = d.keep(ctx, t.name, line, out)
+				out.logged = d.keep(ctx, t.name, invocation, out)
 			}
 			return out
 		}
@@ -113,7 +125,7 @@ func (d *dispatcher) handler(t tool) mcp.ToolHandlerFor[arguments, any] {
 // keep writes a write call's report to the server log when the assistant may
 // not receive it whole: the client stopped the call, or disconnected, or the
 // output is longer than a result returns.
-func (d *dispatcher) keep(ctx context.Context, name string, line []string, out Output) bool {
+func (d *dispatcher) keep(ctx context.Context, tool string, invocation Invocation, out Output) bool {
 	reason := "printed more than the assistant receives"
 	switch {
 	case ctx.Err() != nil:
@@ -121,13 +133,24 @@ func (d *dispatcher) keep(ctx context.Context, name string, line []string, out O
 	case out.Stdout.size+out.Stderr.size <= maxText:
 		return false
 	}
-	entry := fmt.Sprintf("grmps mcp: %s %q %s; exit status %d:\n", name, line, reason, out.Exit)
+	entry := fmt.Sprintf("grmps mcp: %s %s; exit status %d:\n", invocation.logLabel(tool), reason, out.Exit)
 	for _, stream := range []Capture{out.Stdout, out.Stderr} {
 		if text := stream.String(); text != "" {
 			entry += strings.TrimSuffix(text, "\n") + "\n"
 		}
 	}
 	return d.log(entry)
+}
+
+func (i Invocation) logLabel(tool string) string {
+	label := fmt.Sprintf("%s %q", tool, i.Args)
+	if i.Preview {
+		return label + " (preview)"
+	}
+	if i.Expect != "" {
+		return label + " (approval supplied)"
+	}
+	return label
 }
 
 func (d *dispatcher) log(entry string) bool {
