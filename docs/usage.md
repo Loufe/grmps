@@ -199,7 +199,7 @@ While the original image is open, save a JSON object with its stable image ID, o
 }
 ```
 
-Once the selection has been extracted, run the offline inventory and inspect its matched and unmatched captures, citation owners and resolved originals.
+Once the selection has been extracted, run the offline inventory and inspect its matched captures, citation owners and resolved originals. Captures outside the selection are listed by identifier and title. Their readings stay in their original files.
 
 ```sh
 grmps import evidence branch.json --capture-dir captures --save evidence-inventory.json

@@ -7,9 +7,7 @@ import (
 	"strings"
 
 	"github.com/Loufe/grmps/internal/collection"
-	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/output"
-	"github.com/Loufe/grmps/internal/resource"
 )
 
 // CapturedImage carries evidence read before a RootsMagic bundle exists.
@@ -29,18 +27,20 @@ func (c CapturedImage) Validate() error {
 	if err := c.validateIdentity(); err != nil {
 		return err
 	}
-	if strings.TrimSpace(c.Date) != "" {
-		if _, err := dates.ParseDate(c.Date); err != nil {
-			return err
-		}
-	}
-	return resource.ValidateOriginalURL(c.OriginalURL)
+	_, err := c.parseMetadata()
+	return err
 }
 
 type CaptureReport struct {
-	Images    []CaptureImage  `json:"images"`
-	Unmatched []CapturedImage `json:"unmatched,omitempty"`
-	Draft     EvidenceReview  `json:"draft"`
+	Images    []CaptureImage     `json:"images"`
+	Unmatched []UnmatchedCapture `json:"unmatched,omitempty"`
+	Draft     EvidenceReview     `json:"draft"`
+}
+
+type UnmatchedCapture struct {
+	ImageID string `json:"image_id,omitempty"`
+	SHA256  string `json:"sha256,omitempty"`
+	Title   string `json:"title,omitempty"`
 }
 
 type CaptureImage struct {
@@ -95,7 +95,7 @@ func BindEvidenceCapture(b collection.Bundle, capture []CapturedImage) (CaptureR
 			return CaptureReport{}, err
 		}
 		if image == nil {
-			result.Unmatched = append(result.Unmatched, entry)
+			result.Unmatched = append(result.Unmatched, UnmatchedCapture{ImageID: entry.ImageID, SHA256: entry.SHA256, Title: entry.Title})
 			continue
 		}
 		if image.Captured {
@@ -208,13 +208,14 @@ func findCapturedImage(images []CaptureImage, entry CapturedImage) (*CaptureImag
 	}
 	id, sha := strings.TrimSpace(entry.ImageID), strings.TrimSpace(entry.SHA256)
 	var match *CaptureImage
-	var partial bool
+	var differentBytes bool
 	for i := range images {
 		image := &images[i]
-		idMatch := id != "" && strings.EqualFold(id, image.ImageID)
-		shaMatch := sha != "" && strings.EqualFold(sha, image.SHA256)
-		if (id != "" && !idMatch) || (sha != "" && !shaMatch) {
-			partial = partial || idMatch || shaMatch
+		if id != "" && !strings.EqualFold(id, image.ImageID) {
+			continue
+		}
+		if sha != "" && !strings.EqualFold(sha, image.SHA256) {
+			differentBytes = id != ""
 			continue
 		}
 		if match != nil {
@@ -222,7 +223,7 @@ func findCapturedImage(images []CaptureImage, entry CapturedImage) (*CaptureImag
 		}
 		match = image
 	}
-	if match == nil && partial {
+	if match == nil && differentBytes {
 		return nil, fmt.Errorf("image ID and original SHA-256 disagree for capture %q", id)
 	}
 	return match, nil

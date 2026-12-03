@@ -111,10 +111,10 @@ func saveMCPImportCapture(t *testing.T, session *mcp.ClientSession, folder strin
 
 func draftMCPImportEvidence(t *testing.T, session *mcp.ClientSession, folder string) {
 	t.Helper()
-	result := importTool(t, session, "gramps_read", nil,
-		"import", "evidence", "branch.json", "--capture-dir", "captures")
-	if !strings.Contains(result, mcpCaptureTranscript) || !strings.Contains(result, "citation:30") {
-		t.Fatal("MCP inventory omitted the capture or its citation", result)
+	result := importTool(t, session, "gramps_read", nil, "import", "evidence", "branch.json",
+		"--capture-dir", "captures", "--jq", `.images[] | select(.ref == "media:40")`)
+	if !strings.Contains(result, "citation:30") || strings.Contains(result, mcpCaptureTranscript) {
+		t.Fatal("MCP image projection should show its citation without returning the transcript", result)
 	}
 	importTool(t, session, "gramps_write", nil, "import", "evidence", "branch.json",
 		"--capture-dir", "captures", "--jq", ".draft", "--save", "evidence-draft.json")

@@ -19,9 +19,12 @@ func TestImportReviewedEvidence(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
 	bundlePath, bundle := importFixture(t, `
-		INSERT INTO CitationTable VALUES(31,20,NULL,'Alternate original label','Second indexed extract');
+		INSERT INTO CitationTable VALUES
+			(31,20,NULL,'Alternate original label','Second indexed extract'),
+			(32,20,NULL,'Alternate original label','Second indexed extract');
 		UPDATE CitationLinkTable SET CitationID=31 WHERE LinkID=2;
-		INSERT INTO MediaLinkTable VALUES(3,40,4,31,0,10,90);
+		INSERT INTO CitationLinkTable VALUES(4,32,2,7,3);
+		INSERT INTO MediaLinkTable VALUES(3,40,4,31,0,10,90),(4,40,4,32,0,10,90);
 		DELETE FROM MediaLinkTable WHERE MediaID=41;
 		DELETE FROM MultimediaTable WHERE MediaID=41;
 		DELETE FROM CitationLinkTable WHERE OwnerType=1;
@@ -42,7 +45,7 @@ func TestImportReviewedEvidence(t *testing.T) {
 	review := importplan.EvidenceReview{
 		BundleSHA256: hash,
 		Citations: map[string]importplan.ReviewedCitation{
-			"citation:30": {Page: locator, OriginalURL: url, SameDocument: []string{"citation:31"}},
+			"citation:30": {Page: locator, OriginalURL: url, SameDocument: []string{"citation:31", "citation:32"}},
 		},
 		Media: map[string]importplan.ReviewedMedia{
 			"media:40": {Title: "Example register scan", Date: "1880-03-14", Provenance: "Scan of the original register.", OriginalURL: url, Transcript: transcription},
@@ -119,7 +122,7 @@ func assertReviewedImportEvidence(t *testing.T, fake *grampsfake.Server, plan pl
 			t.Fatal("original citation evidence missing", text)
 		}
 	}
-	for _, source := range []string{"citation:30", "citation:31"} {
+	for _, source := range []string{"citation:30", "citation:31", "citation:32"} {
 		if !slices.ContainsFunc(plan.ImportIdentities(), func(identity planmodel.ImportIdentity) bool {
 			return identity.Source == source && identity.Handle == citation.Str("handle")
 		}) {
@@ -147,7 +150,9 @@ func TestImportEvidenceBindsCapturedOriginalAndReportsOwners(t *testing.T) {
 	}
 	captures := []importplan.CapturedImage{
 		{ImageID: "OPAQUE-MEDIA-KEY", SHA256: original, Locator: "Example parish, 1880, p. 42, item 2", ReviewedMedia: caption},
-		{ImageID: "outside-this-selection"},
+		{ImageID: "outside-this-selection", SHA256: original, ReviewedMedia: importplan.ReviewedMedia{
+			Title: "Another tree’s copy", Transcript: "Unselected transcript stays in the capture file.",
+		}},
 	}
 	folder := t.TempDir()
 	capturePath := filepath.Join(folder, "capture.json")
@@ -171,8 +176,11 @@ func TestImportEvidenceBindsCapturedOriginalAndReportsOwners(t *testing.T) {
 		t.Fatal("same original citations did not appear as a draft group", report)
 	}
 	images := resource.List(report["images"])
-	if len(images) != 2 || len(resource.List(images[0]["citations"])) != 2 || len(resource.List(report["unmatched"])) != 1 {
-		t.Fatal("inventory lost a scan, a citation or an unmatched capture", report)
+	unmatched := resource.List(report["unmatched"])
+	if len(images) != 2 || len(resource.List(images[0]["citations"])) != 2 ||
+		len(unmatched) != 1 || unmatched[0].Str("image_id") != captures[1].ImageID ||
+		unmatched[0].Str("transcript") != "" || len(draft.Obj("media")) != 1 {
+		t.Fatal("inventory did not keep the unselected capture as a summary", report)
 	}
 
 	changedPath := filepath.Join(folder, "distinct-citations.json")

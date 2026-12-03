@@ -33,7 +33,7 @@ Listing, viewing, renaming, moving, converting, editing and deleting files in th
 
 When the original is open in Ancestry, call `gramps_write` with `args` set to `["import", "capture-evidence", "--input", "@-", "--save", "captures/example.json"]`. Pass one [captured-image JSON object](usage.md#capture-ancestry-evidence-before-treeshare) as the tool’s `input` string. Save into an existing directory inside the configured folder. The command validates the capture and saves it without connecting to the tree.
 
-After extracting a bundle, call `gramps_read` with `["import", "evidence", "branch.json", "--capture-dir", "captures"]` to inspect the originals and citation owners. To save the draft, use `gramps_write` with `["import", "evidence", "branch.json", "--capture-dir", "captures", "--jq", ".draft", "--save", "evidence-draft.json"]`. Check the transcriptions and citation groups before passing the reviewed file to `import prepare` with `--evidence @evidence.json`. Apply the resulting plan through `gramps_reviewed_write`.
+After extracting a bundle, use `gramps_write` with `["import", "evidence", "branch.json", "--capture-dir", "captures", "--jq", ".draft", "--save", "evidence-draft.json"]`. The tool returns the saved path, size and checksum. To inspect one image and its citation owners, call `gramps_read` with the same bundle and capture directory and `--jq '.images[] | select(.ref == "media:40")'`. A bulk inventory can be saved as a file. Check the transcriptions and citation groups before passing the reviewed file to `import prepare` with `--evidence @evidence.json`. Apply the resulting plan through `gramps_reviewed_write`.
 
 ## Reading documents
 
