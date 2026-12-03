@@ -86,6 +86,18 @@ Tree bookmarks are shared with desktop Gramps. The web interface keeps its own b
 
 `dna parse` shows the native parser's reading of a segment table, with the rows it skips and the values it reads as 0, before `dna add-match` stores the table in an Association Note and cites a citation. The match preview lists every note Gramps Web reads for the match, including the notes of a shared citation.
 
+### Queue a browser lookup
+
+Use the signed-in browser or site tool for Ancestry and FamilySearch searches and image retrieval. When a lookup needs to wait for that access, check Gramps for an existing task about the same question. Use `tasks list --all` with repeatable `--subject` flags for the person, family, event or evidence record, and check related tasks by title. The default list includes open, in-progress and blocked tasks. Read candidates with `tasks show` to compare their actual scope.
+
+Use `tasks edit` to extend an existing task. Create a new task only for uncovered work and link the relevant subjects. Give the browser user the site, known collection or record link, a date and place range, and what the original should establish. Record any known access restriction and the next step. After attaching the original and its checked reading, update the existing task with the outcome.
+
+```sh
+grmps tasks list --all --subject person:I0012 --subject event:E0030
+grmps tasks show S0042
+grmps tasks create "Find Maria Sample's baptism" --subject person:I0012 --subject event:E0030 --text "Search the Sampletown parish baptisms for 1880–1885 and check the parents named in the original." --dry-run
+```
+
 ## Editing
 
 Every record type uses `TYPE edit ID`. Edits apply `--input` as a recursive patch, then typed flags, then `--set path=value` in order, then list and link edits; `TYPE edit --help` lists the flags and order. Dates accept readable forms such as `1900-05`, `about 1850`, `--11-06` (unknown year) and `text:TEXT`. Tags accept `name:NAME`.
