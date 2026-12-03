@@ -274,7 +274,7 @@ func (a *app) outputWriteOutcome(cmd *cobra.Command, execution *write.OutcomeErr
 	if err != nil {
 		return err
 	}
-	report := writeReport{Error: message, Outcome: execution.Result, Diff: execution.Diff, changes: execution.Diff}
+	report := writeReport{Error: message, Outcome: execution.Result, Warnings: write.Warnings(execution.Diff...), Diff: execution.Diff, changes: execution.Diff}
 	if retains(execution.Details) {
 		report.Details = execution.Details
 	}
@@ -359,10 +359,11 @@ func (a *app) output(cmd *cobra.Command, data []byte) error {
 type writeReport struct {
 	Error string `json:"error,omitempty"`
 	planmodel.Outcome
-	Diff    []planmodel.RecordDiff `json:"diff,omitzero"`
-	Result  output.Text            `json:"result,omitzero"`
-	Details output.Text            `json:"details,omitzero"`
-	changes []planmodel.RecordDiff
+	Warnings []write.Warning        `json:"warnings,omitempty"`
+	Diff     []planmodel.RecordDiff `json:"diff,omitzero"`
+	Result   output.Text            `json:"result,omitzero"`
+	Details  output.Text            `json:"details,omitzero"`
+	changes  []planmodel.RecordDiff
 }
 
 // outputReceipt prints a document and retains the outcome if presentation fails.
@@ -558,7 +559,7 @@ func (a *app) outputWrite(cmd *cobra.Command, result write.Result) error {
 	if outcome == nil {
 		return a.outputValue(cmd, result.Value)
 	}
-	report := writeReport{Outcome: *outcome, changes: result.Diff}
+	report := writeReport{Outcome: *outcome, Warnings: write.Warnings(result.Diff...), changes: result.Diff}
 	if retains(result.Value) {
 		report.Result = result.Value
 	}

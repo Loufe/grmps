@@ -114,6 +114,9 @@ func (f AuditFinding) renderDetails(p *output.Layout) {
 		renderTypeSpellings(p, d)
 	case RulePersonNameEmbedded:
 		renderNameFields(p, d.Obj("fields"))
+	case RuleFamilyEventLinkRepeated:
+		event, _ := d["event"].(RecordLabel)
+		p.Fields(output.Field("Event", event.GrampsID), output.Field("Event handle", d.Str("event_handle")))
 	case RuleEventVitalRepeated:
 		renderVitalClaims(p, d)
 	case RuleEventAgeConflict:

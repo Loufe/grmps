@@ -59,7 +59,7 @@ type UploadInput struct {
 }
 
 // EventLinkInput keeps each participation's metadata on its subject reference.
-// Input holds native role, privacy and evidence; the planner supplies ref.
+// Input holds role, privacy and evidence. An omitted role uses the subject default; the planner supplies ref.
 type EventLinkInput struct {
 	To      string          `json:"to"`
 	Input   resource.Object `json:"input,omitempty"`

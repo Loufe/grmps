@@ -181,7 +181,7 @@ func (a *app) auditRepairCommand() *cobra.Command {
 	return cmd
 }
 
-const auditAcceptHelp = `Accept a finding that is correct as it stands, such as a portrait without text. Repeat the selection that reported the findings; each is recorded with your --reason and its records' current content hash, and audit run reports it again once one of those records changes. The file contains record IDs, handles, content hashes and your written reasons, which may include private research. Keep it in private storage or private version control.`
+const auditAcceptHelp = `Accept a finding that is correct as it stands, such as a portrait without text. The family-event-link-repeated rule stays open while both links exist. Repeat the selection that reported the findings; each is recorded with your --reason and its records' current content hash, and audit run reports it again once one of those records changes. The file contains record IDs, handles, content hashes and your written reasons, which may include private research. Keep it in private storage or private version control.`
 
 const auditAcceptExample = "  grmps audit accept --file audit-accepted.json --subject note:N0030 --reason 'Prior-research attribution identifies the report' sha256:..."
 
