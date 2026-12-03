@@ -8,7 +8,9 @@ The user sets one folder: `GRAMPS_FOLDER` in the server entry, the Claude Deskto
 
 ## Why grmps opens the files
 
-Everything a tool call sends or returns passes through the model. A file the assistant read with its own tools and handed over would be cut at 50,000 bytes, could not carry binary content such as images, databases and archives, and would be retyped rather than copied, with nothing to prove the bytes unchanged. So the assistant names a path and grmps reads or writes the file itself; the assistant's own tools and grmps meet at the folder, not in the conversation.
+The assistant sends a path and grmps reads or writes the file directly in the configured folder. This preserves the original bytes of images, databases, archives and saved JSON without spending the assistant's context on the file.
+
+A tool reply includes up to 50,000 bytes of command text across output and diagnostics, plus truncation notices and the exit status when a command fails. Successful calls give their result priority. Failed calls give diagnostics priority so the assistant can see recovery details. Save large results with `--save` or use `--jq`, `--keys` or a limit to return a smaller view. For a truncated write result, inspect its recovery details and `history list` before retrying. [Write recovery and server logs](design.md#recovery)
 
 ## What grmps does with files
 

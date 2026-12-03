@@ -18,6 +18,7 @@ import (
 type Output struct {
 	Stdout, Stderr Capture
 	Exit           int
+	write          bool
 	// logged is set when the server log keeps the output.
 	logged bool
 }
@@ -86,8 +87,10 @@ func (d *dispatcher) handler(t tool) mcp.ToolHandlerFor[arguments, any] {
 		var line []string
 		defer func() {
 			if p := recover(); p != nil {
-				d.log(fmt.Sprintf("grmps mcp: %s %q panicked: %v\n%s", t.name, line, p, debug.Stack()))
-				message := "grmps stopped on an internal error, which the grmps server log records for the user."
+				message := "grmps stopped on an internal error."
+				if d.log(fmt.Sprintf("grmps mcp: %s %q panicked: %v\n%s", t.name, line, p, debug.Stack())) {
+					message += " See the grmps server log for details."
+				}
 				if t.class != Read {
 					message += " Any write it began is uncertain: inspect the records it names and history list before repeating it."
 				}
@@ -97,7 +100,8 @@ func (d *dispatcher) handler(t tool) mcp.ToolHandlerFor[arguments, any] {
 		run := func(args []string, input string) Output {
 			line = slices.Concat(callFlags, args)
 			out := d.Run(ctx, t.class, line, input)
-			if t.class != Read {
+			out.write = t.class != Read
+			if out.write {
 				out.logged = d.keep(ctx, t.name, line, out)
 			}
 			return out
@@ -114,7 +118,7 @@ func (d *dispatcher) keep(ctx context.Context, name string, line []string, out O
 	switch {
 	case ctx.Err() != nil:
 		reason = "was stopped by the client"
-	case out.Stdout.fits():
+	case out.Stdout.size+out.Stderr.size <= maxText:
 		return false
 	}
 	entry := fmt.Sprintf("grmps mcp: %s %q %s; exit status %d:\n", name, line, reason, out.Exit)
@@ -123,14 +127,17 @@ func (d *dispatcher) keep(ctx context.Context, name string, line []string, out O
 			entry += strings.TrimSuffix(text, "\n") + "\n"
 		}
 	}
-	d.log(entry)
-	return true
+	return d.log(entry)
 }
 
-func (d *dispatcher) log(entry string) {
+func (d *dispatcher) log(entry string) bool {
+	if d.Log == nil {
+		return false
+	}
 	d.logMu.Lock()
 	defer d.logMu.Unlock()
-	_, _ = io.WriteString(d.Log, entry)
+	n, err := io.WriteString(d.Log, entry)
+	return err == nil && n == len(entry)
 }
 
 // writeCloser leaves the stream open; its owner closes it.

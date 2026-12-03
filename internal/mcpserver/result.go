@@ -11,7 +11,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// maxText bounds the output returned as text, which fills the assistant's context.
+// maxText bounds the bytes of command output returned across both text streams.
 const maxText = 50_000
 
 // A picture's longest side starts at the largest size assistants read without
@@ -55,9 +55,6 @@ func (c Capture) text() bool {
 	return utf8.Valid(kept)
 }
 
-// fits reports whether the stream is short enough to return whole.
-func (c Capture) fits() bool { return c.size <= maxText }
-
 // String is the stream as text, saying how much of it was kept.
 func (c Capture) String() string {
 	if !c.text() {
@@ -70,21 +67,28 @@ func (c Capture) String() string {
 	return text
 }
 
-// textResult returns the output, cut to maxText, then the error stream: a
-// notice, or after a failure the error report with any write's outcome and
-// recovery steps.
+// textResult gives a failure's diagnostics the first share of the budget.
+// Successful calls put their result first, so notices cannot crowd it out.
 func textResult(out Output) *mcp.CallToolResult {
-	var parts []string
-	failed := out.Exit != 0
-	switch {
-	case !out.Stdout.text():
-		failed = true
-		parts = append(parts, fmt.Sprintf("The command printed %d bytes that are not text; use gramps_image to see an image.", out.Stdout.size))
-	case out.Stdout.size > 0:
-		parts = append(parts, cut(out))
+	var stdout, stderr inlineStream
+	if out.Exit == 0 {
+		stdout = out.Stdout.inline(maxText)
+		stderr = out.Stderr.inline(maxText - len(stdout.prefix))
+	} else {
+		stderr = out.Stderr.inline(maxText)
+		stdout = out.Stdout.inline(maxText - len(stderr.prefix))
 	}
-	if out.Stderr.size > 0 {
-		parts = append(parts, out.Stderr.String())
+
+	var parts []string
+	failed := out.Exit != 0 || !stdout.text
+	switch {
+	case !stdout.text:
+		parts = append(parts, fmt.Sprintf("The command printed %d bytes that are not text; use gramps_image to see an image.", stdout.size))
+	case stdout.size > 0:
+		parts = append(parts, stdout.render("Output", out))
+	}
+	if stderr.size > 0 {
+		parts = append(parts, stderr.render("Diagnostic output", out))
 	}
 	if out.Exit != 0 {
 		parts = append(parts, "exit status "+strconv.Itoa(out.Exit))
@@ -94,29 +98,56 @@ func textResult(out Output) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: strings.Join(parts, "\n")}}, IsError: failed}
 }
 
-// cut shortens the output to at most maxText bytes, at the last line that
-// fits or else a character boundary, and says how to ask for less or, when
-// the server log keeps the output, where the rest is.
-func cut(out Output) string {
-	text := string(out.Stdout.kept[:min(len(out.Stdout.kept), maxText+1)])
-	if out.Stdout.fits() {
-		return text
+type inlineStream struct {
+	prefix string
+	size   int
+	text   bool
+}
+
+// inline keeps the last line that fits, or a whole-character prefix if the
+// first line itself exceeds the available bytes.
+func (c Capture) inline(limit int) inlineStream {
+	stream := inlineStream{size: c.size, text: c.text()}
+	if !stream.text || limit == 0 {
+		return stream
 	}
-	end := strings.LastIndexByte(text[:maxText], '\n') + 1
+	if c.size <= limit {
+		stream.prefix = string(c.kept)
+		return stream
+	}
+	end := bytes.LastIndexByte(c.kept[:limit], '\n') + 1
 	if end == 0 {
-		end = maxText
-		for !utf8.RuneStart(text[end]) {
+		end = limit
+		for !utf8.RuneStart(c.kept[end]) {
 			end--
 		}
 	}
-	kept := text[:end]
-	if !strings.HasSuffix(kept, "\n") {
+	stream.prefix = string(c.kept[:end])
+	return stream
+}
+
+func (s inlineStream) render(name string, out Output) string {
+	if !s.text {
+		return fmt.Sprintf("[%d bytes of %s that are not text]", s.size, strings.ToLower(name))
+	}
+	if len(s.prefix) == s.size {
+		return s.prefix
+	}
+	kept := s.prefix
+	if kept != "" && !strings.HasSuffix(kept, "\n") {
 		kept += "\n"
 	}
+	return kept + fmt.Sprintf("[%s cut to %d of %d bytes; %s]\n", name, len(s.prefix), s.size, out.truncationAdvice(s.size))
+}
+
+func (out Output) truncationAdvice(size int) string {
 	if out.logged {
-		return kept + fmt.Sprintf("[Output cut to %d of %d bytes; the user can read the first %d in the grmps server log. Check history list before repeating a write.]\n", end, out.Stdout.size, len(out.Stdout.kept))
+		return fmt.Sprintf("the user can read the first %d in the grmps server log. Check history list before repeating a write.", min(size, maxKept))
 	}
-	return kept + fmt.Sprintf("[Output cut to %d of %d bytes; narrow it with --jq, --keys, --limit or a page size, or keep it whole with --save FILE.]\n", end, out.Stdout.size)
+	if out.write {
+		return "inspect affected records and history list before repeating a write."
+	}
+	return "narrow it with --jq, --keys, --limit or a page size, or keep it whole with --save FILE."
 }
 
 func picture(c call, a arguments) *mcp.CallToolResult {
