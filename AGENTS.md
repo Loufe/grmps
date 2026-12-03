@@ -6,6 +6,7 @@ Standalone Gramps Web CLI, written in Go. Keep shared assistant guidance in this
 - [docs/architecture.md](docs/architecture.md): package ownership, layers, how reads and writes flow, output types, the testing strategy and the designs decided against.
 - [docs/maintaining.md](docs/maintaining.md): API upgrades, schema regeneration, contract suite mechanics and releases.
 - [docs/design.md](docs/design.md): what the CLI guarantees, the server gaps and recovery.
+- [docs/mcp-files.md](docs/mcp-files.md): what an assistant connected through `grmps mcp` does with local files and what belongs to its own file tools.
 
 If `AGENTS.local.md` exists, follow it as well. Git ignores it; it holds machine-specific instructions such as account names, wrapper commands and push destinations. From a linked worktree, look for it in the main checkout (the parent of `git rev-parse --path-format=absolute --git-common-dir`).
 
