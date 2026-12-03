@@ -128,6 +128,9 @@ func (p *planner) resolveMapping(ctx context.Context, m *Mapping) error {
 	if err := p.resolveMappedTargets(ctx, m.Records); err != nil {
 		return err
 	}
+	if err := p.groupRepeatedCitations(m.Records); err != nil {
+		return err
+	}
 	people, err := resource.ReadCollection(ctx, p.client, "people/", url.Values{"keys": {"handle,attribute_list"}}, 500)
 	if err != nil {
 		return err

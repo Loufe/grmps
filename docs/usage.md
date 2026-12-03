@@ -210,6 +210,8 @@ Review the draft before preparing the import. The inventory identifies the sourc
 
 ### Reviewed citations and media
 
+Citations that repeat one exactly (same mapping choice, source, page, text, fields, date, privacy, files and links, differing only in native IDs and the facts citing them) share one citation without review, as RootsMagic TreeShare stores one copy of an Ancestry citation per fact. The dry run lists each repeat under `citation_aliases`.
+
 Pass `--evidence @evidence.json` to both the preparation dry run and the command that saves the plan. Copy `bundle_sha256` from the mapping. The review file supplies citation locators and checked media details for that exact bundle. List source citations under `same_document` after confirming that they refer to the same act or entry. The plan gives the group one citation, attaches it to all its owners and preserves distinct source notes and media references. The group must have compatible source, date, confidence and privacy fields. Use source references from the bundle as keys and include the complete checked transcript when the image contains text.
 
 ```json
