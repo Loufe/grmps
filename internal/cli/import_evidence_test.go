@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
+	"github.com/Loufe/grmps/internal/testutil/rootsmagicfake"
 )
 
 func TestImportReviewedEvidence(t *testing.T) {
@@ -122,6 +124,82 @@ func assertReviewedImportEvidence(t *testing.T, fake *grampsfake.Server, plan pl
 			return identity.Source == source && identity.Handle == citation.Str("handle")
 		}) {
 			t.Fatal("shared citation lost its import identity", source)
+		}
+	}
+}
+
+func TestImportEvidenceBindsCapturedOriginalAndReportsOwners(t *testing.T) {
+	t.Parallel()
+	bundlePath, bundle := importFixture(t, rootsmagicfake.TreeShareSupportingFixture, `
+		INSERT INTO CitationTable VALUES(31,20,NULL,'Same register','');
+		INSERT INTO AncestryTable VALUES(102,4,31,'900:9000:200','200');
+		UPDATE CitationLinkTable SET CitationID=31 WHERE LinkID=2;
+		INSERT INTO MediaLinkTable VALUES(3,40,4,31,0,10,90);
+	`)
+	hash, err := importplan.BundleHash(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := bundle.Media[0].SHA256
+	caption := importplan.ReviewedMedia{
+		Title: "Alice Example baptism", Date: "1880-03-14", Provenance: "Parish register photographed at the archive.",
+		OriginalURL: "https://example.invalid/image/opaque-media-key", Transcript: "Author's reading of the entry.",
+	}
+	captures := []importplan.CapturedImage{
+		{ImageID: "OPAQUE-MEDIA-KEY", SHA256: original, Locator: "Example parish, 1880, p. 42, item 2", ReviewedMedia: caption},
+		{ImageID: "outside-this-selection"},
+	}
+	folder := t.TempDir()
+	capturePath := filepath.Join(folder, "capture.json")
+	if err := writeNewJSON(capturePath, captures); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for i, capture := range captures {
+		if err := writeNewJSON(filepath.Join(dir, fmt.Sprintf("%d.json", i)), capture); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report := executeImport(t, nil, "import", "evidence", bundlePath, "--capture-dir", dir)
+	draft := report.Obj("draft")
+	if draft.Str("bundle_sha256") != hash || draft.Obj("media").Obj("media:40").Str("transcript") != caption.Transcript {
+		t.Fatal("capture text was lost or bound to the wrong bundle", report)
+	}
+	citation := draft.Obj("citations").Obj("citation:30")
+	sameDocument, _, _ := citation.HandlesField("same_document")
+	if citation.Str("page") != captures[0].Locator || !slices.Equal(sameDocument, []string{"citation:31"}) {
+		t.Fatal("same original citations did not appear as a draft group", report)
+	}
+	images := resource.List(report["images"])
+	if len(images) != 2 || len(resource.List(images[0]["citations"])) != 2 || len(resource.List(report["unmatched"])) != 1 {
+		t.Fatal("inventory lost a scan, a citation or an unmatched capture", report)
+	}
+
+	changedPath := filepath.Join(folder, "distinct-citations.json")
+	for i, record := range bundle.Records {
+		if record.Ref == "citation:31" {
+			bundle.Records[i].Fields = nil
+		}
+	}
+	if err := writeNewJSON(changedPath, bundle); err != nil {
+		t.Fatal(err)
+	}
+	distinct := executeImport(t, nil, "import", "evidence", changedPath, "--capture", "@"+capturePath)
+	if len(distinct.Obj("draft").Obj("citations")) != 0 {
+		t.Fatal("different documents must not be grouped by shared scan alone", distinct)
+	}
+
+	for _, invalid := range []struct {
+		input   string
+		message string
+	}{
+		{`[{"image_id":"opaque-media-key","sha256":"` + strings.Repeat("0", 64) + `"}]`, "disagree"},
+		{`[{"sha256":"` + original + `"}]`, "matches both"},
+		{`[{"image_id":"opaque-media-key"},{"image_id":"opaque-media-key"}]`, "multiple captures"},
+	} {
+		_, _, err := execute(t, "", "import", "evidence", bundlePath, "--capture", invalid.input)
+		if err == nil || !strings.Contains(err.Error(), invalid.message) {
+			t.Errorf("malformed capture did not fail closed (%s): %v", invalid.message, err)
 		}
 	}
 }

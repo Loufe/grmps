@@ -39,7 +39,7 @@ func (o importPrepareOptions) validate() error {
 }
 
 func (a *app) collectionImportCommands() []*cobra.Command {
-	return []*cobra.Command{a.collectionMatchCommand(), a.collectionDiffCommand(), a.collectionPrepareCommand()}
+	return []*cobra.Command{a.collectionEvidenceCommand(), a.collectionMatchCommand(), a.collectionDiffCommand(), a.collectionPrepareCommand()}
 }
 
 const collectionMatchHelp = "Compares each selected person with people already in the tree by name, sex, dates and relatives and saves the suggestions in a new mapping file. Nothing is approved automatically: set each records[].action to existing (with ref), create or omit, and settle any family and supporting-record candidates the same way. For a later export of the same collection, pass the fully applied plan with --mapping to reuse its choices and see what changed."
