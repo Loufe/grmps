@@ -92,6 +92,71 @@ func TestMCPAuditFlagsTextYearLists(t *testing.T) {
 	}
 }
 
+func TestAuditComparesAgeOnThePersonsEventReference(t *testing.T) {
+	t.Parallel()
+	fake, base := auditServer(t, false)
+	fake.SeedJSON(t, "events", `{"handle":"birth","gramps_id":"E1","type":"Birth","date":{"dateval":[0,0,1870,false]}}`)
+	fake.SeedJSON(t, "events", `{"handle":"burial","gramps_id":"E2","type":"Burial","date":{"dateval":[15,8,1939,false]}}`)
+	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","birth_ref_index":0,"event_ref_list":[{"ref":"birth","role":"Primary"},{"ref":"burial","role":"Primary","attribute_list":[{"type":"Age","value":"64 years"},{"type":"Age","value":"64"},{"type":"Age","value":"about 63"}]}]}`)
+	fake.SeedJSON(t, "people", `{"handle":"p2","gramps_id":"I2","birth_ref_index":0,"event_ref_list":[{"ref":"birth","role":"Primary"},{"ref":"burial","role":"Witness","attribute_list":[{"type":"Age","value":"68"}]}]}`)
+	args := []string{"audit", "run", "--rule", "event-age-conflict", "--subject", "person:I1", "--subject", "person:I2"}
+	out, _, err := execute(t, "", append(base, args...)...)
+	if err != nil {
+		t.Fatal(out, err)
+	}
+	findings, err := audit.DecodeRunFindings([]byte(out))
+	if err != nil || len(findings) != 1 {
+		t.Fatal(out, err)
+	}
+	finding := findings[0]
+	if finding.Kind != "review" || finding.Details.Str("reported_age") != "64" ||
+		finding.Details.Str("minimum_age") != "68" || finding.Details.Str("maximum_age") != "69" {
+		t.Fatal(finding)
+	}
+	var ids []string
+	for _, record := range finding.Records {
+		ids = append(ids, record.GrampsID)
+	}
+	if strings.Join(ids, ",") != "E1,E2,I1" {
+		t.Fatal(ids)
+	}
+	commandText(t, base, args, "Recorded age (years)", "Possible age (years)", "68–69")
+}
+
+func TestAuditRecognizesStandaloneAgesInVitalDescriptions(t *testing.T) {
+	t.Parallel()
+	fake, base := auditServer(t, false)
+	fake.SeedJSON(t, "events", `{"handle":"birth","gramps_id":"EB","type":"Birth","date":{"dateval":[10,2,1870,false]}}`)
+	for i, description := range []string{
+		"Buried in the parish cemetery. Reported age: 64 years.",
+		"Aged 64; husband of Rose.",
+		"The daughter, aged 64, witnessed the burial.",
+		"The daughter was present. Aged about 64.",
+		"Aged 64 months.",
+		"Age 64. Age given as 65.",
+		"Age 64.5.",
+	} {
+		fake.SeedJSON(t, "events", fmt.Sprintf(`{"handle":"e%d","gramps_id":"E%d","type":"Burial","date":{"dateval":[15,8,1939,false]},"description":%q}`, i+1, i+1, description))
+		fake.SeedJSON(t, "people", fmt.Sprintf(`{"handle":"p%d","gramps_id":"I%d","birth_ref_index":0,"event_ref_list":[{"ref":"birth","role":"Primary"},{"ref":"e%d","role":"Primary"}]}`, i+1, i+1, i+1))
+	}
+	out, _, err := execute(t, "", append(base, "audit", "run", "--all", "--rule", "event-age-conflict")...)
+	if err != nil {
+		t.Fatal(out, err)
+	}
+	findings, err := audit.DecodeRunFindings([]byte(out))
+	if err != nil || len(findings) != 2 {
+		t.Fatal(out, err)
+	}
+	want := map[string]bool{"I1": true, "I2": true}
+	for _, finding := range findings {
+		owner := finding.Records[len(finding.Records)-1].GrampsID
+		if !want[owner] || finding.Details.Str("reported_age") != "64" || finding.Details.Str("minimum_age") != "69" || !strings.Contains(finding.Details.Str("basis"), "description") {
+			t.Fatal(finding)
+		}
+		delete(want, owner)
+	}
+}
+
 func TestAuditScopeKeepsExplicitRootsInInputOrder(t *testing.T) {
 	t.Parallel()
 	fake, base := auditServer(t, false)

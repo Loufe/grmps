@@ -18,9 +18,14 @@ const auditFixtureText = "The inspected marriage entry identifies Anne as Robert
 // auditRuleFixtures holds, for every registered rule, synthetic records on
 // which that rule alone reports a finding.
 var auditRuleFixtures = map[RuleID][]auditFixtureRecord{
-	RuleEventUncited:         {{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Birth","place":"pl","citation_list":[]}`}},
-	RuleEventPlaceEmpty:      {{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Birth","place":"","citation_list":["c"]}`}},
-	RuleEventDateYearList:    {{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Residence","date":{"modifier":6,"text":"1844 1847","sortval":0}}`}},
+	RuleEventUncited:      {{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Birth","place":"pl","citation_list":[]}`}},
+	RuleEventPlaceEmpty:   {{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Birth","place":"","citation_list":["c"]}`}},
+	RuleEventDateYearList: {{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Residence","date":{"modifier":6,"text":"1844 1847","sortval":0}}`}},
+	RuleEventAgeConflict: {
+		{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Birth","date":{"dateval":[10,2,1870,false]}}`},
+		{resource.Events, `{"handle":"e2","gramps_id":"E2","type":"Burial","date":{"dateval":[15,8,1939,false]}}`},
+		{resource.People, `{"handle":"p1","gramps_id":"I1","birth_ref_index":0,"event_ref_list":[{"ref":"e1","role":"Primary"},{"ref":"e2","role":"Primary","attribute_list":[{"type":"Age","value":"64"}]}]}`},
+	},
 	RulePersonEvidenceEmpty:  {{resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Anna"},"event_ref_list":[]}`}},
 	RulePersonNameMarker:     {{resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Anna*"}}`}},
 	RulePersonNameEmbedded:   {{resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Anna (Nan)"}}`}},
