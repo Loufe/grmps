@@ -109,7 +109,7 @@ const auditTaskExample = "  grmps audit task sha256:... --subject person:I0030 -
 
 const auditTaskHelp = auditFindingSelectionHelp + `
 
-The task description lists each finding, followed by any --text, and links the records concerned. An open task that already names a finding, or the one chosen with --task, gets the new findings appended; otherwise a new task is created.`
+Check open tasks for the same question with tasks list and tasks show. The description lists findings, appends --text and links the records. The command extends an open task that already names a finding, extends the task chosen with --task, or creates a task.`
 
 func (a *app) auditTaskCommand() *cobra.Command {
 	options := repair.TaskOptions{}

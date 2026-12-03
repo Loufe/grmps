@@ -18,7 +18,7 @@ func (a *app) taskCommand() *cobra.Command {
 	return cmd
 }
 
-const taskCreateHelp = "Create an open task. The description becomes a \"To Do\" note on the task and on each --subject record, so the question shows up where it applies."
+const taskCreateHelp = "Create an open task. First use tasks list to find open tasks about the relevant records. Read them with tasks show and extend a match with tasks edit. The description becomes a To Do note on the task and its subjects."
 
 const taskCreateExample = "  grmps tasks create \"Find Maria Sample's baptism\" --subject person:I0012 \\\n    --text \"Check Sampletown diocesan registers 1880-1885; next: request film\""
 

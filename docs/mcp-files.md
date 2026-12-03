@@ -40,6 +40,7 @@ Listing, viewing, renaming, moving, converting, editing and deleting files in th
 ## Evidence from websites and chats
 
 - **Websites.** Download the original into the folder from the browser that holds the site's login. Pass its URL to `media upload --original-url` when uploading.
+- **Deferred lookups.** Use `gramps_read` with `tasks list` or `tasks show`, and `gramps_write` with `tasks create` or `tasks edit`. Use `gramps_reviewed_write` for `audit task`. Follow the shared [browser lookup workflow](usage.md#queue-a-browser-lookup).
 - **Images pasted into a chat:** the assistant sees them but cannot pass their bytes to a tool. Save the image into the folder first.
 
 ## Capture evidence for a later import
