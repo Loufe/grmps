@@ -206,7 +206,7 @@ grmps import evidence branch.json --capture-dir captures --save evidence-invento
 grmps import evidence branch.json --capture-dir captures --jq .draft --save evidence-draft.json
 ```
 
-Review the draft before preparing the import. The inventory identifies the source references for cited acts, and proposes a citation locator only when the scan has a single citation or one exact TreeShare citation key. When a scan supports distinct entries or the same entry has multiple image copies, specify the reviewed citation group yourself. Check the reading against the original and edit the draft as needed. The resulting JSON can be used with `import prepare --evidence`.
+Desktop clients can [capture and prepare evidence through MCP](mcp-files.md#capture-evidence-for-a-later-import). Review the draft before preparing the import. The inventory identifies the source references for cited acts, and proposes a citation locator only when the scan has a single citation or one exact TreeShare citation key. When a scan supports distinct entries or the same entry has multiple image copies, specify the reviewed citation group yourself. Check the reading against the original and edit the draft as needed. The resulting JSON can be used with `import prepare --evidence`.
 
 ### Reviewed citations and media
 
