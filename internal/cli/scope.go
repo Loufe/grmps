@@ -34,6 +34,8 @@ type Scope struct {
 	browserSetup bool
 	// folderErr explains why a saved folder could not be used on this call.
 	folderErr error
+	// review is the preview or approval supplied by the MCP tool envelope.
+	review *toolReview
 }
 
 // WriteScope is how far a run may change the tree.
@@ -267,7 +269,10 @@ func (a *app) checkRemote(cmd *cobra.Command, args []string) error {
 			return nil
 		})
 	}
-	return failure
+	if failure != nil {
+		return failure
+	}
+	return scope.applyToolReview(cmd)
 }
 
 // inFolder returns path, which name gave, as an absolute path inside the

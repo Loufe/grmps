@@ -17,8 +17,8 @@ import (
 // command line and stack, and the server answers the next call.
 func TestPanicEndsOnlyItsCall(t *testing.T) {
 	t.Parallel()
-	run := func(_ context.Context, _ Class, args []string, _ string) (out Output) {
-		if slices.Contains(args, "panic") {
+	run := func(_ context.Context, invocation Invocation) (out Output) {
+		if slices.Contains(invocation.Args, "panic") {
 			panic("synthetic failure")
 		}
 		_, _ = out.Stdout.Write([]byte("ran"))
@@ -26,14 +26,14 @@ func TestPanicEndsOnlyItsCall(t *testing.T) {
 	}
 	var log bytes.Buffer
 	session, stop := startTestMCP(t, Options{Run: run, Log: &log})
-	if message, failed := testToolText(t, session, "gramps_write", "panic"); !failed || !strings.Contains(message, "internal error") || !strings.Contains(message, "Any write it began is uncertain") {
+	if message, failed := testToolText(t, session, "gramps_reviewed_write", "panic"); !failed || !strings.Contains(message, "internal error") || !strings.Contains(message, "Any write it began is uncertain") {
 		t.Fatal("panicked call", failed, message)
 	}
 	if message, failed := testToolText(t, session, "gramps_read", "status"); failed || message != "ran" {
 		t.Fatal("call after the panic", failed, message)
 	}
 	stop()
-	if !strings.Contains(log.String(), `gramps_write ["--error-format=json" "--lock-timeout=10s" "--deadline=2m" "panic"] panicked: synthetic failure`) || !strings.Contains(log.String(), "runtime/debug.Stack") {
+	if !strings.Contains(log.String(), `gramps_reviewed_write ["--error-format=json" "--lock-timeout=10s" "--deadline=2m" "panic"] (preview) panicked: synthetic failure`) || !strings.Contains(log.String(), "runtime/debug.Stack") {
 		t.Fatal("panic missing from the server log", log.String())
 	}
 }
@@ -41,7 +41,7 @@ func TestPanicEndsOnlyItsCall(t *testing.T) {
 func TestOversizedWriteDiagnosticsKeepRecoveryInTheLog(t *testing.T) {
 	t.Parallel()
 	const lastLine = "Last recovery detail"
-	run := func(_ context.Context, _ Class, _ []string, _ string) (out Output) {
+	run := func(_ context.Context, _ Invocation) (out Output) {
 		out.Exit = 1
 		_, _ = io.WriteString(&out.Stdout, "Partial result\n")
 		_, _ = io.WriteString(&out.Stderr, strings.Repeat("Inspect the affected record.\n", 2500)+lastLine)
