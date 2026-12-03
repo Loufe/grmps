@@ -146,14 +146,14 @@ const auditRepairExample = "  grmps audit repair sha256:... --subject event:E001
 
 const auditRepairHelp = auditFindingSelectionHelp + `
 
-Only two rules have a fix. event-place-empty sets the event's --place and adds the --citation that states it; another event's place, such as a burial or residence, is not evidence. media-metadata-review fills the missing --date or --date-qualification, --original-filename and --provenance; give the date of the media itself, not of the event it shows.`
+person-alternate-name-redundant removes alternates whose information survives in the primary name. event-place-empty takes --place and the --citation that states it. media-metadata-review fills missing --date or --date-qualification, --original-filename and --provenance. Use the media's date for --date.`
 
 func (a *app) auditRepairCommand() *cobra.Command {
 	options := repair.Options{}
 	cmd := &cobra.Command{
 		Annotations: map[string]string{"write": "true"},
 		Use:         "repair FINDING_ID",
-		Short:       "Fill a missing event place or media metadata from an audit finding",
+		Short:       "Apply a reviewed repair to an audit finding",
 		Long:        auditRepairHelp,
 		Example:     auditRepairExample,
 		Args:        cobra.ExactArgs(1),

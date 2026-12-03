@@ -2,6 +2,8 @@ package resource
 
 import (
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -24,6 +26,37 @@ func NameIdentityEqual(a, b Object) bool {
 		return out
 	}
 	return slices.Equal(names(a), names(b))
+}
+
+// WithoutRedundantAlternateNames returns a filtered copy of the alternate-name
+// list. The primary name must already carry every field the removed names supply.
+func WithoutRedundantAlternateNames(person Object) ([]Object, int, error) {
+	names, _, err := person.ObjectsField("alternate_names")
+	if err != nil || len(names) == 0 {
+		return names, 0, err
+	}
+	primary, _, err := person.ObjectField("primary_name")
+	if err != nil || !HasPersonName(primary) {
+		return names, 0, err
+	}
+	count := len(names)
+	names = slices.DeleteFunc(names, func(name Object) bool { return redundantAlternateName(primary, name) })
+	return names, count - len(names), nil
+}
+
+func redundantAlternateName(primary, alternate Object) bool {
+	primary, alternate = maps.Clone(primary), maps.Clone(alternate)
+	if alternate["nick"] == "" {
+		delete(primary, "nick")
+		delete(alternate, "nick")
+	}
+	for _, key := range []string{"citation_list", "note_list"} {
+		if refs, ok := alternate[key].([]any); ok && len(refs) == 0 {
+			delete(primary, key)
+			delete(alternate, key)
+		}
+	}
+	return reflect.DeepEqual(primary, alternate)
 }
 
 // AppendName returns a stable path within this guarded person. An existing

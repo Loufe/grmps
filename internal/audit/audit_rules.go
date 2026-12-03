@@ -20,6 +20,7 @@ const (
 	RulePersonEvidenceEmpty      RuleID = "person-evidence-empty"
 	RulePersonNameMarker         RuleID = "person-name-marker"
 	RulePersonNameEmbedded       RuleID = "person-name-embedded"
+	RulePersonAlternateRedundant RuleID = "person-alternate-name-redundant"
 	RuleCitationLocatorEmpty     RuleID = "citation-locator-empty"
 	RuleCitationLocatorGeneric   RuleID = "citation-locator-generic"
 	RuleCitationImageReference   RuleID = "citation-image-reference"
@@ -88,6 +89,7 @@ func auditRules() []auditRule {
 		{AuditRule: AuditRule{RulePersonEvidenceEmpty, "structural", "No citations on the person, names, or linked event records", "Inspect family and research-note evidence before treating the profile as unsourced."}, collection: resource.People, record: checkPersonEvidence},
 		{AuditRule: AuditRule{RulePersonNameMarker, "review", "A birth or death marker such as *, + or † occurs in a name field", "Determine the imported annotation's meaning; preserve it in an appropriate attribute or note before cleaning the name."}, collection: resource.People, record: checkPersonNameFields(auditNameMarker)},
 		{AuditRule: AuditRule{RulePersonNameEmbedded, "review", "Quotation marks or parentheses occur within a primary or alternate name field", "Interpret each case: move a nickname to the native nick field and a spelling variant, maiden or married surname to an alternate name, preserving the verbatim imported text in a note before cleaning."}, collection: resource.People, record: checkPersonNameFields(auditNameEmbedded)},
+		{AuditRule: AuditRule{RulePersonAlternateRedundant, "review", "Alternate names repeat the primary name without adding information", "Use audit repair to preview removing the redundant alternate names."}, collection: resource.People, record: checkPersonAlternateRedundant},
 		{AuditRule: AuditRule{RuleCitationLocatorEmpty, "review", "The citation volume/page field is empty", "Inspect notes, original URLs and media for an existing locator; add the precise entry without inventing details."}, collection: resource.Citations, record: checkCitationLocatorEmpty},
 		{AuditRule: AuditRule{RuleCitationLocatorGeneric, "review", "The locator resembles collection-wide import boilerplate", "Identify the particular register, page, entry or image; a collection homepage alone does not locate the claim."}, collection: resource.Citations, record: checkCitationLocatorGeneric},
 		{AuditRule: AuditRule{RuleCitationImageReference, "review", "An image/PDF locator has no media attached to its citation or source", "Inspect the link and search existing media before downloading. Determine whether it is relevant evidence, a finding aid or a blank form; preserve available relevant originals and attach checked native text where appropriate."}, collection: resource.Citations, record: checkCitationImageReference},

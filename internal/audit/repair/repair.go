@@ -60,9 +60,7 @@ func (o TaskOptions) review() write.Review {
 	return write.Review{Expect: o.Expect, DryRun: o.DryRun, Required: true}
 }
 
-// Options supplies reviewed values for one finding's mechanical
-// repair: a place stated by an existing citation for event-place-empty, or
-// missing media metadata for media-metadata-review.
+// Options supplies reviewed values for repairs that require them.
 type Options struct {
 	Findings                                              Selection
 	Place, Citation                                       string
@@ -116,16 +114,37 @@ func Apply(ctx context.Context, runtime write.Runtime, options Options) (write.M
 		if err != nil {
 			return write.MutationPlan{}, "", err
 		}
-		input, err := options.input(findings[0])
-		if err != nil {
-			return write.MutationPlan{}, "", err
-		}
-		plan, err := write.PlanMutation(ctx, resource.NewLookup(client), input)
+		plan, err := options.plan(ctx, resource.NewLookup(client), findings[0])
 		if err != nil {
 			return write.MutationPlan{}, "", err
 		}
 		hash, err := findingReviewHash(ctx, client, plan, findings)
 		return plan, hash, err
+	})
+}
+
+func (o Options) plan(ctx context.Context, lookup *resource.Lookup, finding audit.AuditFinding) (write.MutationPlan, error) {
+	input, err := o.input(finding)
+	if err != nil {
+		return write.MutationPlan{}, err
+	}
+	if finding.Rule != audit.RulePersonAlternateRedundant {
+		return write.PlanMutation(ctx, lookup, input)
+	}
+	return write.PlanPrepared(ctx, lookup, input, func(_ context.Context, _ *resource.Lookup, person resource.Object) (resource.Object, error) {
+		hash, err := resource.ItemSelector(person)
+		if err != nil {
+			return nil, err
+		}
+		if hash != finding.Records[0].RecordHash {
+			return nil, fault.StaleReview(errors.New("person changed during the audit repair; repeat inspection"))
+		}
+		names, _, err := resource.WithoutRedundantAlternateNames(person)
+		if err != nil {
+			return nil, err
+		}
+		person["alternate_names"] = names
+		return person, nil
 	})
 }
 
@@ -341,12 +360,16 @@ func findingDescription(scope audit.AuditOptions, finding audit.AuditFinding) (s
 	return strings.Join(lines, "\n"), nil
 }
 
-// input maps a finding with a mechanical repair to a typed record edit of
-// the finding's own record, accepting only values the finding reports missing.
+// input selects the record to repair and accepts only values relevant to its finding.
 func (o Options) input(finding audit.AuditFinding) (write.MutationInput, error) {
 	records := findingRecords(finding)
 	eventFlags, mediaFlags := o.Place+o.Citation != "", o.Date+o.DateQualification+o.OriginalFilename+o.Provenance != ""
 	switch rule := finding.Rule; rule {
+	case audit.RulePersonAlternateRedundant:
+		if eventFlags || mediaFlags {
+			return write.MutationInput{}, fault.InvalidInput(errors.New("person-alternate-name-redundant repair takes no replacement values"))
+		}
+		return write.MutationInput{Kind: resource.People, Ref: "handle:" + records[0].Handle}, nil
 	case audit.RuleEventPlaceEmpty:
 		if o.Place == "" || o.Citation == "" || mediaFlags {
 			return write.MutationInput{}, fault.InvalidInput(errors.New("event-place-empty repair takes only --place and --citation naming the existing evidence that states the location"))
