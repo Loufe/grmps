@@ -4,15 +4,19 @@ What an assistant connected through `grmps mcp` can do with local files, what be
 
 ## The folder
 
-The user sets one folder: `GRAMPS_FOLDER` in the server entry, or the bundled plugin's **Folder for files** setting. Every path a tool call names is relative to it and must stay inside it. Without a folder, commands that name a path are hidden and explain how to set one, and output longer than a result returns is cut with nowhere to save the rest.
+The user sets one folder: `GRAMPS_FOLDER` in the server entry, the Claude Desktop extension's **Folder for files** setting, or the same field on the Codex plugin's browser setup page. Every path a tool call names is relative to it and must stay inside it. Without a folder, commands that name a path, such as `media upload` and `collection`, are left out of the command list and explain how to set one when called; an assistant that reports them unknown or unavailable has no folder.
+
+## Why grmps opens the files
+
+Everything a tool call sends or returns passes through the model. A file the assistant read with its own tools and handed over would be cut at 50,000 bytes, could not carry binary content such as images, databases and archives, and would be retyped rather than copied, with nothing to prove the bytes unchanged. So the assistant names a path and grmps reads or writes the file itself; the assistant's own tools and grmps meet at the folder, not in the conversation.
 
 ## What grmps does with files
 
 grmps reads and saves a file only as part of a command on the tree:
 
 - Media moves between the folder and the server: `media upload`, `replace`, `verify`, `download`, `crop`, `preview` and `thumbnail`.
-- Saved output: `--save`, `backup`, `export` and `report`.
-- Input: `@FILE` values, `collection` reads of RootsMagic, GEDCOM and Gramps XML files with their media, and the bundles, mappings and plans that `import` and `reconcile` save and read.
+- Saved output: `--save`, `backup`, `export` and `report`. A result too long to return goes to a file with `--save`, which reports its size and SHA-256; the assistant then reads what it needs with its own tools, or asks grmps for less with `--keys`, `--jq` or `--limit`.
+- Input: `@FILE` values, `collection` reads of RootsMagic, GEDCOM and Gramps XML files with their media, and the bundles, mappings and plans that `import` and `reconcile` save and read. A selective import runs entirely inside the folder, its media included; a whole-file import through a Gramps importer and the reconcile recovery commands run only from a terminal.
 
 A saved file never replaces an existing one, and grmps never removes a local file.
 
