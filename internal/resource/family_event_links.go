@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+
+	"github.com/Loufe/grmps/internal/nativecode"
 )
 
 const FamilyEventLinkRepeated = "family-event-link-repeated"
@@ -79,10 +81,8 @@ func RepeatedEventLinks(owner Object) []EventLinkRepeat {
 
 // eventRoleLabel names a rendered or native reference role, including a custom one.
 func eventRoleLabel(value any) string {
-	if role, ok := value.(map[string]any); ok {
-		if custom, _ := role["string"].(string); custom != "" {
-			return custom
-		}
+	if label := nativecode.TypeName(value); label != "" {
+		return label
 	}
 	return familyEventRole(value)
 }
@@ -115,13 +115,9 @@ func familyEventRole(value any) string {
 	case string:
 		return role
 	case map[string]any:
-		// Built-in role codes from Gramps gen/lib/eventroletype.py.
 		if len(role) == 3 && role["_class"] == "EventRoleType" && role["string"] == "" {
-			switch role["value"] {
-			case json.Number("1"):
-				return "Primary"
-			case json.Number("8"):
-				return "Family"
+			if code, ok := role["value"].(json.Number); ok {
+				return nativecode.EventRole(code)
 			}
 		}
 	}

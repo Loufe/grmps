@@ -39,7 +39,7 @@ func (o eventLinkFlags) resolve(cmd *cobra.Command) (write.EventLinks, error) {
 		}
 		links = append(links, planmodel.EventLinkInput{To: subject, Input: input, Primary: o.Primary})
 	}
-	return links, links.Validate()
+	return links, nil
 }
 
 func attachEventFlags(cmd *cobra.Command, options *eventLinkFlags, subjects bool) {

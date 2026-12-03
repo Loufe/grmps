@@ -64,9 +64,6 @@ func defaultEventRole(kind resource.Type, owner resource.Object, event string) (
 }
 
 func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource.Object, links EventLinks) ([]Step, []Subject, error) {
-	if err := links.Validate(); err != nil {
-		return nil, nil, err
-	}
 	edits := StepEdits{}
 	linked := []Subject{}
 	seen := map[string]bool{}
@@ -111,6 +108,10 @@ func PlanEvent(ctx context.Context, lookup *resource.Lookup, options MutationInp
 	if err := links.Validate(); err != nil {
 		return MutationPlan{}, err
 	}
+	return planEvent(ctx, lookup, options, links)
+}
+
+func planEvent(ctx context.Context, lookup *resource.Lookup, options MutationInput, links EventLinks) (MutationPlan, error) {
 	plan, err := PlanRecord(ctx, lookup, options)
 	if err != nil {
 		return MutationPlan{}, err
@@ -149,7 +150,7 @@ func (runtime Runtime) CreateEvent(ctx context.Context, options EventCreate) (Mu
 	if err := options.Validate(); err != nil {
 		return MutationResult{}, err
 	}
-	plan, err := PlanEvent(ctx, resource.NewLookup(runtime.Client()), options.MutationInput, options.Links)
+	plan, err := planEvent(ctx, resource.NewLookup(runtime.Client()), options.MutationInput, options.Links)
 	if err != nil {
 		return MutationResult{}, err
 	}
@@ -177,7 +178,7 @@ func (runtime Runtime) AttachEvent(ctx context.Context, options EventAttach) (Mu
 	if err := options.Validate(); err != nil {
 		return MutationResult{}, err
 	}
-	plan, err := PlanEvent(ctx, resource.NewLookup(runtime.Client()), MutationInput{Kind: resource.Events, Ref: options.Event}, options.Links)
+	plan, err := planEvent(ctx, resource.NewLookup(runtime.Client()), MutationInput{Kind: resource.Events, Ref: options.Event}, options.Links)
 	if err != nil {
 		return MutationResult{}, err
 	}
