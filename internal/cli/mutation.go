@@ -290,6 +290,9 @@ func (a *app) eventMutationCommand(kind resource.Type, create bool) *cobra.Comma
 			if err != nil {
 				return err
 			}
+			if err := eventLinks.Validate(); err != nil {
+				return err
+			}
 		}
 		if err := checkMutation(options); err != nil {
 			return err
