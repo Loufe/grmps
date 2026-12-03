@@ -262,6 +262,7 @@ var (
 	auditNameEmbedded   = regexp.MustCompile(`["“”„()]`)
 	auditNameMarker     = regexp.MustCompile(`[*+†✝✞✟]`)
 	auditDirectNote     = regexp.MustCompile(`^note_list\[\d+\]$`)
+	auditYearList       = regexp.MustCompile(`^[0-9]{4}(?:(?:[\s\p{Z}]+|[\s\p{Z}]*,[\s\p{Z}]*)[0-9]{4})+$`)
 )
 
 func checkEventUncited(_ *auditReporter, record resource.Object, add findingAdder) error {
@@ -276,6 +277,15 @@ func checkEventPlaceEmpty(_ *auditReporter, record resource.Object, add findingA
 		return nil
 	}
 	return add("place", resource.Object{"type": record.Str("type"), "date": dates.DateText(record.Obj("date")), "description": record.Str("description"), "citation_count": len(resource.HandleValues(record, "citation_list"))})
+}
+
+func checkEventDateYearList(_ *auditReporter, record resource.Object, add findingAdder) error {
+	date := record.Obj("date")
+	text := date.Str("text")
+	if !dates.TextOnly(date) || !auditYearList.MatchString(strings.TrimSpace(text)) {
+		return nil
+	}
+	return add("date.text", resource.Object{"type": record.Str("type"), "date": text})
 }
 
 func checkPersonEvidence(r *auditReporter, record resource.Object, add findingAdder) error {

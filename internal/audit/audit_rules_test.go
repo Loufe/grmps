@@ -20,6 +20,7 @@ const auditFixtureText = "The inspected marriage entry identifies Anne as Robert
 var auditRuleFixtures = map[RuleID][]auditFixtureRecord{
 	RuleEventUncited:         {{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Birth","place":"pl","citation_list":[]}`}},
 	RuleEventPlaceEmpty:      {{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Birth","place":"","citation_list":["c"]}`}},
+	RuleEventDateYearList:    {{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Residence","date":{"modifier":6,"text":"1844 1847","sortval":0}}`}},
 	RulePersonEvidenceEmpty:  {{resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Anna"},"event_ref_list":[]}`}},
 	RulePersonNameMarker:     {{resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Anna*"}}`}},
 	RulePersonNameEmbedded:   {{resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Anna (Nan)"}}`}},

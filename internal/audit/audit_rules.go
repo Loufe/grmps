@@ -15,6 +15,7 @@ type RuleID string
 const (
 	RuleEventUncited             RuleID = "event-uncited"
 	RuleEventPlaceEmpty          RuleID = "event-place-empty"
+	RuleEventDateYearList        RuleID = "event-date-year-list"
 	RulePersonEvidenceEmpty      RuleID = "person-evidence-empty"
 	RulePersonNameMarker         RuleID = "person-name-marker"
 	RulePersonNameEmbedded       RuleID = "person-name-embedded"
@@ -81,6 +82,7 @@ func auditRules() []auditRule {
 	return []auditRule{
 		{AuditRule: AuditRule{RuleEventUncited, "structural", "No citation on an event record", "Inspect subject, relationship and reference evidence; attach the citation supporting this event or qualify the unsupported claim."}, collection: resource.Events, record: checkEventUncited},
 		{AuditRule: AuditRule{RuleEventPlaceEmpty, "review", "An event has no recorded place", "Inspect the event's citations, notes and subject evidence for an explicitly stated location. Record only the supported place; a residence, burial site or publication place does not establish where another event occurred. The location may be unknown or inapplicable."}, collection: resource.Events, record: checkEventPlaceEmpty},
+		{AuditRule: AuditRule{RuleEventDateYearList, "review", "An event date is stored as an unsortable list of years", "Check the source. Use separate dated events for distinct observations or a date span when the evidence supports a duration."}, collection: resource.Events, record: checkEventDateYearList},
 		{AuditRule: AuditRule{RulePersonEvidenceEmpty, "structural", "No citations on the person, names, or linked event records", "Inspect family and research-note evidence before treating the profile as unsourced."}, collection: resource.People, record: checkPersonEvidence},
 		{AuditRule: AuditRule{RulePersonNameMarker, "review", "A birth or death marker such as *, + or † occurs in a name field", "Determine the imported annotation's meaning; preserve it in an appropriate attribute or note before cleaning the name."}, collection: resource.People, record: checkPersonNameFields(auditNameMarker)},
 		{AuditRule: AuditRule{RulePersonNameEmbedded, "review", "Quotation marks or parentheses occur within a primary or alternate name field", "Interpret each case: move a nickname to the native nick field and a spelling variant, maiden or married surname to an alternate name, preserving the verbatim imported text in a note before cleaning."}, collection: resource.People, record: checkPersonNameFields(auditNameEmbedded)},
