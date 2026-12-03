@@ -340,6 +340,37 @@
       "suggestion": "Compare each event's evidence. Keep genuinely conflicting claims as separate events, explain the conflict and accept the finding; merge import copies of one claim with events merge --dry-run, keeping only a place, date or description that the surviving evidence supports."
     }
   ],
+  "family-event-link-multiple": [
+    {
+      "details": {
+        "event": {
+          "gramps_id": "E1",
+          "handle": "e1",
+          "label": "Marriage",
+          "type": "event"
+        },
+        "event_handle": "e1",
+        "roles": [
+          "Family",
+          "Primary"
+        ]
+      },
+      "id": "sha256:74ac906909db11850ac185d454d7e6595db5911384110899f677ee55ca61480e",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "F1",
+          "handle": "f1",
+          "label": "",
+          "path": "event_ref_list",
+          "record_hash": "sha256:cd2c975ead8d7c305d3ed834e83d3f7dc036c7aee4a2dadf553d3a94d29b17dc",
+          "type": "family"
+        }
+      ],
+      "rule": "family-event-link-multiple",
+      "suggestion": "Compare each reference's role, citations, notes, attributes and privacy. Keep genuinely distinct participations and accept the finding. Otherwise move any evidence to the reference that stays, then preview the removal with events detach EVENT --from family:FAMILY --role ROLE --dry-run."
+    }
+  ],
   "family-event-link-repeated": [
     {
       "details": {

@@ -117,6 +117,10 @@ func (f AuditFinding) renderDetails(p *output.Layout) {
 	case RuleFamilyEventLinkRepeated:
 		event, _ := d["event"].(RecordLabel)
 		p.Fields(output.Field("Event", event.GrampsID), output.Field("Event handle", d.Str("event_handle")))
+	case RuleFamilyEventLinkMultiple:
+		event, _ := d["event"].(RecordLabel)
+		roles, _ := d["roles"].([]string)
+		p.Fields(output.Field("Event", event.GrampsID), output.Field("Event handle", d.Str("event_handle")), output.Field("Roles", strings.Join(roles, ", ")))
 	case RuleEventVitalRepeated:
 		renderVitalClaims(p, d)
 	case RuleEventAgeConflict:

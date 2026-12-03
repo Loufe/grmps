@@ -38,6 +38,7 @@ const (
 	RuleEventVitalRepeated       RuleID = "event-vital-repeated"
 	RuleEventDuplicate           RuleID = "event-duplicate"
 	RuleFamilyEventLinkRepeated  RuleID = resource.FamilyEventLinkRepeated
+	RuleFamilyEventLinkMultiple  RuleID = "family-event-link-multiple"
 )
 
 type AuditRule struct {
@@ -76,6 +77,19 @@ type auditRule struct {
 	mediaSources bool
 	// noteOwners reads every owner of a selected import-date note in a scoped audit.
 	noteOwners bool
+	// unacceptable keeps findings open until the records change: audit accept
+	// refuses them and existing acceptance entries are ignored.
+	unacceptable bool
+}
+
+// ruleUnacceptable reports whether the rule's findings cannot be accepted.
+func ruleUnacceptable(id RuleID) bool {
+	for _, rule := range auditRules() {
+		if rule.ID == id {
+			return rule.unacceptable
+		}
+	}
+	return false
 }
 
 // auditRules describes observable checks and review heuristics. None
@@ -106,7 +120,8 @@ func auditRules() []auditRule {
 		{AuditRule: AuditRule{RuleSourceDuplicate, "review", "Source records have equivalent bibliographic identity and metadata", "Review editions, repositories, publication and citation owners; use sources merge --dry-run if they identify the same source."}, collection: resource.Sources, scan: scanDuplicates, duplicates: duplicateBasis("equivalent metadata, with normalized import note text")},
 		{AuditRule: AuditRule{RuleMediaDuplicate, "review", "Media records share a stored checksum and MIME type", "Review original bytes, crops, titles, transcriptions and owners; media merge --dry-run verifies identical originals before a reviewed merge."}, collection: resource.Media, scan: scanDuplicates, duplicates: duplicateBasis("stored checksum and MIME type; original bytes not compared")},
 		{AuditRule: AuditRule{RuleEventVitalRepeated, "review", "A person has more than one primary event of the same vital type", "Compare each event's evidence. Keep genuinely conflicting claims as separate events, explain the conflict and accept the finding; merge import copies of one claim with events merge --dry-run, keeping only a place, date or description that the surviving evidence supports."}, scan: scanRepeatedVitals},
-		{AuditRule: AuditRule{RuleFamilyEventLinkRepeated, "structural", "A family links one event as both Family and Primary, with no reference metadata", "Review the two roles. To remove one link, preview with events detach EVENT --from family:FAMILY --role ROLE --dry-run."}, collection: resource.Families, record: checkFamilyEventLinkRepeated, identity: func(details resource.Object) string { return details.Str("event_handle") }},
+		{AuditRule: AuditRule{RuleFamilyEventLinkRepeated, "structural", "A family links one event as both Family and Primary, with no reference metadata", "Review the two roles. To remove one link, preview with events detach EVENT --from family:FAMILY --role ROLE --dry-run."}, collection: resource.Families, record: checkFamilyEventLinkRepeated, identity: func(details resource.Object) string { return details.Str("event_handle") }, unacceptable: true},
+		{AuditRule: AuditRule{RuleFamilyEventLinkMultiple, "review", "A family links one event more than once, other than a plain Family and Primary pair", "Compare each reference's role, citations, notes, attributes and privacy. Keep genuinely distinct participations and accept the finding. Otherwise move any evidence to the reference that stays, then preview the removal with events detach EVENT --from family:FAMILY --role ROLE --dry-run."}, collection: resource.Families, record: checkFamilyEventLinkMultiple, identity: func(details resource.Object) string { return details.Str("event_handle") }},
 		{AuditRule: AuditRule{RuleEventDuplicate, "review", "Distinct event records repeat a complete claim and participation within one selected profile", "Review complete claims, dates, roles, qualifiers, evidence and all owners; choose an explicit survivor and use events merge --dry-run before accepting any losses or merging confirmed duplicates."}, scan: scanRepeatedEvents, identity: func(details resource.Object) string { return details.Str("participation_hash") }},
 	}
 }

@@ -118,10 +118,7 @@ func validateTransferOperation(i int, op planmodel.Operation, kind resource.Type
 		if kind != resource.Events || op.Ref == "" {
 			return fmt.Errorf("operation %d: transfer requires type event and ref", i+1)
 		}
-		if err := (write.EventLinks{{To: transfer.From, Input: resource.Object{"role": "Primary"}}}).Validate(); err != nil {
-			return fmt.Errorf("operation %d: %w", i+1, err)
-		}
-		if err := (write.EventLinks{{To: transfer.To, Input: resource.Object{"role": "Primary"}, Primary: transfer.Primary}}).Validate(); err != nil {
+		if err := (write.EventLinks{{To: transfer.From}, {To: transfer.To, Primary: transfer.Primary}}).Validate(); err != nil {
 			return fmt.Errorf("operation %d: %w", i+1, err)
 		}
 	}

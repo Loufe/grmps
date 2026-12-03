@@ -387,3 +387,22 @@ func checkFamilyEventLinkRepeated(r *auditReporter, family resource.Object, add 
 	}
 	return nil
 }
+
+// checkFamilyEventLinkMultiple reports the remaining repeated links, which
+// may carry evidence or be deliberate participations, for review.
+func checkFamilyEventLinkMultiple(r *auditReporter, family resource.Object, add findingAdder) error {
+	plain := resource.RepeatedFamilyEventLinks(family)
+	for _, repeat := range resource.RepeatedEventLinks(family) {
+		if _, reported := slices.BinarySearch(plain, repeat.Handle); reported {
+			continue
+		}
+		details := resource.Object{"event_handle": repeat.Handle, "roles": repeat.Roles}
+		if event := r.data.get(resource.Events, repeat.Handle); event != nil {
+			details["event"] = auditRecord(resource.Events, event)
+		}
+		if err := add("event_ref_list", details); err != nil {
+			return err
+		}
+	}
+	return nil
+}

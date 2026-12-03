@@ -93,7 +93,7 @@ func (a AuditAcceptance) index() auditAcceptanceIndex {
 // content hash still matches, and "reopened" with the changed records otherwise.
 func (a auditAcceptanceIndex) acceptanceStatus(finding AuditFinding) (string, AuditAcceptedFinding, []string) {
 	entry, ok := a[finding.ID]
-	if !ok || finding.Rule == RuleFamilyEventLinkRepeated {
+	if !ok || ruleUnacceptable(finding.Rule) {
 		return "", entry, nil
 	}
 	hashes := map[string]string{}
@@ -167,8 +167,8 @@ func AcceptAuditFindings(file AuditAcceptance, recheck RecheckResult, reason str
 		return file, AcceptResult{}, fault.InvalidInput(fmt.Errorf("name one or more finding IDs"))
 	}
 	for _, finding := range recheck.Findings {
-		if finding.Rule == RuleFamilyEventLinkRepeated {
-			return file, AcceptResult{}, fault.InvalidInput(fmt.Errorf("findings from %s stay visible while the repeated links exist", finding.Rule))
+		if ruleUnacceptable(finding.Rule) {
+			return file, AcceptResult{}, fault.InvalidInput(fmt.Errorf("findings from %s stay visible until the records are corrected", finding.Rule))
 		}
 	}
 	positions := make(map[string]int, len(file.Accepted))

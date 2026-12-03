@@ -28,3 +28,16 @@ func TestRepeatedFamilyEventLinksRequirePlainReferencesAndBuiltInRoles(t *testin
 		}
 	}
 }
+
+func TestRepeatedEventLinksListEveryRepeatWithRoles(t *testing.T) {
+	record, err := DecodeMutationInput([]byte(`{"event_ref_list":[
+		{"ref":"e","role":"Primary","citation_list":["c"]},{"ref":"a","role":"Family"},{"ref":"e","role":"Family"},
+		{"ref":"b","role":{"_class":"EventRoleType","value":0,"string":"Host"}},{"ref":"b","role":{"_class":"EventRoleType","value":1,"string":""}},{"ref":"e","role":"Primary"}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := RepeatedEventLinks(record)
+	if len(got) != 2 || got[0].Handle != "b" || !slices.Equal(got[0].Roles, []string{"Host", "Primary"}) || got[1].Handle != "e" || !slices.Equal(got[1].Roles, []string{"Primary", "Family", "Primary"}) {
+		t.Fatal(got)
+	}
+}

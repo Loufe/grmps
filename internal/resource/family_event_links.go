@@ -2,6 +2,7 @@ package resource
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 )
 
@@ -45,6 +46,45 @@ func RepeatedFamilyEventLinks(family Object) []string {
 	}
 	slices.Sort(repeated)
 	return repeated
+}
+
+// EventLinkRepeat is an event an owner references more than once, with the
+// role of each reference in list order.
+type EventLinkRepeat struct {
+	Handle string
+	Roles  []string
+}
+
+// RepeatedEventLinks lists, in handle order, every event the owner references
+// more than once, whatever the roles and reference metadata.
+func RepeatedEventLinks(owner Object) []EventLinkRepeat {
+	refs, _, err := owner.ObjectsField("event_ref_list")
+	if err != nil {
+		return nil
+	}
+	roles := map[string][]string{}
+	for _, ref := range refs {
+		if handle, ok := ref["ref"].(string); ok && handle != "" {
+			roles[handle] = append(roles[handle], eventRoleLabel(ref["role"]))
+		}
+	}
+	var repeated []EventLinkRepeat
+	for _, handle := range slices.Sorted(maps.Keys(roles)) {
+		if len(roles[handle]) > 1 {
+			repeated = append(repeated, EventLinkRepeat{Handle: handle, Roles: roles[handle]})
+		}
+	}
+	return repeated
+}
+
+// eventRoleLabel names a rendered or native reference role, including a custom one.
+func eventRoleLabel(value any) string {
+	if role, ok := value.(map[string]any); ok {
+		if custom, _ := role["string"].(string); custom != "" {
+			return custom
+		}
+	}
+	return familyEventRole(value)
 }
 
 func plainEventReference(ref Object) bool {
