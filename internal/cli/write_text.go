@@ -26,29 +26,63 @@ func (r writeReport) RenderText(p *output.Layout) {
 }
 
 type applyText struct {
-	preview output.Text
-	command string
+	preview     output.Text
+	instruction string
 }
 
 func (t applyText) RenderText(p *output.Layout) {
 	p.Document(t.preview)
-	p.Fields(output.Field("Apply", t.command))
+	p.Fields(output.Field("Apply", t.instruction))
 }
 
 func (a *app) withApplyCommand(cmd *cobra.Command, value output.Text) output.Text {
 	head, ok := value.(interface{ ReviewPreview() write.PreviewHead })
-	if !ok || !head.ReviewPreview().DryRun {
+	if !ok {
 		return value
 	}
+	preview := head.ReviewPreview()
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
-	if !dryRun {
+	if !preview.DryRun || !dryRun {
 		return value
 	}
-	var missing []string
-	if flags, ok := value.(interface{ ApplyFlags() []string }); ok {
-		missing = flags.ApplyFlags()
+	missing := missingApplyFlags(cmd, value)
+	hash := preview.ReviewHash
+	if cmd.Flags().Lookup("expect") == nil {
+		hash = ""
 	}
-	return applyText{value, a.applyCommand(cmd, head.ReviewPreview().ReviewHash, missing)}
+	if a.env.Scope.Remote {
+		return applyText{value, mcpApplyHint(a.env.Scope.Writes, hash != "", missing)}
+	}
+	return applyText{value, a.applyCommand(cmd, hash, missing)}
+}
+
+func missingApplyFlags(cmd *cobra.Command, value output.Text) []output.Flag {
+	preview, ok := value.(interface{ ApplyFlags() []string })
+	if !ok {
+		return nil
+	}
+	var missing []output.Flag
+	for _, name := range preview.ApplyFlags() {
+		if flag := cmd.Flags().Lookup(name); flag != nil && !flag.Changed {
+			missing = append(missing, output.Flag{Name: name, Value: strings.ToUpper(name) + "_FILE"})
+		}
+	}
+	return missing
+}
+
+func mcpApplyHint(scope WriteScope, hasReviewHash bool, missing []output.Flag) string {
+	const repeat = "Repeat the command arguments and input, omitting any --dry-run argument. "
+	hint := repeat + "Use gramps_write and omit the dry_run tool field."
+	switch {
+	case hasReviewHash && scope == AllWrites:
+		hint = repeat + "Use gramps_reviewed_write and put the review hash in the tool's expect field."
+	case hasReviewHash:
+		hint += " Pass the review hash with --expect."
+	}
+	for _, flag := range missing {
+		hint += " Supply --" + flag.Name + " for the apply call."
+	}
+	return hint
 }
 
 // replayFlags snapshots the original arguments before handlers open input files.
@@ -100,14 +134,9 @@ func containsSecret(value any) bool {
 	return false
 }
 
-func (a *app) applyCommand(cmd *cobra.Command, hash string, missing []string) string {
-	flags := slices.Clone(a.applyFlags)
-	for _, name := range missing {
-		if flag := cmd.Flags().Lookup(name); flag != nil && !flag.Changed {
-			flags = append(flags, output.Flag{Name: name, Value: strings.ToUpper(name) + "_FILE"})
-		}
-	}
-	if hash != "" && cmd.Flags().Lookup("expect") != nil {
+func (a *app) applyCommand(cmd *cobra.Command, hash string, missing []output.Flag) string {
+	flags := slices.Concat(a.applyFlags, missing)
+	if hash != "" {
 		flags = append(flags, output.Flag{Name: "expect", Value: hash})
 	}
 	return output.Command(strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()+" "), flags, a.commandArgs...)

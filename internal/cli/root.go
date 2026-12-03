@@ -169,7 +169,7 @@ func (a *app) command(version string) *cobra.Command {
 				return fault.InvalidInput(err)
 			}
 			a.formatter = formatter
-			if dryRun, _ := cmd.Flags().GetBool("dry-run"); dryRun && formatter.UsesText() {
+			if dryRun, _ := cmd.Flags().GetBool("dry-run"); dryRun && formatter.UsesText() && !a.env.Scope.Remote {
 				a.commandArgs, a.applyFlags = args, replayFlags(cmd)
 			}
 			a.notices = a.diagnosticWriter(cmd)

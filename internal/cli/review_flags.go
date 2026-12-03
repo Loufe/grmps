@@ -64,7 +64,7 @@ func attachReviewFlags(cmd *cobra.Command, policy confirmation, dryRun *bool, ex
 
 // checkConfirmation refuses an unconfirmed write that its policy requires,
 // and under OrdinaryWrites any write that requires confirmation, previewed or not.
-func checkConfirmation(cmd *cobra.Command, writes WriteScope) error {
+func checkConfirmation(cmd *cobra.Command, scope Scope) error {
 	with, required := cmd.Annotations[confirmationAnnotation]
 	if !required {
 		return nil
@@ -75,7 +75,10 @@ func checkConfirmation(cmd *cobra.Command, writes WriteScope) error {
 	if with != "--" {
 		review.Required, review.RequiredBy = cmd.Flags().Changed(strings.TrimPrefix(with, "--")), with
 	}
-	if review.Required && writes == OrdinaryWrites {
+	if review.Required && scope.Writes == OrdinaryWrites {
+		if scope.Remote {
+			return fault.InvalidInput(fmt.Errorf("%s needs review. Use gramps_reviewed_write to preview, then confirm with the tool's expect field", cmd.CommandPath()))
+		}
 		return fault.InvalidInput(errors.New(cmd.CommandPath() + " needs review: its preview's review_hash must be confirmed with --expect in a run that allows reviewed writes; nothing was sent"))
 	}
 	return review.Validate()

@@ -65,6 +65,10 @@ const helpCommandExample = "  grmps help people edit\n  grmps help writes"
 // configureHelp keeps Cobra's usage structure, wrapping prose only for
 // terminals; brief help leaves out the global flags.
 func configureHelp(root *cobra.Command, brief bool) {
+	writeFooter := writeHelpFooter
+	if brief {
+		writeFooter = mcpWriteHelpFooter
+	}
 	root.InitDefaultHelpCmd()
 	helpCommand, _, _ := root.Find([]string{"help"})
 	helpCommand.Short = "Show help for a command or topic"
@@ -110,7 +114,7 @@ func configureHelp(root *cobra.Command, brief bool) {
 			}
 		}
 		if cmd.Annotations["write"] == "true" {
-			if _, err := fmt.Fprintf(out, "\n%s\n", wrapHelpText(writeHelpFooter, helpColumns(out))); err != nil {
+			if _, err := fmt.Fprintf(out, "\n%s\n", wrapHelpText(writeFooter, helpColumns(out))); err != nil {
 				helpError(cmd, err)
 			}
 		}

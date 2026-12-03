@@ -152,7 +152,7 @@ var tools = []tool{
 	},
 	{
 		name: "gramps_read", class: Read,
-		description: "Run any grmps read command, such as [\"people\",\"list\",\"--limit\",\"10\"]. Output is JSON unless --format text. It saves no file; use gramps_write for that.",
+		description: "Run a read command available to MCP, such as [\"people\",\"list\",\"--limit\",\"10\"]. Output defaults to JSON. Use --format text for a readable view and gramps_write to save results.",
 		params:      []param{list("args", commandWords).need()},
 		handle:      command(func(a arguments) []string { return a.Args }),
 	},

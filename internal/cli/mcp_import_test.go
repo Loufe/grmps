@@ -41,7 +41,16 @@ DELETE FROM CitationLinkTable WHERE OwnerType = 1;`)
 	if !strings.Contains(match, `"source":"person:1"`) || strings.Contains(match, `"source":"person:2"`) {
 		t.Fatal("matching did not preserve the selection", match)
 	}
+	help, failed := callTool(t, session, "gramps_help", map[string]any{"command": []string{"import"}})
+	if failed || !strings.Contains(help, "capture-evidence") || !strings.Contains(help, "List bundle evidence") {
+		t.Fatal("MCP import help did not list evidence capture and binding", help)
+	}
 	choices := map[string]any{"input": `{"person:1":{"action":"create"}}`}
+	prep := importTool(t, session, "gramps_write", choices, "import", "prepare", "branch.json",
+		"--mapping", "matches.json", "--choices", "@-", "--evidence", "@evidence-draft.json", "--dry-run", "--format", "text")
+	if !strings.Contains(prep, "Apply:") || !strings.Contains(prep, "Use gramps_write") || !strings.Contains(prep, "Supply --output") {
+		t.Fatal("MCP import preparation preview omitted its next step", prep)
+	}
 	importTool(t, session, "gramps_write", choices, "import", "prepare", "branch.json", "--mapping", "matches.json", "--choices", "@-", "--evidence", "@evidence-draft.json", "--output", "plan.json")
 	importTool(t, session, "gramps_read", nil, "reconcile", "check", "plan.json")
 	refusedImportTool(t, session, "gramps_write", "needs review", "reconcile", "apply", "plan.json")
