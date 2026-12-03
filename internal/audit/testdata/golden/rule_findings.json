@@ -95,6 +95,48 @@
       "suggestion": "Identify the particular register, page, entry or image; a collection homepage alone does not locate the claim."
     }
   ],
+  "event-age-conflict": [
+    {
+      "details": {
+        "basis": "Age attribute on the person's event reference",
+        "birth_date": "1870-02-10",
+        "event_date": "1939-08-15",
+        "maximum_age": 69,
+        "minimum_age": 69,
+        "reported_age": 64
+      },
+      "id": "sha256:3ee9b938ceb41f2f7e570b471d9ea0ce46ce409b7d3dfb9b765872bf8f66cfad",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "E1",
+          "handle": "e1",
+          "label": "Birth 1870-02-10",
+          "path": "event_ref_list[1]",
+          "record_hash": "sha256:06b03965db35ac211fa9aa4e7895078010f1e6fdd301811edd23d7e1465bde13",
+          "type": "event"
+        },
+        {
+          "gramps_id": "E2",
+          "handle": "e2",
+          "label": "Burial 1939-08-15",
+          "path": "event_ref_list[1]",
+          "record_hash": "sha256:9569434405150f87e24dcd7ebe942b8a3ea1ca4d75d58620c3b0cf7972133b84",
+          "type": "event"
+        },
+        {
+          "gramps_id": "I1",
+          "handle": "p1",
+          "label": "",
+          "path": "event_ref_list[1]",
+          "record_hash": "sha256:43aff8747e0af064cebc0b68a88f2342f7731561a11b81c7c8f168f54efddd32",
+          "type": "person"
+        }
+      ],
+      "rule": "event-age-conflict",
+      "suggestion": "Check the event reference's Age attribute or the age statement in the death or burial description against the original. Confirm the dates and the person's identity. For a burial, check when the person died."
+    }
+  ],
   "event-date-year-list": [
     {
       "details": {

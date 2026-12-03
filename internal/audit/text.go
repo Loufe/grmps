@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -115,6 +116,13 @@ func (f AuditFinding) renderDetails(p *output.Layout) {
 		renderNameFields(p, d.Obj("fields"))
 	case RuleEventVitalRepeated:
 		renderVitalClaims(p, d)
+	case RuleEventAgeConflict:
+		computed := fmt.Sprint(d["minimum_age"])
+		if maximum := fmt.Sprint(d["maximum_age"]); maximum != computed {
+			computed = fmt.Sprintf("%s–%s", computed, maximum)
+		}
+		p.Fields(output.Field("Recorded age (years)", d["reported_age"]), output.Field("Possible age (years)", computed),
+			output.Field("Birth date", d.Str("birth_date")), output.Field("Event date", d.Str("event_date")))
 	}
 	if tasks := resource.List(d["task_description_for"]); len(tasks) > 0 {
 		p.Section("Tasks", len(tasks), func(p *output.Layout) {
