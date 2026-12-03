@@ -46,6 +46,7 @@ type PreparationReport struct {
 	ComparisonAvailable  bool                             `json:"comparison_available"`
 	Issues               []Issue                          `json:"issues"`
 	Operations           []planmodel.Operation            `json:"operations,omitzero"`
+	CitationAliases      map[string]string                `json:"citation_aliases,omitempty"`
 	IdentityDiagnostics  []resource.IdentityDiagnostic    `json:"identity_diagnostics,omitempty"`
 	FamilyCandidates     map[string][]FamilyCandidate     `json:"family_candidates"`
 	SupportingCandidates map[string][]SupportingCandidate `json:"supporting_candidates"`
@@ -105,6 +106,7 @@ func (input CollectionPreparation) Review(ctx context.Context, client *gramps.Cl
 	acceptedChanges := []string{}
 	bulkChanges := false
 	report.Complete, report.Issues, report.Operations = b.Complete, prepared.Issues, prepared.Operations
+	report.CitationAliases = prepared.CitationAliases
 	if m.Previous != nil {
 		comparison := prepared.Comparison
 		report.Comparison, report.Complete = comparison, comparison.Complete

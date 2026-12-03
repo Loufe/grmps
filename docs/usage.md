@@ -183,6 +183,34 @@ grmps reconcile check plan.json && grmps reconcile apply plan.json --progress
 
 Matching proposes candidates; resolve each identity to `existing` with a reference, `create` or `omit`, reviewing dates and relatives before approving one. Boundary people must be reused or omitted. Preparation refuses to save a plan until every review is acknowledged: exact keys with `--accept-change`, conversion limits with `--accept-omission`, guarded link corrections with `--correct-link`, and competing primary facts with `primary_events` in the mapping. A bare review code accepts a whole displayed group only with `--expect` from the current preview.
 
+### Reviewed citations and media
+
+Pass `--evidence @evidence.json` to both the preparation dry run and the command that saves the plan. Copy `bundle_sha256` from the mapping. The review file supplies citation locators and checked media details for that exact bundle. List source citations under `same_document` after confirming that they refer to the same act or entry. The plan gives the group one citation, attaches it to all its owners and preserves distinct source notes and media references. The group must have compatible source, date, confidence and privacy fields. Use source references from the bundle as keys and include the complete checked transcript when the image contains text.
+
+```json
+{
+  "bundle_sha256": "<copy from matches.json>",
+  "citations": {
+    "citation:30": {
+      "page": "Example parish, baptism of Alice Example, 14 March 1880, p. 42",
+      "original_url": "https://example.invalid/register/42",
+      "same_document": ["citation:31"]
+    }
+  },
+  "media": {
+    "media:40": {
+      "title": "Baptism of Alice Example, Example parish, 14 March 1880, p. 42",
+      "date": "1880-03-14",
+      "provenance": "Scan of the parish register from the supplied export.",
+      "original_url": "https://example.invalid/register/42",
+      "transcript": "Checked against the original. Full entry: Alice Example was baptized on 14 March 1880."
+    }
+  }
+}
+```
+
+Use a readable date or an explicit text qualification such as `text:Photograph date unknown`. The import retains the original filename and uses the bundle’s checksums to verify uploads. A reviewed group of existing citations must already resolve to the same Gramps citation. Give that group only `same_document` and use dedicated edit commands to revise existing citation or media metadata.
+
 Through MCP, configure the file folder and use `gramps_write` to save the selection, mapping and plan in it. `import match --result record` returns the candidates; supply reviewed decisions to `import prepare --choices` as an object keyed by source reference, for example `{"person:123":{"action":"existing","ref":"I0042"}}`. Run `reconcile check` with `gramps_read`. Use `gramps_reviewed_write` to preview `reconcile apply` and pass its `review_hash` as `expect` to apply. Preview again after an interruption to review the remaining work. Whole-file import and manual upload recovery use the terminal CLI.
 
 Imports only add or preserve: existing facts, primary selections and uploaded bytes survive, differing details become evidence notes and source absence never deletes anything. Imports record `Ancestry ID` and `FamilySearch ID` attributes so later exports can reuse reviewed identities; add one during research with `people edit I0001 --familysearch-id TEST-123`.

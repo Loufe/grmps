@@ -34,6 +34,7 @@ type Prepared struct {
 	Operations           []planmodel.Operation
 	Issues               []Issue
 	Mappings             []Match
+	CitationAliases      map[string]string
 	Guards               []resource.RecordSnapshot
 	Corrections          []LinkCorrection
 	FamilyCandidates     map[string][]FamilyCandidate
@@ -44,6 +45,7 @@ type PrepareOptions struct {
 	Accept        []string
 	AcceptChanges []string
 	CorrectLinks  []string
+	Evidence      *EvidenceReview
 }
 type planner struct {
 	client             *gramps.Client
@@ -53,6 +55,8 @@ type planner struct {
 	operations         []planmodel.Operation
 	issues             []Issue
 	aliases            map[string]string
+	citationAliases    map[string]string
+	reviewedCitations  map[string]resource.Object
 	namePaths          map[string]string
 	notes              map[string]bool
 	primaryEvents      map[string]map[string]string
@@ -73,6 +77,15 @@ func OperationKey(ref string) string {
 		}
 	}
 	return "src_x" + hex.EncodeToString([]byte(ref))
+}
+
+// ResultKey maps every source citation in a reviewed document group to the
+// same reconciliation identity.
+func (p Prepared) ResultKey(ref string) string {
+	if owner := p.CitationAliases[ref]; owner != "" {
+		return OperationKey(owner)
+	}
+	return OperationKey(ref)
 }
 
 // withoutVolatile copies a native record without server-managed and
@@ -514,7 +527,7 @@ func (p *planner) media(ctx context.Context, r collection.Record) (resource.Obje
 	if err != nil {
 		return nil, nil, err
 	}
-	attrs := []any{resource.Object{"type": resource.OriginalFilenameAttribute, "value": r.Media.File}}
+	attrs := []any{map[string]any{"type": resource.OriginalFilenameAttribute, "value": r.Media.File}}
 	input := resource.Object{"desc": r.Label, "date": date, "private": r.Private, "attribute_list": attrs}
 	return input, &planmodel.UploadInput{File: file, MIME: m.MIME, SHA256: m.SHA256, Bytes: m.Bytes}, nil
 }
@@ -570,7 +583,8 @@ func (p *planner) addOwnedNote(ctx context.Context, source, key string, input re
 	if err != nil {
 		return err
 	}
-	identity := source + "/" + digest
+	subject := p.subject(source)
+	identity := subject + "/" + digest
 	if p.notes[identity] {
 		return nil
 	}
@@ -585,7 +599,7 @@ func (p *planner) addOwnedNote(ctx context.Context, source, key string, input re
 	if err != nil {
 		return err
 	}
-	op := planmodel.Operation{Type: "note", Key: key, Input: input, To: []string{p.subject(source)}}
+	op := planmodel.Operation{Type: "note", Key: key, Input: input, To: []string{subject}}
 	if ref != "" {
 		op.Ref = ref
 		op.Input = nil
