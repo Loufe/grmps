@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"context"
 	"fmt"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -12,7 +10,6 @@ import (
 	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
-	"github.com/Loufe/grmps/internal/write"
 )
 
 func TestCitedBirthCreationAndExplicitPrimarySelection(t *testing.T) {
@@ -69,7 +66,7 @@ func TestSharedCensusAttachesOnceToEachSubjectWithoutSelectingBirth(t *testing.T
 		server.SeedJSON(t, "people", json)
 	}
 	server.SeedJSON(t, "families", `{"handle":"f1","gramps_id":"F1","event_ref_list":[],"future":"keep"}`)
-	out, _, err := execute(t, "", append(base, "events", "create", "--type", "Census", "--date", "1900", "--to", "person:I1", "--to", "person:I2", "--to", "person:p2", "--result", "record")...)
+	out, _, err := execute(t, "", append(base, "events", "create", "--type", "Census", "--date", "1900", "--to", "person:I1", "--to", "person:I2", "--to", "person:p2", "--to", "family:F1", "--result", "record")...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +77,10 @@ func TestSharedCensusAttachesOnceToEachSubjectWithoutSelectingBirth(t *testing.T
 	if len(server.Records(resource.Events)) != 2 || len(resource.List(server.Record(resource.People, "p1")["event_ref_list"])) != 2 || len(resource.List(server.Record(resource.People, "p2")["event_ref_list"])) != 1 || server.Record(resource.People, "p1").Str("birth_ref_index") != "0" || server.Record(resource.People, "p2").Str("birth_ref_index") != "-1" {
 		t.Fatal("shared census created duplicates or changed a primary event")
 	}
-	runtime := write.NewRuntime(server.Writer(), filepath.Join(t.TempDir(), "write.lock"))
-	result, err := runtime.AttachEvent(context.Background(), write.EventAttach{Event: event.Str("handle"), Links: eventLinkFlags{To: []string{"family:F1"}, Role: "Family"}.links()})
-	if err != nil || !result.Outcome.Verified || resource.List(server.Record(resource.Families, "f1")["event_ref_list"])[0].Str("role") != "Family" || server.Record(resource.Families, "f1").Str("future") != "keep" {
-		t.Fatalf("family event runner lost metadata: %v, %v", result, err)
+	family := server.Record(resource.Families, "f1")
+	refs := resource.List(family["event_ref_list"])
+	if len(refs) != 1 || refs[0].Str("role") != "Family" || refs[0].Str("ref") != event.Str("handle") || family.Str("future") != "keep" {
+		t.Fatal("creation did not preserve the family or choose the Family role", family)
 	}
 }
 

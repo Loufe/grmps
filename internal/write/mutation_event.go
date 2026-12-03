@@ -18,7 +18,7 @@ type EventLinks []planmodel.EventLinkInput
 
 func (links EventLinks) Validate() error {
 	for _, link := range links {
-		if strings.TrimSpace(link.Input.Str("role")) == "" {
+		if _, supplied := link.Input["role"]; supplied && strings.TrimSpace(link.Input.Str("role")) == "" {
 			return fault.InvalidInput(errors.New("event role cannot be empty"))
 		}
 		if link.Primary != "" && link.Primary != "birth" && link.Primary != "death" {
@@ -38,6 +38,31 @@ func (links EventLinks) Validate() error {
 	return nil
 }
 
+func defaultEventRole(kind resource.Type, owner resource.Object, event string) (string, error) {
+	if kind == resource.People {
+		return "Primary", nil
+	}
+	role := ""
+	refs, _, err := owner.ObjectsField("event_ref_list")
+	if err != nil {
+		return "", err
+	}
+	for _, ref := range refs {
+		if ref.Str("ref") != event {
+			continue
+		}
+		current, _ := ref["role"].(string)
+		if strings.TrimSpace(current) == "" || role != "" && current != role {
+			return "", fault.Ambiguous(errors.New("the family has multiple or unknown roles for this event; specify the role"))
+		}
+		role = current
+	}
+	if role == "" {
+		return "Family", nil
+	}
+	return role, nil
+}
+
 func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource.Object, links EventLinks) ([]Step, []Subject, error) {
 	if err := links.Validate(); err != nil {
 		return nil, nil, err
@@ -54,10 +79,23 @@ func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource
 		if err != nil {
 			return nil, nil, err
 		}
+		if input == nil {
+			input = resource.Object{}
+		}
+
 		if err := resource.ResolveReferences(ctx, lookup, input, resource.Type{}); err != nil {
 			return nil, nil, err
 		}
-		if err := edits.Apply(kind, link.To, before, func(after resource.Object) error { return resource.AttachEvent(after, event, input, link.Primary) }); err != nil {
+		if err := edits.Apply(kind, link.To, before, func(after resource.Object) error {
+			if _, supplied := input["role"]; !supplied {
+				role, err := defaultEventRole(kind, after, event.Str("handle"))
+				if err != nil {
+					return err
+				}
+				input["role"] = role
+			}
+			return resource.AttachEvent(after, event, input, link.Primary)
+		}); err != nil {
 			return nil, nil, err
 		}
 		key := kind.Name + "/" + before.Str("handle")

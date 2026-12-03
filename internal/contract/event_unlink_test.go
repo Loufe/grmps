@@ -59,8 +59,19 @@ func TestEventRemovalContract(t *testing.T) {
 		t.Fatal("selecting a demoted birth did not promote its reference with its citation", promoted)
 	}
 	family := s.written(t, "", "families", "create")
-	s.command(t, "", "events", "attach", birth.Str("handle"), "--to", "family:"+family.Str("handle"), "--role", "Family")
-	s.command(t, "", "events", "detach", birth.Str("handle"), "--from", "family:"+family.Str("handle"), "--role", "Family")
+	familyTarget := "family:" + family.Str("handle")
+	s.command(t, "", "events", "attach", birth.Str("handle"), "--to", familyTarget)
+	report := s.command(t, "", "events", "attach", birth.Str("handle"), "--to", familyTarget, "--role", "Primary")
+	warnings := resource.List(report["warnings"])
+	if report["verified"] != true || len(warnings) != 1 || warnings[0].Str("code") != resource.FamilyEventLinkRepeated || warnings[0].Str("event_handle") != birth.Str("handle") {
+		t.Fatal("verified native write omitted the repeated family event warning", report)
+	}
+	s.command(t, "", "events", "detach", birth.Str("handle"), "--from", familyTarget, "--role", "Primary")
+	refs = resource.List(s.stored(t, resource.Families, family.Str("handle"))["event_ref_list"])
+	if len(refs) != 1 || refs[0].Str("role") != "Family" {
+		t.Fatal("default attach or role-specific detach changed the retained family reference", refs)
+	}
+	s.command(t, "", "events", "detach", birth.Str("handle"), "--from", familyTarget, "--role", "Family")
 	if len(resource.List(s.stored(t, resource.Families, family.Str("handle"))["event_ref_list"])) != 0 {
 		t.Fatal("family event not detached")
 	}

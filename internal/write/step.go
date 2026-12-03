@@ -117,8 +117,9 @@ func (s Step) label() string {
 // StepsPreview is a dry run's planned steps. ReviewHash and Record are set when the steps were reviewed.
 type StepsPreview struct {
 	PreviewHead
-	Steps  []StepPreview   `json:"steps"`
-	Record resource.Object `json:"record,omitzero"`
+	Steps    []StepPreview   `json:"steps"`
+	Warnings []Warning       `json:"warnings,omitempty"`
+	Record   resource.Object `json:"record,omitzero"`
 }
 
 // StepPreview is one planned step: its record's field changes, the record as the user named it and, for a person update, the vital selections the write keeps.
@@ -155,6 +156,7 @@ func Preview(steps []Step) (StepsPreview, error) {
 			item.PersonInvariants = personInvariants(after, item.Changes)
 		}
 		preview.Steps = append(preview.Steps, item)
+		preview.Warnings = append(preview.Warnings, Warnings(item.RecordDiff)...)
 	}
 	return preview, nil
 }

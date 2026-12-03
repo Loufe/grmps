@@ -37,6 +37,7 @@ const (
 	RuleMediaDuplicate           RuleID = "media-duplicate"
 	RuleEventVitalRepeated       RuleID = "event-vital-repeated"
 	RuleEventDuplicate           RuleID = "event-duplicate"
+	RuleFamilyEventLinkRepeated  RuleID = resource.FamilyEventLinkRepeated
 )
 
 type AuditRule struct {
@@ -105,6 +106,7 @@ func auditRules() []auditRule {
 		{AuditRule: AuditRule{RuleSourceDuplicate, "review", "Source records have equivalent bibliographic identity and metadata", "Review editions, repositories, publication and citation owners; use sources merge --dry-run if they identify the same source."}, collection: resource.Sources, scan: scanDuplicates, duplicates: duplicateBasis("equivalent metadata, with normalized import note text")},
 		{AuditRule: AuditRule{RuleMediaDuplicate, "review", "Media records share a stored checksum and MIME type", "Review original bytes, crops, titles, transcriptions and owners; media merge --dry-run verifies identical originals before a reviewed merge."}, collection: resource.Media, scan: scanDuplicates, duplicates: duplicateBasis("stored checksum and MIME type; original bytes not compared")},
 		{AuditRule: AuditRule{RuleEventVitalRepeated, "review", "A person has more than one primary event of the same vital type", "Compare each event's evidence. Keep genuinely conflicting claims as separate events, explain the conflict and accept the finding; merge import copies of one claim with events merge --dry-run, keeping only a place, date or description that the surviving evidence supports."}, scan: scanRepeatedVitals},
+		{AuditRule: AuditRule{RuleFamilyEventLinkRepeated, "structural", "A family links one event as both Family and Primary, with no reference metadata", "Review the two roles. To remove one link, preview with events detach EVENT --from family:FAMILY --role ROLE --dry-run."}, collection: resource.Families, record: checkFamilyEventLinkRepeated, identity: func(details resource.Object) string { return details.Str("event_handle") }},
 		{AuditRule: AuditRule{RuleEventDuplicate, "review", "Distinct event records repeat a complete claim and participation within one selected profile", "Review complete claims, dates, roles, qualifiers, evidence and all owners; choose an explicit survivor and use events merge --dry-run before accepting any losses or merging confirmed duplicates."}, scan: scanRepeatedEvents, identity: func(details resource.Object) string { return details.Str("participation_hash") }},
 	}
 }

@@ -13,6 +13,7 @@ func (h PreviewHead) RenderText(p *output.Layout) {
 
 func (s StepsPreview) RenderText(p *output.Layout) {
 	s.PreviewHead.RenderText(p)
+	RenderWarnings(p, s.Warnings)
 	p.Section("Planned steps", len(s.Steps), func(p *output.Layout) {
 		for _, step := range s.Steps {
 			p.Document(step)

@@ -27,30 +27,30 @@ func eventRoleName(value string) string {
 	return value
 }
 
-func (o eventLinkFlags) links() write.EventLinks {
-	role := eventRoleName(o.Role)
-	links := write.EventLinks{}
-	for _, subject := range o.To {
-		links = append(links, planmodel.EventLinkInput{To: subject, Input: resource.Object{"role": role}, Primary: o.Primary})
-	}
-	return links
-}
-func (o eventLinkFlags) Validate() error {
+func (o eventLinkFlags) resolve(cmd *cobra.Command) (write.EventLinks, error) {
 	if o.Primary != "" && len(o.To) == 0 {
-		return fault.InvalidInput(errors.New("--primary requires a person subject"))
+		return nil, fault.InvalidInput(errors.New("--primary requires a person subject"))
 	}
-	return o.links().Validate()
+	links := make(write.EventLinks, 0, len(o.To))
+	for _, subject := range o.To {
+		var input resource.Object
+		if cmd.Flags().Changed("role") {
+			input = resource.Object{"role": eventRoleName(o.Role)}
+		}
+		links = append(links, planmodel.EventLinkInput{To: subject, Input: input, Primary: o.Primary})
+	}
+	return links, links.Validate()
 }
 
 func attachEventFlags(cmd *cobra.Command, options *eventLinkFlags, subjects bool) {
 	if subjects {
 		cmd.Flags().StringArrayVar(&options.To, "to", nil, "Subject as person:ID or family:ID (repeatable)")
 	}
-	cmd.Flags().StringVar(&options.Role, "role", "Primary", "Event reference role; existing references with other roles survive")
+	cmd.Flags().StringVar(&options.Role, "role", "", "Event role (default Primary for people, existing role or Family for families)")
 	enumFlag(cmd, &options.Primary, "primary", "", "Main event to select for person subjects, preserving alternate events", []string{"birth", "death"})
 }
 
-const eventAttachHelp = "Link an existing event with the selected --role, keeping existing links. --primary birth or death also makes it the person's main birth or death event; other events of that type stay linked. With --primary, a person's link to the event with the Unknown role, as clear-primary leaves it, becomes Primary, keeping its citations and notes."
+const eventAttachHelp = "Link an existing event. An attachment keeps the existing links. Select a role when a family already links the event in several roles. --primary birth or death also makes it the person's main birth or death event; other events of that type stay linked. With --primary, a person's link to the event with the Unknown role, as clear-primary leaves it, becomes Primary, keeping its citations and notes."
 
 const eventAttachExample = "  grmps events attach E0001 --to person:I0001 --role Witness --dry-run"
 
@@ -76,7 +76,11 @@ func (a *app) eventAttachCommand(person bool) *cobra.Command {
 			} else {
 				options.Event = args[0]
 			}
-			options.Links = links.links()
+			eventLinks, err := links.resolve(cmd)
+			if err != nil {
+				return err
+			}
+			options.Links = eventLinks
 			if err := options.Validate(); err != nil {
 				return err
 			}

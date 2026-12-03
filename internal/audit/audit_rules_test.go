@@ -69,6 +69,10 @@ var auditRuleFixtures = map[RuleID][]auditFixtureRecord{
 		{resource.Events, `{"handle":"e2","gramps_id":"E2","type":"Birth","place":"b","citation_list":[]}`},
 		{resource.People, `{"handle":"p1","gramps_id":"I1","event_ref_list":[{"ref":"e1","role":"Primary"},{"ref":"e2","role":"Primary"}]}`},
 	},
+	RuleFamilyEventLinkRepeated: {
+		{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Marriage"}`},
+		{resource.Families, `{"handle":"f1","gramps_id":"F1","event_ref_list":[{"ref":"e1","role":"Family"},{"ref":"e1","role":"Primary"}]}`},
+	},
 	RuleEventDuplicate: {
 		{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Residence","place":"a","citation_list":["c"]}`},
 		{resource.Events, `{"handle":"e2","gramps_id":"E2","type":"Residence","place":"a","citation_list":["c"]}`},

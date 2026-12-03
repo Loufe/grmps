@@ -374,3 +374,16 @@ func (r *auditReporter) duplicateNotes(group []resource.RecordSnapshot, add find
 	}
 	return nil
 }
+
+func checkFamilyEventLinkRepeated(r *auditReporter, family resource.Object, add findingAdder) error {
+	for _, handle := range resource.RepeatedFamilyEventLinks(family) {
+		details := resource.Object{"event_handle": handle}
+		if event := r.data.get(resource.Events, handle); event != nil {
+			details["event"] = auditRecord(resource.Events, event)
+		}
+		if err := add("event_ref_list", details); err != nil {
+			return err
+		}
+	}
+	return nil
+}

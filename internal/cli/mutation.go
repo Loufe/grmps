@@ -284,9 +284,11 @@ func (a *app) eventMutationCommand(kind resource.Type, create bool) *cobra.Comma
 				options.Fields[flag] = *value
 			}
 		}
+		var eventLinks write.EventLinks
 		if create {
-			if err := links.Validate(); err != nil {
-				return fault.InvalidInput(err)
+			eventLinks, err = links.resolve(cmd)
+			if err != nil {
+				return err
 			}
 		}
 		if err := checkMutation(options); err != nil {
@@ -294,7 +296,7 @@ func (a *app) eventMutationCommand(kind resource.Type, create bool) *cobra.Comma
 		}
 		return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
 			if create {
-				return runtime.CreateEvent(ctx, write.EventCreate{MutationInput: options, Links: links.links()})
+				return runtime.CreateEvent(ctx, write.EventCreate{MutationInput: options, Links: eventLinks})
 			}
 			return runtime.Mutate(ctx, options)
 		}, recordSummary)

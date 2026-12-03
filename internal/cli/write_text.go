@@ -14,6 +14,7 @@ import (
 
 func (r writeReport) RenderText(p *output.Layout) {
 	r.RenderDiff(p, r.changes)
+	write.RenderWarnings(p, r.Warnings)
 	p.Fields(output.Field("Error", r.Error))
 	if r.Result != nil {
 		p.Line()
