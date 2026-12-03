@@ -537,6 +537,9 @@ func (p *planner) recordNotes(ctx context.Context, r collection.Record) error {
 	if match != nil && match.Preserved {
 		return nil
 	} // a verified prior import already preserved these notes
+	if p.reusedShared(r) {
+		return nil
+	}
 	if err := p.reusedEventDetails(ctx, r, match); err != nil {
 		return err
 	}

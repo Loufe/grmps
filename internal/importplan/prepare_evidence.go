@@ -2,6 +2,7 @@ package importplan
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,15 +27,13 @@ func (p *planner) reusedEventDetails(ctx context.Context, r collection.Record, m
 	return nil
 }
 
+// A reused media record keeps its researched title; the differing incoming
+// caption is evidence about that one document.
 func incomingLabelEvidence(r collection.Record, match *Match) []string {
-	text := []string{}
-	if match != nil && match.Action == ActionExisting && r.Kind != "person" && r.Kind != "family" {
-		nativeKey := map[string]string{"media": "desc", "source": "title", "place": "title", "repository": "name"}[r.Kind]
-		if nativeKey != "" && r.Label != "" && r.Label != match.Snapshot.Str(nativeKey) {
-			text = append(text, "Incoming "+r.Kind+" label: "+r.Label)
-		}
+	if match != nil && match.Action == ActionExisting && r.Kind == "media" && r.Label != "" && r.Label != match.Snapshot.Str("desc") {
+		return []string{"Incoming media label: " + r.Label}
 	}
-	return text
+	return nil
 }
 
 func literalRecordEvidence(r collection.Record, match *Match) []string {
@@ -62,7 +61,18 @@ func literalRecordEvidence(r collection.Record, match *Match) []string {
 	return text
 }
 
+// reusedShared reports a reused place, source or repository. Every record citing
+// it shares it, and the reviewed mapping chose it, so its incoming label, fields
+// and template stay in the bundle rather than becoming notes.
+func (p *planner) reusedShared(r collection.Record) bool {
+	match := p.matches[r.Ref]
+	return match != nil && match.Action == ActionExisting && slices.Contains([]string{"place", "source", "repository"}, r.Kind)
+}
+
 func (p *planner) attachTemplate(ctx context.Context, l collection.Link, owner, r collection.Record) error {
+	if p.reusedShared(owner) {
+		return nil
+	}
 	text := r.Label
 	for _, evidence := range r.Evidence {
 		text += "\n" + evidence.Label + ": " + evidence.Text
