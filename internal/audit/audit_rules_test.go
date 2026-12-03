@@ -73,6 +73,11 @@ var auditRuleFixtures = map[RuleID][]auditFixtureRecord{
 		{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Marriage"}`},
 		{resource.Families, `{"handle":"f1","gramps_id":"F1","event_ref_list":[{"ref":"e1","role":"Family"},{"ref":"e1","role":"Primary"}]}`},
 	},
+	RuleFamilyEventLinkMultiple: {
+		{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Marriage"}`},
+		{resource.Events, `{"handle":"e2","gramps_id":"E2","type":"Marriage"}`},
+		{resource.Families, `{"handle":"f1","gramps_id":"F1","event_ref_list":[{"ref":"e1","role":"Family"},{"ref":"e1","role":"Primary","citation_list":["c"]},{"ref":"e2","role":"Family"},{"ref":"e2","role":"Primary"}]}`},
+	},
 	RuleEventDuplicate: {
 		{resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Residence","place":"a","citation_list":["c"]}`},
 		{resource.Events, `{"handle":"e2","gramps_id":"E2","type":"Residence","place":"a","citation_list":["c"]}`},
