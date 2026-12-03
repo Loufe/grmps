@@ -183,6 +183,31 @@ grmps reconcile check plan.json && grmps reconcile apply plan.json --progress
 
 Matching proposes candidates; resolve each identity to `existing` with a reference, `create` or `omit`, reviewing dates and relatives before approving one. Boundary people must be reused or omitted. Preparation refuses to save a plan until every review is acknowledged: exact keys with `--accept-change`, conversion limits with `--accept-omission`, guarded link corrections with `--correct-link`, and competing primary facts with `primary_events` in the mapping. A bare review code accepts a whole displayed group only with `--expect` from the current preview.
 
+### Capture Ancestry evidence before TreeShare
+
+While the original image is open, save a JSON object with its stable image ID, original URL, a precise citation locator, the document date and the reading. Save one object per file in a private directory. Use a SHA-256 when identifying a file by its exact original bytes. If both fields are supplied, both must match the exported original. Include separate readings in one capture when the same scan covers several relevant entries.
+
+```json
+{
+  "image_id": "example_register_0042",
+  "locator": "Example parish, 1880, p. 42, item 2, baptism of Alice Example",
+  "title": "Alice Example baptism, Example parish, 14 March 1880",
+  "date": "1880-03-14",
+  "provenance": "Digital image of the parish register, archive copy.",
+  "original_url": "https://example.invalid/image/example_register_0042",
+  "transcript": "Item 2 only. Other entries are omitted. [Reading of the complete entry.]"
+}
+```
+
+Once the selection has been extracted, run the offline inventory and inspect its matched and unmatched captures, citation owners and resolved originals.
+
+```sh
+grmps import evidence branch.json --capture-dir captures --save evidence-inventory.json
+grmps import evidence branch.json --capture-dir captures --jq .draft --save evidence-draft.json
+```
+
+Review the draft before preparing the import. The inventory identifies the source references for cited acts, and proposes a citation locator only when the scan has a single citation or one exact TreeShare citation key. When a scan supports distinct entries or the same entry has multiple image copies, specify the reviewed citation group yourself. Check the reading against the original and edit the draft as needed. The resulting JSON can be used with `import prepare --evidence`.
+
 ### Reviewed citations and media
 
 Pass `--evidence @evidence.json` to both the preparation dry run and the command that saves the plan. Copy `bundle_sha256` from the mapping. The review file supplies citation locators and checked media details for that exact bundle. List source citations under `same_document` after confirming that they refer to the same act or entry. The plan gives the group one citation, attaches it to all its owners and preserves distinct source notes and media references. The group must have compatible source, date, confidence and privacy fields. Use source references from the bundle as keys and include the complete checked transcript when the image contains text.

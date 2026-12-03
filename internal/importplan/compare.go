@@ -304,10 +304,8 @@ func (p *sourceComparison) align(ctx context.Context) error {
 		return err
 	}
 	p.pairUnique(func(_ *collection.Snapshot, r collection.Record) []string {
-		for _, field := range r.Fields {
-			if field.Name == "RootsMagic TreeShare anID" && field.Value != "" {
-				return []string{r.Kind + "/locator/" + field.Value}
-			}
+		if locator := treeShareKey(&r); locator != "" {
+			return []string{r.Kind + "/locator/" + locator}
 		}
 		return nil
 	}, false)
