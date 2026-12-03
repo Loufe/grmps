@@ -29,6 +29,12 @@ Listing, viewing, renaming, moving, converting, editing and deleting files in th
 - **Websites:** the browser that holds the user's login downloads the file into the folder; `media upload --original-url` records where it came from. grmps fetches no URLs.
 - **Images pasted into a chat:** the assistant sees them but cannot pass their bytes to a tool. Save the image into the folder first.
 
+## Capture evidence for a later import
+
+When the original is open in Ancestry, call `gramps_write` with `args` set to `["import", "capture-evidence", "--input", "@-", "--save", "captures/example.json"]`. Pass one [captured-image JSON object](usage.md#capture-ancestry-evidence-before-treeshare) as the tool’s `input` string. Save into an existing directory inside the configured folder. The command validates the capture and saves it without connecting to the tree.
+
+After extracting a bundle, call `gramps_read` with `["import", "evidence", "branch.json", "--capture-dir", "captures"]` to inspect the originals and citation owners. To save the draft, use `gramps_write` with `["import", "evidence", "branch.json", "--capture-dir", "captures", "--jq", ".draft", "--save", "evidence-draft.json"]`. Check the transcriptions and citation groups before passing the reviewed file to `import prepare` with `--evidence @evidence.json`. Apply the resulting plan through `gramps_reviewed_write`.
+
 ## Reading documents
 
 - **Tree media:** `gramps_image` shows a media record's image, or a percentage region of it, at up to 1568 pixels on the longest side; regions read a large page at full resolution.

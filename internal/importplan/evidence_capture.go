@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"github.com/Loufe/grmps/internal/collection"
+	"github.com/Loufe/grmps/internal/dates"
 	"github.com/Loufe/grmps/internal/output"
+	"github.com/Loufe/grmps/internal/resource"
 )
 
 // CapturedImage carries evidence read before a RootsMagic bundle exists.
@@ -17,6 +19,22 @@ type CapturedImage struct {
 	SHA256  string `json:"sha256,omitempty"`
 	Locator string `json:"locator,omitempty"`
 	ReviewedMedia
+}
+
+func (c CapturedImage) RenderText(p *output.Layout) { output.WriteData(p, c) }
+
+// Validate checks the file's structure before capture, when the original
+// cannot yet be matched to an extracted bundle.
+func (c CapturedImage) Validate() error {
+	if err := c.validateIdentity(); err != nil {
+		return err
+	}
+	if strings.TrimSpace(c.Date) != "" {
+		if _, err := dates.ParseDate(c.Date); err != nil {
+			return err
+		}
+	}
+	return resource.ValidateOriginalURL(c.OriginalURL)
 }
 
 type CaptureReport struct {
@@ -170,17 +188,25 @@ func treeShareKey(row *collection.Record) string {
 	return ""
 }
 
-func findCapturedImage(images []CaptureImage, entry CapturedImage) (*CaptureImage, error) {
-	id, sha := strings.TrimSpace(entry.ImageID), strings.TrimSpace(entry.SHA256)
+func (c CapturedImage) validateIdentity() error {
+	id, sha := strings.TrimSpace(c.ImageID), strings.TrimSpace(c.SHA256)
 	if id == "" && sha == "" {
-		return nil, fmt.Errorf("each evidence capture needs image_id or sha256")
+		return fmt.Errorf("each evidence capture needs image_id or sha256")
 	}
 	if sha != "" {
 		decoded, err := hex.DecodeString(sha)
 		if err != nil || len(decoded) != 32 {
-			return nil, fmt.Errorf("capture %q has an invalid SHA-256", id)
+			return fmt.Errorf("capture %q has an invalid SHA-256", id)
 		}
 	}
+	return nil
+}
+
+func findCapturedImage(images []CaptureImage, entry CapturedImage) (*CaptureImage, error) {
+	if err := entry.validateIdentity(); err != nil {
+		return nil, err
+	}
+	id, sha := strings.TrimSpace(entry.ImageID), strings.TrimSpace(entry.SHA256)
 	var match *CaptureImage
 	var partial bool
 	for i := range images {

@@ -27,6 +27,10 @@ func (a *app) collectionEvidenceCommand() *cobra.Command {
 			if err != nil {
 				return fault.InvalidInput(err)
 			}
+			var mediaRoot string
+			if err := a.scopeImportMedia(bundle, &mediaRoot); err != nil {
+				return err
+			}
 			var entries []importplan.CapturedImage
 			if capture != "" {
 				entries, err = decodeFlag[[]importplan.CapturedImage](cmd, "capture", capture)
@@ -70,4 +74,30 @@ func readEvidenceCaptureDir(cmd *cobra.Command, directory string) ([]importplan.
 		entries = append(entries, entry)
 	}
 	return entries, nil
+}
+
+const importCaptureHelp = "Validates one captured image before a bundle is available. Pass an original image_id or SHA-256 and the locator, title, date, provenance, original_url and transcript you captured. The date and URL are checked when provided. Save each capture as its own JSON file for the later evidence inventory."
+
+func (a *app) collectionCaptureCommand() *cobra.Command {
+	var input string
+	cmd := &cobra.Command{
+		Use:     "capture-evidence",
+		Short:   "Validate and save evidence captured while viewing an original",
+		Long:    importCaptureHelp,
+		Example: "  grmps import capture-evidence --input @- --save captures/example.json",
+		Args:    cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			capture, err := decodeFlag[importplan.CapturedImage](cmd, "input", input)
+			if err != nil {
+				return err
+			}
+			if err := capture.Validate(); err != nil {
+				return fault.InvalidInput(err)
+			}
+			return a.outputValue(cmd, capture)
+		},
+	}
+	inputFlag(cmd, &input, "input", "One captured image as JSON, @FILE or @-")
+	requireFlags(cmd, "input")
+	return cmd
 }
