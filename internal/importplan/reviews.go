@@ -101,9 +101,13 @@ func preparationReviewHash(b collection.Bundle, m Mapping, p Prepared, groups Pr
 	if err != nil {
 		return "", err
 	}
-	return planmodel.Hash(resource.Object{
+	input := resource.Object{
 		"bundle_sha256": bundle, "mapping_sha256": mapping,
 		"issues": p.Issues, "comparison": p.Comparison, "operations": p.Operations,
 		"guards": p.Guards, "corrections": p.Corrections, "review_groups": groups,
-	})
+	}
+	if len(p.CitationAliases) > 0 {
+		input["citation_aliases"] = p.CitationAliases
+	}
+	return planmodel.Hash(input)
 }

@@ -94,6 +94,7 @@ func Prepare(ctx context.Context, client *gramps.Client, b collection.Bundle, m 
 	result.Operations = p.operations
 	result.Issues = p.issues
 	result.Mappings = m.Records
+	result.CitationAliases = p.citationAliases
 	result.Guards, err = lookup.Originals()
 	if err != nil {
 		return result, err
@@ -120,6 +121,13 @@ func cloneMatches(records []Match) ([]Match, error) {
 
 func (p *planner) resolveMapping(ctx context.Context, m *Mapping) error {
 	m.IdentityDiagnostics = nil
+	var err error
+	if p.citationAliases, err = p.options.Evidence.aliases(m.BundleSHA256); err != nil {
+		return err
+	}
+	if err := p.resolveMappedTargets(ctx, m.Records); err != nil {
+		return err
+	}
 	people, err := resource.ReadCollection(ctx, p.client, "people/", url.Values{"keys": {"handle,attribute_list"}}, 500)
 	if err != nil {
 		return err
@@ -128,24 +136,10 @@ func (p *planner) resolveMapping(ctx context.Context, m *Mapping) error {
 	m.IdentityDiagnostics = identityIndex.Diagnostics
 	claimedIdentities := map[string]string{}
 	used := map[string]string{}
-	groups := map[string][]string{}
+	previousCitations := previousCitationTargets(*m)
 	boundaries := map[string]bool{}
 	for _, boundary := range p.b.Boundaries {
 		boundaries[boundary.Ref] = true
-	}
-	for _, match := range m.Records {
-		if match.Action == ActionExisting {
-			kind, ok := resource.Find(string(match.Kind))
-			if !ok {
-				return fmt.Errorf("invalid mapping kind %s", match.Kind)
-			}
-			groups[kind.Name] = append(groups[kind.Name], match.Ref)
-		}
-	}
-	for _, kind := range resource.Types {
-		if err := p.lookup.Resolve(ctx, kind, groups[kind.Name]); err != nil {
-			return err
-		}
 	}
 	for i := range m.Records {
 		r := &m.Records[i]
@@ -165,10 +159,13 @@ func (p *planner) resolveMapping(ctx context.Context, m *Mapping) error {
 		}
 		if r.Action == ActionExisting {
 			key := string(r.Kind) + "/" + r.Ref
-			if previous, ok := used[key]; ok && previous != r.Source {
-				return fmt.Errorf("%s and %s map to the same target; resolve the duplicate explicitly", previous, r.Source)
+			if previous := used[key]; previous != "" {
+				if !p.shareCitation(previousCitations, previous, *r) {
+					return fmt.Errorf("%s and %s map to the same target; resolve the duplicate explicitly", previous, r.Source)
+				}
+			} else {
+				used[key] = r.Source
 			}
-			used[key] = r.Source
 		}
 
 		if source.Kind == "person" && r.Action != ActionOmit {
@@ -201,6 +198,26 @@ func (p *planner) resolveMapping(ctx context.Context, m *Mapping) error {
 		}
 	}
 
+	return p.reviewEvidence()
+}
+
+func (p *planner) resolveMappedTargets(ctx context.Context, matches []Match) error {
+	groups := map[string][]string{}
+	for _, match := range matches {
+		if match.Action != ActionExisting {
+			continue
+		}
+		kind, ok := resource.Find(string(match.Kind))
+		if !ok {
+			return fmt.Errorf("invalid mapping kind %s", match.Kind)
+		}
+		groups[kind.Name] = append(groups[kind.Name], match.Ref)
+	}
+	for _, kind := range resource.Types {
+		if err := p.lookup.Resolve(ctx, kind, groups[kind.Name]); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -282,10 +299,14 @@ func (p *planner) loadBaseline(m Mapping) error {
 		sources[string(target.Kind)+"/"+target.Handle] = target.Source
 	}
 	peopleByHandle := map[string]*Match{}
+	previousCitations := previousCitationTargets(m)
 	for _, match := range p.matches {
 		if match.Action == ActionExisting {
 			p.previousSnapshots[match.Source] = byHandle[string(match.Kind)+"/"+match.Ref]
 			p.previousSources[match.Source] = sources[string(match.Kind)+"/"+match.Ref]
+			if match.Kind == "citation" && previousCitations[match.Source] == match.Ref {
+				p.previousSources[match.Source] = match.Source
+			}
 			if match.Kind == "person" {
 				peopleByHandle[match.Ref] = match
 			}
@@ -357,7 +378,7 @@ func (p *planner) convertBundle(ctx context.Context) error {
 	// records keep their facts; only append operations can extend their evidence.
 	for _, r := range p.s.Records {
 		match := p.matches[r.Ref]
-		if match == nil || match.Action == ActionOmit {
+		if match == nil || match.Action == ActionOmit || p.citationAliases[r.Ref] != "" {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
@@ -427,7 +448,10 @@ func (p *planner) declareInput(ctx context.Context, r collection.Record, match *
 		op.RepositoryRefs = p.repositoryRefs(r)
 	case "citation":
 		if create {
-			op.Input, err = p.citation(r)
+			op.Input = p.reviewedCitations[r.Ref]
+			if op.Input == nil {
+				op.Input, err = p.citation(r)
+			}
 		}
 	case "event":
 		if create {
@@ -438,6 +462,9 @@ func (p *planner) declareInput(ctx context.Context, r collection.Record, match *
 	case "media":
 		if create {
 			op.Input, op.Upload, err = p.media(ctx, r)
+			if err == nil {
+				err = p.applyMediaReview(ctx, r, op)
+			}
 		} else {
 			err = p.verifyExistingMedia(ctx, r, match)
 		}

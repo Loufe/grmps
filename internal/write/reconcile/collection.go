@@ -162,7 +162,7 @@ func bindCollectionProvenance(plan *planmodel.Reconciliation, b collection.Bundl
 			plan.Provenance.Omissions = append(plan.Provenance.Omissions, match.Source)
 			continue
 		}
-		result, ok := plan.Results[importplan.OperationKey(match.Source)]
+		result, ok := plan.Results[prepared.ResultKey(match.Source)]
 		if !ok {
 			return fmt.Errorf("missing prepared identity %s", match.Source)
 		}
