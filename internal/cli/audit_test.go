@@ -56,6 +56,42 @@ func TestAuditRulesAndInvalidSelectionsAreOffline(t *testing.T) {
 	}
 }
 
+func TestMCPAuditFlagsTextYearLists(t *testing.T) {
+	t.Parallel()
+	fake, session := connectMCP(t)
+	for i, date := range []string{
+		`{"modifier":6,"text":"1880 1881 1883","sortval":0}`,
+		`{"modifier":6,"text":"1870,\u00a01872","sortval":0}`,
+		`{"modifier":6,"text":"1880","sortval":0}`,
+		`{"modifier":6,"text":"Harvest of 1880","sortval":0}`,
+		`{"modifier":6,"text":"1880–1883","sortval":0}`,
+		`{"modifier":5,"text":"1880 1881 1883","dateval":[0,0,1880,false,0,0,1883,false]}`,
+		`null`,
+	} {
+		fake.SeedJSON(t, "events", fmt.Sprintf(`{"handle":"e%d","gramps_id":"E%d","type":"Residence","date":%s}`, i+1, i+1, date))
+	}
+
+	out, failed := callTool(t, session, "gramps_read", map[string]any{
+		"args": []string{"audit", "run", "--all", "--rule", "event-date-year-list"},
+	})
+	findings, err := audit.DecodeRunFindings([]byte(out))
+	if failed || err != nil || len(findings) != 2 {
+		t.Fatal(out, err)
+	}
+	want := map[string]string{"E1": "1880 1881 1883", "E2": "1870,\u00a01872"}
+	for _, finding := range findings {
+		if finding.Rule != audit.RuleEventDateYearList || finding.Kind != "review" || len(finding.Records) != 1 {
+			t.Fatal(finding)
+		}
+		record := finding.Records[0]
+		date, ok := want[record.GrampsID]
+		if !ok || finding.Details.Str("date") != date || record.Path != "date.text" {
+			t.Fatal(finding)
+		}
+		delete(want, record.GrampsID)
+	}
+}
+
 func TestAuditScopeKeepsExplicitRootsInInputOrder(t *testing.T) {
 	t.Parallel()
 	fake, base := auditServer(t, false)

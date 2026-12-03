@@ -95,6 +95,28 @@
       "suggestion": "Identify the particular register, page, entry or image; a collection homepage alone does not locate the claim."
     }
   ],
+  "event-date-year-list": [
+    {
+      "details": {
+        "date": "1844 1847",
+        "type": "Residence"
+      },
+      "id": "sha256:42800a5710155dfc0a23a2e6c948adc48bd1431e7807ce593112b7d1ba4243aa",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "E1",
+          "handle": "e1",
+          "label": "Residence 1844 1847",
+          "path": "date.text",
+          "record_hash": "sha256:ac2bccb46a8ec0af519c250d525a23ebd861ed5d150731b9775f8929485831a9",
+          "type": "event"
+        }
+      ],
+      "rule": "event-date-year-list",
+      "suggestion": "Check the source. Use separate dated events for distinct observations or a date span when the evidence supports a duration."
+    }
+  ],
   "event-duplicate": [
     {
       "details": {
