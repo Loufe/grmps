@@ -2,6 +2,7 @@ package cli
 
 import (
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -187,5 +188,55 @@ func TestAuditRepairFillsOnlyTheReviewedFindingRecord(t *testing.T) {
 	record := fake.Record(resource.Media, "m")
 	if resource.AttributeValue(record, resource.OriginalFilenameAttribute) != "page-4.jpg" || resource.AttributeValue(record, "Provenance") != "Supplied scan of p. 4" || record["date"] != nil {
 		t.Fatal("media repair", record)
+	}
+}
+
+func TestAuditRepairRemovesOnlyRedundantAlternateNames(t *testing.T) {
+	t.Parallel()
+	fake, base := findingServer(t)
+	fake.SeedJSON(t, "sources", `{"handle":"s","gramps_id":"S1","title":"Register"}`)
+	fake.SeedJSON(t, "citations", `{"handle":"c","gramps_id":"C1","source_handle":"s","page":"p. 4"}`)
+	fake.SeedJSON(t, "notes", `{"handle":"n","gramps_id":"N1","text":{"string":"Name recorded at registration."}}`)
+	const redundant = `{"first_name":"Anna","type":"Birth Name","nick":"","citation_list":[],"note_list":[],"private":false}`
+	seed := func(nickname string) {
+		fake.SeedJSON(t, "people", `{"handle":"p","gramps_id":"I1","future":9007199254740993,
+			"primary_name":{"first_name":"Anna","type":"Birth Name","nick":"`+nickname+`","citation_list":["c"],"note_list":[],"private":false},
+			"alternate_names":[`+redundant+`,`+redundant+`,
+				{"first_name":"Anna","type":"Birth Name","nick":"","citation_list":[],"note_list":["n"],"private":false},
+				{"first_name":"Anna","type":"Also Known As","nick":"","citation_list":[],"note_list":[],"private":false},
+				{"first_name":"Anna","type":"Birth Name","nick":"","citation_list":[],"note_list":[],"private":true},
+				{"first_name":"Anna","type":"Birth Name","nick":"","citation_list":[],"note_list":[],"private":false,"date":{"dateval":[0,0,1900,false]}},
+				{"first_name":"Anna","type":"Birth Name","nick":"","citation_list":[],"note_list":[],"private":false,"future":9007199254740993}
+			]}`)
+	}
+	seed("Nan")
+	const rule = "person-alternate-name-redundant"
+	scope := []string{"--subject", "person:I1", "--rule", rule}
+	id := findingIDs(t, base, scope...)[rule]
+	repair := append(append(slices.Clone(base), "audit", "repair", id), scope...)
+	preview := func() string {
+		t.Helper()
+		out, _, err := execute(t, "", append(repair, "--dry-run")...)
+		if err != nil || !strings.Contains(out, "alternate_names") || len(mutations(fake.Requests())) != 0 {
+			t.Fatal(out, err)
+		}
+		return reviewHashOf(t, out)
+	}
+	oldHash := preview()
+	seed("Annie")
+	if _, _, err := execute(t, "", append(repair, "--expect", oldHash)...); err == nil || len(mutations(fake.Requests())) != 0 {
+		t.Fatal("a stale review was applied", err)
+	}
+	before := fake.Record(resource.People, "p")
+	if out, _, err := execute(t, "", append(repair, "--expect", preview())...); err != nil || len(mutations(fake.Requests())) != 1 {
+		t.Fatal(out, err)
+	}
+	after := fake.Record(resource.People, "p")
+	if !reflect.DeepEqual(after["alternate_names"], before["alternate_names"].([]any)[2:]) ||
+		!reflect.DeepEqual(after["primary_name"], before["primary_name"]) || after.Str("future") != before.Str("future") {
+		t.Fatal("repair changed information beyond the redundant alternates", after)
+	}
+	if ids := findingIDs(t, base, scope...); len(ids) != 0 {
+		t.Fatal("repair did not clear the finding", ids)
 	}
 }

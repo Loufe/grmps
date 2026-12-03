@@ -307,6 +307,14 @@ func checkPersonEvidence(r *auditReporter, record resource.Object, add findingAd
 	return add("citation_list", resource.Object{"family_evidence_not_excluded": true})
 }
 
+func checkPersonAlternateRedundant(_ *auditReporter, record resource.Object, add findingAdder) error {
+	_, count, err := resource.WithoutRedundantAlternateNames(record)
+	if err != nil || count == 0 {
+		return err
+	}
+	return add("alternate_names", resource.Object{"name": resource.NameText(record.Obj("primary_name")), "alternate_count": count})
+}
+
 type personName struct {
 	path    string
 	name    resource.Object

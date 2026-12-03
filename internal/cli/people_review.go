@@ -33,7 +33,7 @@ func (o peopleReviewOptions) validate() error {
 	return input.Validate()
 }
 
-const peopleReviewHelp = "Show one compact digest per person: names, their own and family events, families, note excerpts, open tasks and audit findings. Citations counts distinct citations by what they support: person (the record, names, attributes and other fields besides event references), events (every listed event and its references), parentage (parent families and child links) and families (their own). --audit=false skips the audit. audit repair supports only event-place-empty and media-metadata-review; audit task records follow-up work. See grmps help input for @FILE lists."
+const peopleReviewHelp = "Show one compact digest per person: names, their own and family events, families, note excerpts, open tasks and audit findings. Citations counts distinct citations by what they support: person (the record, names, attributes and other fields besides event references), events (every listed event and its references), parentage (parent families and child links) and families (their own). --audit=false skips the audit. Use audit repair for supported fixes and audit task for follow-up. See grmps help input for @FILE lists."
 
 const peopleReviewExample = "  grmps people review I0001\n  grmps people review I0001 I0002 --audit=false"
 

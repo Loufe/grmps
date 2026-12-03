@@ -564,6 +564,28 @@
       "suggestion": "Choose one spelling for the note type and retype the variants, checking any custom type meaning first."
     }
   ],
+  "person-alternate-name-redundant": [
+    {
+      "details": {
+        "alternate_count": 1,
+        "name": "Anna"
+      },
+      "id": "sha256:1d5bcc9c1a835aad639ca22649fba949e5b08a905cf8506f85592a47e5ba9ebb",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "I1",
+          "handle": "p1",
+          "label": "Anna",
+          "path": "alternate_names",
+          "record_hash": "sha256:678a70c1d43c5c36a529d7c22821825ffada0d9e7b984e4b08608a9d0a23d866",
+          "type": "person"
+        }
+      ],
+      "rule": "person-alternate-name-redundant",
+      "suggestion": "Use audit repair to preview removing the redundant alternate names."
+    }
+  ],
   "person-evidence-empty": [
     {
       "details": {
