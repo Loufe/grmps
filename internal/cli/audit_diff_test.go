@@ -26,20 +26,22 @@ func TestAuditDiffComparesFindingsOffline(t *testing.T) {
 		Transaction: "1", Tree: resource.Object{"id": "example-tree"},
 		Scope:         audit.ReportScope{Complete: true, Roots: []audit.RecordLabel{{RecordRef: ref, Label: "Previous label"}}},
 		ScopeComplete: true, Complete: true, Count: 2, Total: 2,
-		Rules: []string{"citation-locator-empty", "citation-duplicate"}, Acceptance: &audit.AcceptanceSummary{AcceptedShown: true},
+		Rules: []string{"citation-locator-empty", "citation-duplicate", "note-type-variant"}, Acceptance: &audit.AcceptanceSummary{AcceptedShown: true},
 		Records: []audit.AuditFinding{
 			finding("blank", "citation-locator-empty", "missing", nil),
-			finding("changed", "citation-duplicate", "old evidence", &audit.FindingAcceptance{Status: "accepted", Reason: "Reviewed source"}),
+			finding("changed", "note-type-variant", "old evidence", &audit.FindingAcceptance{Status: "accepted", Reason: "Reviewed source"}),
 		},
 	}
 	after := before
 	after.Transaction = "2"
 	after.Scope.Roots = []audit.RecordLabel{{RecordRef: ref, Label: "Current label"}}
-	after.Rules = []string{"citation-duplicate", "citation-locator-empty"}
+	after.Rules = []string{"citation-duplicate", "note-type-variant", "citation-locator-empty"}
 	after.Records = []audit.AuditFinding{
-		finding("changed", "citation-duplicate", "new evidence", &audit.FindingAcceptance{Status: "reopened", Reason: "Reviewed source"}),
+		finding("changed", "note-type-variant", "new evidence", &audit.FindingAcceptance{Status: "reopened", Reason: "Reviewed source"}),
 		finding("new", "citation-duplicate", "found", nil),
 	}
+	before.Records[1].Records = []audit.FindingRecord{}
+	after.Records[0].Records = []audit.FindingRecord{}
 	dir := t.TempDir()
 	oldPath, newPath := filepath.Join(dir, "before.json"), filepath.Join(dir, "after.json")
 	writeDiffFixture(t, oldPath, before)
@@ -50,8 +52,8 @@ func TestAuditDiffComparesFindingsOffline(t *testing.T) {
 	if err != nil || jsoninput.Decode([]byte(out), &result) != nil || result.FromTransaction != "1" || result.ToTransaction != "2" || len(result.Findings) != 3 {
 		t.Fatal(out, err)
 	}
-	if result.Rules["citation-duplicate"] != (audit.RuleDelta{Appeared: 1, Changed: 1}) || result.Rules["citation-locator-empty"] != (audit.RuleDelta{Disappeared: 1}) ||
-		!reflect.DeepEqual(result.Findings[0].Fields, []string{"details", "acceptance"}) {
+	if result.Rules["citation-duplicate"] != (audit.RuleDelta{Appeared: 1}) || result.Rules["citation-locator-empty"] != (audit.RuleDelta{Disappeared: 1}) ||
+		result.Rules["note-type-variant"] != (audit.RuleDelta{Changed: 1}) || !reflect.DeepEqual(result.Findings[2].Fields, []string{"details", "acceptance"}) {
 		t.Fatal(result)
 	}
 	after.Records = []audit.AuditFinding{}

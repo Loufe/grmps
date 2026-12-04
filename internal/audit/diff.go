@@ -116,7 +116,7 @@ func reportFindingIndex(report Report) (map[string]AuditFinding, error) {
 	}
 	index := make(map[string]AuditFinding, len(report.Records))
 	for _, finding := range report.Records {
-		if finding.ID == "" || finding.Rule == "" || len(finding.Records) == 0 {
+		if finding.ID == "" || finding.Rule == "" {
 			return nil, errors.New("audit run has an incomplete finding")
 		}
 		if _, exists := index[finding.ID]; exists {
