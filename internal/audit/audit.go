@@ -114,7 +114,7 @@ func (r *Reader) Lookup() *resource.Lookup { return r.lookup }
 // families, but never recursively selects relatives or a source's other users.
 // Media citation owners are read as context for shared transcription coverage.
 func (r *Reader) Evidence(ctx context.Context, options AuditOptions) (Report, error) {
-	result, _, err := r.evidence(ctx, options)
+	result, _, _, err := r.evidence(ctx, options)
 	return result, err
 }
 
@@ -126,15 +126,15 @@ type ReportScope struct {
 	Complete  bool          `json:"complete"`
 }
 
-// evidence returns the Evidence result and its listed findings.
-func (r *Reader) evidence(ctx context.Context, options AuditOptions) (Report, []AuditFinding, error) {
+// evidence returns the report, its listed findings, and the records it read.
+func (r *Reader) evidence(ctx context.Context, options AuditOptions) (Report, []AuditFinding, *auditData, error) {
 	if err := options.Validate(); err != nil {
-		return Report{}, nil, err
+		return Report{}, nil, nil, err
 	}
 	client, lookup := r.client, r.lookup
 	meta, err := endpoint.ServerMetadata(ctx, client)
 	if err != nil {
-		return Report{}, nil, err
+		return Report{}, nil, nil, err
 	}
 	d := newAuditData()
 	var boundary string
@@ -145,32 +145,32 @@ func (r *Reader) evidence(ctx context.Context, options AuditOptions) (Report, []
 		boundary, roots, err = d.readScope(ctx, client, lookup, options)
 	}
 	if err != nil {
-		return Report{}, nil, err
+		return Report{}, nil, nil, err
 	}
 	if err := d.indexOwners(); err != nil {
-		return Report{}, nil, err
+		return Report{}, nil, nil, err
 	}
 	if err := d.readMediaContext(ctx, lookup, options); err != nil {
-		return Report{}, nil, err
+		return Report{}, nil, nil, err
 	}
 	if err := d.readImportDateOwners(ctx, lookup, options); err != nil {
-		return Report{}, nil, err
+		return Report{}, nil, nil, err
 	}
 	result, findings, err := d.report(options)
 	if err != nil {
-		return Report{}, nil, err
+		return Report{}, nil, nil, err
 	}
 	if options.Summary {
 		result.Records = nil
 	} else if err := d.annotateTasks(ctx, lookup, options.All, findings); err != nil {
-		return Report{}, nil, err
+		return Report{}, nil, nil, err
 	}
 	after, err := resource.TransactionBoundary(ctx, client)
 	if err != nil {
-		return Report{}, nil, err
+		return Report{}, nil, nil, err
 	}
 	if boundary != after {
-		return Report{}, nil, resource.BoundaryConflict("evidence audit", boundary, after)
+		return Report{}, nil, nil, resource.BoundaryConflict("evidence audit", boundary, after)
 	}
 	result.Tree, result.Transaction = meta.Obj("database"), boundary
 	result.Scope = ReportScope{All: options.All, Roots: roots, Complete: true}
@@ -178,7 +178,7 @@ func (r *Reader) evidence(ctx context.Context, options AuditOptions) (Report, []
 		count := len(roots)
 		result.Scope.Roots, result.Scope.RootCount = nil, &count
 	}
-	return result, findings, nil
+	return result, findings, d, nil
 }
 
 // RecheckResult is a fresh audit's report on requested findings.
@@ -195,7 +195,7 @@ type RecheckResult struct {
 // because callers persist it.
 func (r *Reader) Recheck(ctx context.Context, scope AuditOptions, ids []string) (RecheckResult, error) {
 	scope.Limit, scope.Summary, scope.Accepted, scope.ShowAccepted = 0, false, nil, false
-	result, findings, err := r.evidence(ctx, scope)
+	result, findings, _, err := r.evidence(ctx, scope)
 	if err != nil {
 		return RecheckResult{}, err
 	}

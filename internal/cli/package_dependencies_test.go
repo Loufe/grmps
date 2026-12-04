@@ -24,7 +24,7 @@ var allowedPackageImports = map[string][]string{
 		"internal/output",
 	},
 	"internal/audit/repair": {
-		"internal/audit", "internal/fault", "internal/gramps", "internal/planmodel", "internal/resource", "internal/write",
+		"internal/audit", "internal/fault", "internal/gramps", "internal/planmodel", "internal/resource", "internal/write", "internal/write/reconcile",
 	},
 	"internal/backup": {
 		"internal/atomicfile", "internal/fault", "internal/fileinput", "internal/gramps", "internal/job", "internal/observe", "internal/resource",

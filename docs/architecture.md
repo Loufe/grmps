@@ -27,7 +27,7 @@ A row covers the packages under its path unless they have their own row: `intern
 | `internal/resource/research` | Read-only research views over a lookup: person, family, event, place, citation, media and source details with selectable sections and evidence levels, place hierarchies, and person and place timelines |
 | `internal/review` | Read-only profile, task and audit workflow composition |
 | `internal/audit` | Evidence quality, review dispositions and duplicate identities |
-| `internal/audit/repair` | Reviewed audit finding tasks and mechanical repairs, rechecked by a fresh audit |
+| `internal/audit/repair` | Reviewed audit finding tasks and mechanical repairs, rechecked by a fresh audit, and guarded locator plan preparation |
 | `internal/dates` | Native date parsing, calendars, intervals and anniversary date selection |
 | `internal/nativecode` | Gramps native type values and code tables (gender, citation confidence, event role), shared by validation, record summaries and text output |
 | `internal/gedcomdate` | GEDCOM date parsing into calendar, era, written year and precision components |

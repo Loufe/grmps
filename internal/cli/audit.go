@@ -27,10 +27,14 @@ type auditAcceptOptions struct {
 	Reason string
 }
 
-func auditScopeFlags(cmd *cobra.Command, options *audit.AuditOptions) {
+func auditSelectionFlags(cmd *cobra.Command, options *audit.AuditOptions) {
 	cmd.Flags().StringArrayVar(&options.Subjects, "subject", nil, "Inspect person|family|event|citation|source|media|note:ID, or @FILE/@- listing them (repeatable)")
 	cmd.Flags().StringArrayVar(&options.Sources, "source", nil, "Inspect a source and its citations by ID or handle, or @FILE/@- listing them (repeatable)")
 	cmd.Flags().BoolVar(&options.All, "all", false, "Inspect every evidence record you can see")
+}
+
+func auditScopeFlags(cmd *cobra.Command, options *audit.AuditOptions) {
+	auditSelectionFlags(cmd, options)
 	cmd.Flags().StringSliceVar(&options.Rules, "rule", nil, "Select only these rule IDs (comma-separated/repeatable)")
 	registerCompletion(cmd, "rule", completeEnum(audit.AuditRuleIDs(), true))
 }
@@ -100,6 +104,7 @@ func (a *app) auditCommand() *cobra.Command {
 	fileFlag(run, &options.AcceptedFile, "accepted", "Hide findings recorded in this audit accept file while their records are unchanged")
 	run.Flags().BoolVar(&options.ShowAccepted, "show-accepted", false, "Return accepted findings too, marked with their recorded reason (requires --accepted)")
 	root.AddCommand(rules, run, a.auditAcceptCommand(), a.auditTaskCommand(), a.auditRepairCommand())
+	root.AddCommand(terminalOnly(a.auditPlanLocatorsCommand()))
 	return root
 }
 
