@@ -83,7 +83,7 @@ type DuplicateOptions struct {
 
 // prepareDuplicateMerges resolves the requested groups and survivors, then
 // reads them through the shared request cache.
-func prepareDuplicateMerges(ctx context.Context, client *gramps.Client, kind resource.Type, groups [][]string, labels map[string]string, survivors []string, skipBlocked bool) (DuplicatePlan, error) {
+func prepareDuplicateMerges(ctx context.Context, client *gramps.Client, lookup *resource.Lookup, kind resource.Type, groups [][]string, labels map[string]string, survivors []string, skipBlocked bool) (DuplicatePlan, error) {
 	rule, ok := audit.DuplicateRule(kind)
 	if !ok {
 		return DuplicatePlan{}, fault.InvalidInput(fmt.Errorf("%s have no audit duplicate rule for batch merges", kind.Name))
@@ -91,7 +91,6 @@ func prepareDuplicateMerges(ctx context.Context, client *gramps.Client, kind res
 	if len(groups) == 0 {
 		return DuplicatePlan{}, fault.InvalidInput(errors.New("select at least one duplicate group"))
 	}
-	lookup := resource.NewLookup(client)
 	refs := slices.Concat(append(slices.Clone(groups), survivors)...)
 	if err := lookup.Resolve(ctx, kind, refs); err != nil {
 		return DuplicatePlan{}, staleDuplicateGroups(ctx, lookup, kind, rule, groups, labels, err)
@@ -575,6 +574,10 @@ func renderDuplicateGroups(p *output.Layout, label string, survivor resource.Rec
 }
 
 func (review duplicateReview) Preview(hash string) output.Text {
+	return review.preview(hash)
+}
+
+func (review duplicateReview) preview(hash string) DuplicatePreview {
 	plan := review.DuplicatePlan
 	preview := DuplicatePreview{PreviewHead: write.PreviewHead{DryRun: true, ReviewHash: hash}, Action: "merge_duplicates", Type: plan.Type.Singular, Groups: []DuplicateGroupPreview{}, Skipped: []DuplicateGroupPreview{}, Removed: map[string]int{}, DiscardedFields: plan.Discarded(), RecordChanges: plan.recordChanges(), CanApply: plan.Validate(review.accepted) == nil}
 	for _, group := range plan.Groups {
@@ -602,7 +605,7 @@ func (plan DuplicatePlan) recordChanges() int {
 func Duplicates(ctx context.Context, runtime write.Runtime, options DuplicateOptions) (write.Result, error) {
 	return write.Reviewed[duplicateReview]{
 		Prepare: func(ctx context.Context, client *gramps.Client) (duplicateReview, error) {
-			plan, err := prepareDuplicateMerges(ctx, client, options.Kind, options.Groups, options.Labels, options.Survivors, options.SkipBlocked)
+			plan, err := prepareDuplicateMerges(ctx, client, resource.NewLookup(client), options.Kind, options.Groups, options.Labels, options.Survivors, options.SkipBlocked)
 			return duplicateReview{plan, options.Accepted}, err
 		},
 		Stale:    "duplicate groups, backlinks or notes changed since review; no merge sent",
