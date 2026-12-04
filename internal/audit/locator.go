@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -16,11 +17,13 @@ const (
 	MaxLocatorBatch = 25
 	findAGrave      = "Find a Grave memorial"
 	familySearch    = "FamilySearch historical record"
+	geneanet        = "Geneanet tree profile"
 )
 
 var (
 	familySearchRecord = regexp.MustCompile(`(?i)^/(?:ark:/61903/1:1:|pal:/MM9\.1\.1/)([a-z0-9]+(?:-[a-z0-9]+)+)/?$`)
 	findAGraveMemorial = regexp.MustCompile("(?i)^/memorial/([0-9]+)(?:/[^/]+)?/?$")
+	geneanetTreePath   = regexp.MustCompile(`^/[a-zA-Z0-9_-]+/?$`)
 	locatorHTTPURL     = regexp.MustCompile("(?i)" + auditHTTPURL.String())
 )
 
@@ -141,8 +144,13 @@ func (w *locatorWitnesses) inspect(note resource.Object, sourceTitle string) {
 	styled := note.Obj("text")
 	text := styled.Str("string")
 	for _, span := range locatorHTTPURL.FindAllStringIndex(text, -1) {
-		raw := strings.TrimRight(text[span[0]:span[1]], ".,;)]")
+		original := text[span[0]:span[1]]
+		raw := strings.TrimRight(original, ".,;)]")
 		key := providerLocator(raw)
+		if key.provider == geneanet && raw != original {
+			// Punctuation in a final name parameter can be part of the key.
+			raw, key = original, providerLocator(original)
+		}
 		w.observe(key)
 		if key != (locatorIdentity{}) && w.note == nil && noteType(note) == "source text" && matchesLocatorTitle(key.provider, sourceTitle, text[:span[0]]) {
 			w.note, w.url = note, raw
@@ -183,8 +191,7 @@ func (w locatorWitnesses) exception() string {
 	}
 }
 
-// Restrict both the hostname and record URL shape; collection indexes, person
-// trees and image-group or catalog links are not individual record locators.
+// Restrict both the hostname and URL shape to a specific record or profile.
 func providerLocator(raw string) locatorIdentity {
 	parsed, err := url.Parse(raw)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil || parsed.RawPath != "" {
@@ -199,8 +206,40 @@ func providerLocator(raw string) locatorIdentity {
 		if m := findAGraveMemorial.FindStringSubmatch(parsed.Path); m != nil {
 			return locatorIdentity{findAGrave, m[1]}
 		}
+	case "gw.geneanet.org":
+		return geneanetLocator(parsed)
 	}
 	return locatorIdentity{}
+}
+
+// GeneWeb identifies a person within a named tree by p, n and an occurrence
+// number for homonyms. https://geneweb.tuxfamily.org/wiki/gwd
+func geneanetLocator(parsed *url.URL) locatorIdentity {
+	if parsed.Fragment != "" || !geneanetTreePath.MatchString(parsed.Path) {
+		return locatorIdentity{}
+	}
+	query, err := url.ParseQuery(parsed.RawQuery)
+	if err != nil || !geneanetName(query["p"]) || !geneanetName(query["n"]) {
+		return locatorIdentity{}
+	}
+	if occurrence, hasOccurrence := query["oc"]; hasOccurrence {
+		if len(query) != 3 || len(occurrence) != 1 {
+			return locatorIdentity{}
+		}
+		value, err := strconv.ParseUint(occurrence[0], 10, 64)
+		if err != nil {
+			return locatorIdentity{}
+		}
+		query.Set("oc", strconv.FormatUint(value, 10))
+	} else if len(query) != 2 {
+		return locatorIdentity{}
+	}
+	canonical := url.URL{Scheme: "https", Host: "gw.geneanet.org", Path: strings.TrimSuffix(parsed.Path, "/"), RawQuery: query.Encode()}
+	return locatorIdentity{geneanet, canonical.String()}
+}
+
+func geneanetName(values []string) bool {
+	return len(values) == 1 && strings.TrimSpace(values[0]) != "" && !strings.ContainsFunc(values[0], unicode.IsControl)
 }
 
 func locatorHeading(value string) string {
@@ -220,6 +259,10 @@ func matchesLocatorTitle(provider, title, prefix string) bool {
 			return heading == "canada find a grave index 1600s current"
 		}
 		return strings.Contains(" "+title+" ", " find a grave ") && title == heading
+	}
+	if provider == geneanet {
+		const collection = "geneanet community trees index"
+		return title == collection && heading == collection
 	}
 	return title == heading
 }
