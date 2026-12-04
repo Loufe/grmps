@@ -79,7 +79,7 @@ type auditRule struct {
 	class func(details resource.Object) string
 	// mediaSources reads selected media's source owners and their notes as context in a scoped audit.
 	mediaSources bool
-	// noteOwners reads every owner of a selected import-date note in a scoped audit.
+	// noteOwners reads authoritative backlinks for selected import-date notes.
 	noteOwners bool
 	// unacceptable keeps findings open until the records change: audit accept
 	// refuses them and existing acceptance entries are ignored.

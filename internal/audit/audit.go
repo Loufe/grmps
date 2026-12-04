@@ -320,38 +320,42 @@ func (d *auditData) readMediaContext(ctx context.Context, lookup *resource.Looku
 	return nil
 }
 
-// readImportDateOwners reads every owner of an inspected import-date note in a
-// scoped audit, whose records hold only the scope's side of each link. A
-// note's owners decide whether it only repeats their dates.
+// readImportDateOwners uses authoritative backlinks, including other notes'
+// styled links, which the evidence index does not collect.
 func (d *auditData) readImportDateOwners(ctx context.Context, lookup *resource.Lookup, options AuditOptions) error {
-	if options.All || !slices.ContainsFunc(selectRules(options.Rules), func(rule auditRule) bool { return rule.noteOwners }) {
+	if !slices.ContainsFunc(selectRules(options.Rules), func(rule auditRule) bool { return rule.noteOwners }) {
 		return nil
 	}
+	refs := []resource.Reference{}
 	for snapshot := range d.inspected(resource.Notes) {
 		text := strings.TrimSpace(snapshot.Record.Obj("text").Str("string"))
-		if !strings.HasPrefix(text, collection.OriginalDatePrefix) {
-			continue
+		if strings.HasPrefix(text, collection.OriginalDatePrefix) {
+			refs = append(refs, resource.Reference{Type: resource.Notes, Handle: snapshot.Record.Str("handle")})
 		}
-		handle := snapshot.Record.Str("handle")
-		incoming, err := lookup.Incoming(ctx, resource.Notes, handle)
+	}
+	incoming := map[string][]resource.Reference{}
+	if err := lookup.ReadIncoming(ctx, refs, incoming); err != nil {
+		return err
+	}
+	missing := []resource.Reference{}
+	for _, key := range slices.Sorted(maps.Keys(incoming)) {
+		for _, owner := range incoming[key] {
+			if d.get(owner.Type, owner.Handle) == nil {
+				missing = append(missing, owner)
+			}
+		}
+	}
+	if err := lookup.BatchReferences(ctx, missing); err != nil {
+		return err
+	}
+	for _, owner := range missing {
+		record, err := lookup.ByHandle(ctx, owner.Type, owner.Handle)
 		if err != nil {
 			return err
 		}
-		if err := lookup.BatchReferences(ctx, incoming); err != nil {
-			return err
-		}
-		for _, owner := range incoming {
-			if d.get(owner.Type, owner.Handle) != nil {
-				continue
-			}
-			record, err := lookup.ByHandle(ctx, owner.Type, owner.Handle)
-			if err != nil {
-				return err
-			}
-			d.add(owner.Type, record, false)
-		}
-		d.owners[auditKey(resource.Notes, handle)] = incoming
+		d.add(owner.Type, record, false)
 	}
+	maps.Copy(d.owners, incoming)
 	return nil
 }
 

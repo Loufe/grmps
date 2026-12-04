@@ -21,6 +21,20 @@ type auditRunOptions struct {
 	AcceptedFile string
 }
 
+func (options *auditRunOptions) expand(cmd *cobra.Command) error {
+	if err := expandAuditScope(cmd, &options.AuditOptions); err != nil {
+		return err
+	}
+	if options.AcceptedFile != "" {
+		file, err := readAuditAcceptance(cmd.Context(), options.AcceptedFile, false)
+		if err != nil {
+			return err
+		}
+		options.Accepted = &file
+	}
+	return options.Validate()
+}
+
 type auditAcceptOptions struct {
 	audit.AuditOptions
 	File   string
@@ -80,17 +94,7 @@ func (a *app) auditCommand() *cobra.Command {
 		Example: auditRunExample,
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := expandAuditScope(cmd, &options.AuditOptions); err != nil {
-				return err
-			}
-			if options.AcceptedFile != "" {
-				file, err := readAuditAcceptance(cmd.Context(), options.AcceptedFile, false)
-				if err != nil {
-					return err
-				}
-				options.Accepted = &file
-			}
-			if err := options.Validate(); err != nil {
+			if err := options.expand(cmd); err != nil {
 				return err
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
@@ -104,7 +108,7 @@ func (a *app) auditCommand() *cobra.Command {
 	fileFlag(run, &options.AcceptedFile, "accepted", "Hide findings recorded in this audit accept file while their records are unchanged")
 	run.Flags().BoolVar(&options.ShowAccepted, "show-accepted", false, "Return accepted findings too, marked with their recorded reason (requires --accepted)")
 	root.AddCommand(rules, run, a.auditAcceptCommand(), a.auditTaskCommand(), a.auditRepairCommand())
-	root.AddCommand(terminalOnly(a.auditPlanLocatorsCommand()), terminalOnly(a.auditPlanDuplicatesCommand()), a.auditDiffCommand())
+	root.AddCommand(terminalOnly(a.auditPlanLocatorsCommand()), terminalOnly(a.auditPlanDuplicatesCommand()), a.auditPlanImportDatesCommand(), a.auditDiffCommand())
 	return root
 }
 

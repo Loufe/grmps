@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -287,6 +288,29 @@ func Year(date map[string]any) int {
 
 // TextOnly reports a date that native Gramps holds only as text.
 func TextOnly(date map[string]any) bool { return scalarText(date["modifier"]) == "6" }
+
+// SameStructuredDate compares the stored date claim, including precision and
+// calendar, without comparing the derived sort value or display fields.
+func SameStructuredDate(a, b map[string]any) bool {
+	av, _ := a["dateval"].([]any)
+	bv, _ := b["dateval"].([]any)
+	if TextOnly(a) || TextOnly(b) || ValidateDate(a) != nil || ValidateDate(b) != nil || datePartText(av) == "" || datePartText(bv) == "" {
+		return false
+	}
+	for _, field := range []string{"calendar", "modifier", "quality", "newyear"} {
+		if !reflect.DeepEqual(dateComponent(a[field]), dateComponent(b[field])) {
+			return false
+		}
+	}
+	return slices.Equal(av, bv)
+}
+
+func dateComponent(value any) any {
+	if value == nil {
+		return json.Number("0")
+	}
+	return value
+}
 
 func DateText(date map[string]any) string {
 	if TextOnly(date) {
