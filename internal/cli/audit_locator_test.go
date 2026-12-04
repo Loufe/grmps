@@ -182,6 +182,8 @@ func TestAuditPlanLocatorsUsesGeneanetProfileKeys(t *testing.T) {
 		{title, profile + "\nhttps://gw.geneanet.org/sample-tree?n=example+name&p=alex&oc=4"},
 		{"Different collection", profile},
 		{title, "https://gw.geneanet.org/sample-tree?n=example&p=a."},
+		{title, "https://gw.geneanet.org/sample-tree?n=example&oc=&p=alix"},
+		{title, "https://gw.geneanet.org/sample-tree?n=example&oc=unknown&p=alix"},
 	} {
 		id := i + 1
 		note := fmt.Sprintf("geneanet%d", id)
@@ -198,11 +200,12 @@ func TestAuditPlanLocatorsUsesGeneanetProfileKeys(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "geneanet-locators.json")
 	out, _, err := execute(t, "", append(base, "audit", "plan-locators", "--all", "--output", path)...)
 	var result auditLocatorPlanResult
-	if err != nil || jsoninput.Decode([]byte(out), &result) != nil || result.Findings != 6 || result.Planned != 2 || len(result.Exceptions) != 4 {
+	if err != nil || jsoninput.Decode([]byte(out), &result) != nil || result.Findings != 8 || result.Planned != 3 || len(result.Exceptions) != 5 {
 		t.Fatal(out, err)
 	}
 	if result.Proposals[0].Page != "Geneanet tree profile https://gw.geneanet.org/sample-tree?n=example+name&oc=3&p=alex" || result.Proposals[0].URL != profile ||
-		result.Proposals[1].Page != "Geneanet tree profile https://gw.geneanet.org/sample-tree?n=example&p=a." {
+		result.Proposals[1].Page != "Geneanet tree profile https://gw.geneanet.org/sample-tree?n=example&p=a." ||
+		result.Proposals[2].Page != "Geneanet tree profile https://gw.geneanet.org/sample-tree?n=example&oc=&p=alix" {
 		t.Fatal(result.Proposals)
 	}
 	reasons := map[string]string{}
@@ -212,6 +215,7 @@ func TestAuditPlanLocatorsUsesGeneanetProfileKeys(t *testing.T) {
 	if !reflect.DeepEqual(reasons, map[string]string{
 		"C02": "other URL without supported record ID", "C03": "other URL without supported record ID",
 		"C04": "competing URLs or identifiers", "C05": "source text heading does not establish the collection",
+		"C08": "other URL without supported record ID",
 	}) {
 		t.Fatal(reasons)
 	}
