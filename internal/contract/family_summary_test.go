@@ -75,7 +75,7 @@ func TestNativeFamilySummaryContract(t *testing.T) {
 		t.Fatal("family research mutated the native family")
 	}
 	personBefore := s.stored(t, resource.People, first.Str("handle"))
-	s.command(t, "", "families", "reorder-children", family.Str("handle"), first.Str("handle"), second.Str("handle"), "--max-record-changes", "1")
+	s.reviewedOrder(t, "families", "reorder-children", family.Str("handle"), first.Str("handle"), second.Str("handle"), "--max-record-changes", "1")
 	beforeRefs := resource.List(stored["child_ref_list"])
 	afterRefs := resource.List(s.stored(t, resource.Families, family.Str("handle"))["child_ref_list"])
 	if !reflect.DeepEqual(afterRefs, []resource.Object{beforeRefs[1], beforeRefs[0]}) ||

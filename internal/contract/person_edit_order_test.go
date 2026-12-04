@@ -26,7 +26,7 @@ func TestOrdinaryPersonEditPreservesSortedReferencesAndVitalChoices(t *testing.T
 		}
 		s.command(t, "", args...)
 	}
-	s.command(t, "", "people", "sort-events", person.Str("handle"))
+	s.reviewedOrder(t, "people", "sort-events", person.Str("handle"))
 	before := s.stored(t, resource.People, person.Str("handle"))
 	if before.Str("birth_ref_index") != "1" || before.Str("death_ref_index") != "4" {
 		t.Fatal("fixture needs later selected vital references with no competing Primary claim", before)

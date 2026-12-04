@@ -59,7 +59,7 @@ func checkNativeEventTypeEffects(t *testing.T, s, observed session, observer *na
 	event := s.written(t, "", "events", "create", "--type", "Birth", "--date", "1850", "--description", "Shared event evidence", "--to", "person:"+first.Str("handle"), "--primary", "birth")
 	s.command(t, "", "events", "attach", event.Str("handle"), "--to", "person:"+second.Str("handle"), "--primary", "birth")
 	// Native sorting establishes a retained index different from explicit attachment's first-reference selection.
-	s.command(t, "", "people", "sort-events", second.Str("handle"))
+	s.reviewedOrder(t, "people", "sort-events", second.Str("handle"))
 	s.command(t, "", "events", "attach", event.Str("handle"), "--to", "person:"+witness.Str("handle"), "--role", "Witness")
 	patch := fmt.Sprintf(`event_ref_list={"match":{"ref":%q,"role":"Primary"},"value":{"private":true,"attribute_list":[{"type":"Detail","value":"Preserve reference evidence","citation_list":[%q]}]}}`, event.Str("handle"), citation.Str("handle"))
 	s.command(t, "", "people", "edit", first.Str("handle"), "--link-replace", patch)
