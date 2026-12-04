@@ -141,11 +141,10 @@ grmps audit run --subject person:I0030 --format json --save after.json
 grmps audit diff --before before.json --after after.json
 ```
 
-A finding is a candidate for review, not an automatic correction. Act on it with ordinary edits, a guarded merge or a reviewed plan, or with `audit task` (record the finding in a research task) and `audit repair` (the few mechanical repairs), which rerun the same scope and need `--expect` from their preview. `audit accept` records a reviewed finding that needs no change in a file passed to later runs with `--accepted`; it reopens when any of its records changes. That file contains your reasons and record identifiers, so keep it private.
+A finding is a candidate for review, not an automatic correction. Act on it with ordinary edits, a guarded merge or a reviewed plan, or with `audit task` (record the finding in a research task) and `audit repair` (the few mechanical repairs), which rerun the same scope and need `--expect` from their preview. See the [audit design policy](../AGENTS.md#audit-design) for handling recurring findings.
 
 ```sh
 grmps audit task sha256:... --subject person:I0030 --text 'Check the parish register' --dry-run
-grmps audit accept --file audit-accepted.json --subject event:E0030 --reason 'No source states the place' sha256:...
 ```
 
 Use `audit plan-locators` to propose locators for blank citations from linked source text. Review the proposals, run `reconcile check` on the saved plan, then use `reconcile apply`. When a duplicate finding exceeds the record-change limit, use `audit plan-duplicates` to preview a subset that fits and review the supplied merge command.
