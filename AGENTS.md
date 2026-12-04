@@ -57,6 +57,10 @@ Pin the server's minor release, never a patch: `schema.OpenAPIVersion` and `sche
 
 Before adding client validation, verification or a guard, read the pinned server source (the contract image's gramps-web-api). If the server already enforces it (request bodies with 400, query arguments with 422, the `/query/` grammar, write responses carrying stored state, index recomputation, undo conflicts), rely on it and map its error. Add client logic only for a cited gap, a server file and line or a failing contract test: list it under [server gaps](docs/design.md#server-gaps), name it in a comment where it is handled and keep one contract test that fails when upstream fixes it. A cheap read of server state that lets a command fail before slow work is a preflight, not a guard: it needs a comment naming the work it saves, not a server gap.
 
+## Audit design
+
+**Never implement or extend persistent suppression of individual audit findings or records. This rule has no exceptions.** Derive findings from current Gramps records and rule inputs. A second copy of data, a fingerprint, an allowlist, or an `ignored` or `accepted` marker must never control whether a finding appears on later runs. This applies to files, databases, caches, and Gramps metadata. Fix recurring false positives in general rule logic. Saved audit reports and repair previews may support offline comparisons and review of proposed batches. They must never suppress a finding in a fresh audit.
+
 ## Writes
 
 - Write only through the Gramps Web API's typed endpoints: record create/update/delete, merges, importers, media and jobs. **Never hand-compose native transaction payloads (`POST transactions/`), and never reach the Gramps database or server files directly.** When a typed endpoint cannot express a change or preserve a property, record the gap as an upstream Gramps Web API request instead of working around it with a transaction. Reading `transactions/history/` is fine.
