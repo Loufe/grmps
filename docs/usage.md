@@ -64,7 +64,7 @@ Sessions are stored as plain text with owner-only permissions (mode 0600 on Unix
 
 Give the assistant its own Gramps Web account with the role that fits what it should do; the server enforces that role whatever the assistant asks. An entry in a configuration file holds the password as plain text, so protect the file as a password. `grmps help mcp` describes the entry's settings, including its default write limit. To use a session saved with `auth login` instead of a password, set `GRAMPS_ACCOUNT` in the entry.
 
-The assistant searches, reads and edits records, evidence, media, tasks and history with the same previews, limits and verification as a terminal. It has three kinds of tool, which the app can approve separately: tools that only read, which are safe to always allow; a tool for writes that need no review hash; and a tool for deletions, merges and other writes confirmed with `--expect`, which is worth approving each time.
+The assistant searches, reads and edits records, evidence, media, tasks and history with the same previews, limits and verification as a terminal. The app can approve read tools, ordinary writes and reviewed writes separately.
 
 Claude Desktop uses the extension's **Folder for files** setting. Manual entries use `GRAMPS_FOLDER`. `grmps help assistant` describes file access and `gramps_help` lists available commands. Use `gramps_image` to show a Gramps media image or a region in the conversation. [MCP scope and limits](mcp-files.md#command-scope-and-limits) lists the terminal-only workflows, tool review fields and call limits. [Files for assistants](mcp-files.md) explains which files the tools use.
 
@@ -118,6 +118,8 @@ grmps people detach-event I0001 --event E0001 --dry-run
 grmps people clear-primary I0001 --primary birth --dry-run
 ```
 
+Use `people sort-events` or `families sort-events` to order events by date. With `families reorder-children`, list every current child in the desired order. In the terminal, preview with `--dry-run`, then repeat the command with `--expect` and the preview's `review_hash`. In MCP, use the reviewed write tool. [MCP preview and approval](mcp-files.md#command-scope-and-limits)
+
 Merges keep the first record. The preview lists every nonempty field the other record would lose, and each needs its own `--accept-discard FIELD`; conflicting external identifiers and different media originals block the merge. Under `changed` it lists each survivor value the merge replaces: the survivor becomes private if the other is, a family of Unknown type takes the other's type and a citation takes the confidence further from Normal, the lower when both are equally far. Refresh saved mappings or plans that reference a removed handle.
 
 ## Evidence audits
@@ -130,12 +132,23 @@ grmps audit run --source S0011 --rule citation-locator-generic
 grmps audit run --all --summary
 ```
 
+To compare findings offline, save a complete JSON report before and after the work. Keep the tree, scope, rules and acceptance display the same in both runs.
+
+```sh
+grmps audit run --subject person:I0030 --format json --save before.json
+# After the reviewed edits
+grmps audit run --subject person:I0030 --format json --save after.json
+grmps audit diff --before before.json --after after.json
+```
+
 A finding is a candidate for review, not an automatic correction. Act on it with ordinary edits, a guarded merge or a reviewed plan, or with `audit task` (record the finding in a research task) and `audit repair` (the few mechanical repairs), which rerun the same scope and need `--expect` from their preview. `audit accept` records a reviewed finding that needs no change in a file passed to later runs with `--accepted`; it reopens when any of its records changes. That file contains your reasons and record identifiers, so keep it private.
 
 ```sh
 grmps audit task sha256:... --subject person:I0030 --text 'Check the parish register' --dry-run
 grmps audit accept --file audit-accepted.json --subject event:E0030 --reason 'No source states the place' sha256:...
 ```
+
+Use `audit plan-locators` to propose locators for blank citations from linked source text. Review the proposals, run `reconcile check` on the saved plan, then use `reconcile apply`. When a duplicate finding exceeds the record-change limit, use `audit plan-duplicates` to preview a subset that fits and review the supplied merge command.
 
 ### Recognized wording
 

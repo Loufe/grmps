@@ -14,6 +14,7 @@ The user sets one folder: `GRAMPS_FOLDER` in the server entry, the Claude Deskto
 | Files | Paths stay inside **Folder for files**. Use `gramps_write` to create local files such as saved reports, backups and evidence drafts. |
 | Preview and approval | Set `dry_run` on `gramps_write` to preview a write. `gramps_reviewed_write` previews by default. To apply, put the preview's `review_hash` in the tool's `expect` field. The readable preview gives the apply instructions for the tool that produced it. Leave `--expect` out of reviewed tool command arguments and keep `--dry-run` consistent with the tool fields. |
 | Import plans | MCP can prepare and apply selective collection import plans without plan-level merges. Use the CLI to prepare a general reconciliation plan or repair an interrupted upload. Standalone reviewed merges use `gramps_reviewed_write`. |
+| Audits | Use `gramps_read` to compare saved reports with `audit diff`. Use the terminal for `audit plan-duplicates` and `audit plan-locators`, including `reconcile check` and `reconcile apply` for locator plans. |
 | Write limits | A call defaults to 25 record changes. Configure `GRAMPS_MAX_RECORD_CHANGES` and, for image uploads in a plan, `GRAMPS_MAX_IMAGE_UPLOADS` in the server environment. |
 | Waits | The command deadline defaults to two minutes and the lock wait to ten seconds. For a long read, adjust `--deadline` in the command arguments. The desktop client can also cancel its call. |
 
