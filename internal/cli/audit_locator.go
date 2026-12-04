@@ -44,7 +44,7 @@ func (r auditLocatorPlanResult) RenderText(p *output.Layout) {
 	}
 }
 
-const auditPlanLocatorsHelp = `Choose --all or supply --subject or --source. Transcribes supported record locators from linked source text and saves up to 25 blank-page edits from the first eligible source in one guarded plan. The command reports scope totals, exceptions and eligible citations outside the batch. It leaves populated locators alone, never visits evidence URLs and makes no Gramps changes. Review proposals and run reconcile check on the saved plan. When no proposals are eligible, the output path stays absent.`
+const auditPlanLocatorsHelp = `Choose --all, --subject or --source. Copy locators for supported FamilySearch records, Find a Grave memorials and Geneanet tree profiles from linked source text. Save up to 25 blank-page edits from the first eligible source in one guarded plan. The command reports exceptions and eligible citations outside the batch. It never visits evidence URLs and makes no Gramps changes. Review proposals and run reconcile check on the saved plan. With no eligible proposals, no file is created.`
 
 func (a *app) auditPlanLocatorsCommand() *cobra.Command {
 	var options auditRunOptions

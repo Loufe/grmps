@@ -168,6 +168,58 @@ func TestAuditPlanLocatorsRefusesUncertainEvidence(t *testing.T) {
 	}
 }
 
+func TestAuditPlanLocatorsUsesGeneanetProfileKeys(t *testing.T) {
+	t.Parallel()
+	fake, base := auditServer(t, false)
+	const title = "Geneanet Community Trees Index"
+	const profile = "https://gw.geneanet.org/sample-tree?p=alex&n=example+name&oc=003"
+	fake.Seed(t, "sources", resource.Object{"handle": "s1", "gramps_id": "S1", "title": title})
+	fake.Seed(t, "sources", resource.Object{"handle": "s2", "gramps_id": "S2", "title": "Different collection"})
+	for i, witness := range []struct{ heading, urls string }{
+		{title, profile},
+		{title, "https://gw.geneanet.org/sample-tree"},
+		{title, "https://gw.geneanet.org/sample-tree?p=alex&p=another&n=example"},
+		{title, profile + "\nhttps://gw.geneanet.org/sample-tree?n=example+name&p=alex&oc=4"},
+		{"Different collection", profile},
+		{title, "https://gw.geneanet.org/sample-tree?n=example&p=a."},
+	} {
+		id := i + 1
+		note := fmt.Sprintf("geneanet%d", id)
+		fake.Seed(t, "notes", resource.Object{
+			"handle": note, "gramps_id": fmt.Sprintf("N%d", id), "type": "Source text",
+			"text": resource.Object{"string": witness.heading + "\n" + witness.urls},
+		})
+		source := "s1"
+		if witness.heading != title {
+			source = "s2"
+		}
+		seedLocatorCitation(t, fake, id, source, "", note)
+	}
+	path := filepath.Join(t.TempDir(), "geneanet-locators.json")
+	out, _, err := execute(t, "", append(base, "audit", "plan-locators", "--all", "--output", path)...)
+	var result auditLocatorPlanResult
+	if err != nil || jsoninput.Decode([]byte(out), &result) != nil || result.Findings != 6 || result.Planned != 2 || len(result.Exceptions) != 4 {
+		t.Fatal(out, err)
+	}
+	if result.Proposals[0].Page != "Geneanet tree profile https://gw.geneanet.org/sample-tree?n=example+name&oc=3&p=alex" || result.Proposals[0].URL != profile ||
+		result.Proposals[1].Page != "Geneanet tree profile https://gw.geneanet.org/sample-tree?n=example&p=a." {
+		t.Fatal(result.Proposals)
+	}
+	reasons := map[string]string{}
+	for _, exception := range result.Exceptions {
+		reasons[exception.Citation.GrampsID] = exception.Reason
+	}
+	if !reflect.DeepEqual(reasons, map[string]string{
+		"C02": "other URL without supported record ID", "C03": "other URL without supported record ID",
+		"C04": "competing URLs or identifiers", "C05": "source text heading does not establish the collection",
+	}) {
+		t.Fatal(reasons)
+	}
+	if changed := mutations(fake.Requests()); len(changed) != 0 {
+		t.Fatal(changed)
+	}
+}
+
 func TestAuditPlanLocatorsRejectsChangedSnapshots(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
