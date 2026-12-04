@@ -10,6 +10,37 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
+func TestFamilyChildOrderPreservesCompleteLinks(t *testing.T) {
+	t.Parallel()
+	s, base := recordServer(t)
+	s.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","parent_family_list":["f1","other"]}`)
+	s.SeedJSON(t, "people", `{"handle":"p2","gramps_id":"I2","parent_family_list":["f1"]}`)
+	s.SeedJSON(t, "people", `{"handle":"p3","gramps_id":"I3","parent_family_list":[]}`)
+	s.SeedJSON(t, "families", `{"handle":"f1","gramps_id":"F1","child_ref_list":[{"ref":"p1","frel":"Birth","mrel":"Birth","citation_list":["c1"],"note_list":["n1"],"private":true,"future":9007199254740993},{"ref":"p2","frel":"Adopted","mrel":"Birth","citation_list":[],"note_list":[]}]}`)
+	args := append(slices.Clone(base), "families", "reorder-children", "F1")
+	before := resource.List(s.Record(resource.Families, "f1")["child_ref_list"])
+	person := s.Record(resource.People, "p1")
+	out, _, err := execute(t, "", append(slices.Clone(args), "I2", "p1", "--dry-run")...)
+	if err != nil || !strings.Contains(out, "child_ref_list") || len(mutations(s.Requests())) != 0 {
+		t.Fatalf("preview wrote or omitted the reorder: %s, %v", out, err)
+	}
+	for _, order := range [][]string{{"I2"}, {"I2", "p2"}, {"I2", "I3"}} {
+		if _, _, err := execute(t, "", append(slices.Clone(args), order...)...); err == nil || len(mutations(s.Requests())) != 0 {
+			t.Fatalf("invalid child order %v was accepted: %v", order, err)
+		}
+	}
+	for range 2 {
+		if _, _, err := execute(t, "", append(slices.Clone(args), "I2", "p1")...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	after := resource.List(s.Record(resource.Families, "f1")["child_ref_list"])
+	if !reflect.DeepEqual(after, []resource.Object{before[1], before[0]}) ||
+		!reflect.DeepEqual(s.Record(resource.People, "p1"), person) || len(mutations(s.Requests())) != 1 {
+		t.Fatalf("reordering changed link data or wrote more than once: %v", after)
+	}
+}
+
 func TestChildEvidenceSelectorsPreserveNativeLinks(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {
