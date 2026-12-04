@@ -8,10 +8,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const eventSortHelp = "Undated events stay last and ties keep their order; chosen main birth and death events and all evidence are kept, and a person sort that would change them is refused. Preview with --dry-run. It needs permission to edit records and to view private ones."
+const eventSortHelp = "Undated events stay last and ties keep their order; chosen main birth and death events and all evidence are kept, and a person sort that would change them is refused. Preview with --dry-run and apply with its --expect review hash. It needs permission to edit records and to view private ones."
 
 func eventSortExample(kind resource.Type) string {
-	return "  grmps " + kind.Name + " sort-events " + exampleID(kind) + " --dry-run\n  grmps " + kind.Name + " sort-events " + exampleID(kind)
+	return "  grmps " + kind.Name + " sort-events " + exampleID(kind) + " --dry-run\n  grmps " + kind.Name + " sort-events " + exampleID(kind) + " --expect REVIEW_HASH"
 }
 
 func (a *app) eventSortCommand(kind resource.Type) *cobra.Command {
@@ -31,6 +31,6 @@ func (a *app) eventSortCommand(kind resource.Type) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&options.Descending, "descending", false, "Sort dated events newest first; undated events remain last")
-	attachReviewFlags(cmd, previewOnly, &options.DryRun, nil, "Preview the new order without writing")
+	attachReviewFlags(cmd, expectRequired, &options.DryRun, &options.Expect, "Preview the new order without writing")
 	return cmd
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/cli"
@@ -23,10 +24,12 @@ func TestNativeEventSortingContract(t *testing.T) {
 	link := fmt.Sprintf(`event_ref_list={"match":{"ref":%q,"role":"Primary"},"value":{"private":true,"attribute_list":[{"type":"Detail","value":"Original reference evidence","citation_list":[%q]}]}}`, selected.Str("handle"), citation.Str("handle"))
 	s.command(t, "", "people", "edit", person.Str("handle"), "--link-replace", link)
 	before := s.stored(t, resource.People, person.Str("handle"))
-	if preview := s.command(t, "", "people", "sort-events", person.Str("handle"), "--dry-run"); len(resource.List(preview["steps"])) != 1 || !reflect.DeepEqual(before, s.stored(t, resource.People, person.Str("handle"))) {
+	sortPerson := []string{"people", "sort-events", person.Str("handle")}
+	preview := s.command(t, "", append(slices.Clone(sortPerson), "--dry-run")...)
+	if len(resource.List(preview["steps"])) != 1 || !reflect.DeepEqual(before, s.stored(t, resource.People, person.Str("handle"))) {
 		t.Fatal("sort preview wrote or lost its step", preview)
 	}
-	result := s.command(t, "", "people", "sort-events", person.Str("handle"), "--result", "diff")
+	result := s.command(t, "", append(slices.Clone(sortPerson), "--expect", preview.Str("review_hash"), "--result", "diff")...)
 	after := s.stored(t, resource.People, person.Str("handle"))
 	refs := resource.List(after["event_ref_list"])
 	if result["verified"] != true || result["diff_complete"] != true || refs[0].Str("ref") != earlier.Str("handle") || refs[1].Str("ref") != selected.Str("handle") || refs[2].Str("role") != "Witness" || refs[3].Str("ref") != death.Str("handle") || after.Str("birth_ref_index") != "1" || after.Str("death_ref_index") != "3" {
@@ -41,7 +44,7 @@ func TestNativeEventSortingContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if noop := s.command(t, "", "people", "sort-events", person.Str("handle")); noop.Str("outcome") != "unchanged" {
+	if noop := s.reviewedOrder(t, sortPerson...); noop.Str("outcome") != "unchanged" {
 		t.Fatal("equal event order changed native records", noop)
 	}
 	if current, err := resource.TransactionBoundary(t.Context(), s.client); err != nil || current != boundary {
@@ -66,17 +69,23 @@ func TestNativeEventSortingContract(t *testing.T) {
 	family := s.written(t, "", "families", "create", "--father", person.Str("handle"))
 	s.command(t, "", "events", "create", "--type", "Divorce", "--date", "1940-01-01", "--to", "family:"+family.Str("handle"), "--role", "Family")
 	marriage := s.written(t, "", "events", "create", "--type", "Marriage", "--date", "1920-01-01", "--to", "family:"+family.Str("handle"), "--role", "Family")
-	result = s.command(t, "", "families", "sort-events", family.Str("handle"))
+	result = s.reviewedOrder(t, "families", "sort-events", family.Str("handle"))
 	if result["verified"] != true || resource.List(s.stored(t, resource.Families, family.Str("handle"))["event_ref_list"])[0].Str("ref") != marriage.Str("handle") {
 		t.Fatal("family references were not sorted", result)
 	}
 	// A sort always reads the events' current dates.
 	s.command(t, "", "events", "edit", earlier.Str("handle"), "--date", "2000-01-01")
-	s.command(t, "", "people", "sort-events", person.Str("handle"), "--descending")
+	s.reviewedOrder(t, append(slices.Clone(sortPerson), "--descending")...)
 	descending := s.stored(t, resource.People, person.Str("handle"))
 	if refs := resource.List(descending["event_ref_list"]); refs[0].Str("ref") != earlier.Str("handle") || refs[1].Str("ref") != death.Str("handle") || descending.Str("death_ref_index") != "1" {
 		t.Fatal("descending sort used a stale date", descending)
 	}
+}
+
+func (s session) reviewedOrder(t *testing.T, args ...string) resource.Object {
+	t.Helper()
+	preview := s.command(t, "", append(slices.Clone(args), "--dry-run")...)
+	return s.command(t, "", append(slices.Clone(args), "--expect", preview.Str("review_hash"))...)
 }
 
 func slicesContainsEventReference(refs []resource.Object, expected resource.Object) bool {

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -391,20 +392,25 @@ func (runtime Runtime) EditFamilyChild(ctx context.Context, options FamilyChildI
 }
 
 // ReorderFamilyChildren changes only the order of complete child references.
-func (runtime Runtime) ReorderFamilyChildren(ctx context.Context, family string, children []string, dryRun bool) (MutationResult, error) {
-	options := MutationInput{Kind: resource.Families, Ref: family, DryRun: dryRun}
-	return runtime.MutatePrepared(ctx, options, func(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
-		handles, err := lookup.Handles(ctx, resource.People, children)
+func (runtime Runtime) ReorderFamilyChildren(ctx context.Context, family string, children []string, review Review) (MutationResult, error) {
+	review.Required = true
+	return runtime.ApplyReviewedMutation(ctx, review, "family or its child links changed since review", func(ctx context.Context, client *gramps.Client) (MutationPlan, string, error) {
+		options := MutationInput{Kind: resource.Families, Ref: family}
+		plan, err := PlanPrepared(ctx, resource.NewLookup(client), options, func(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
+			handles, err := lookup.Handles(ctx, resource.People, children)
+			if err != nil {
+				return nil, err
+			}
+			if len(handles) != len(children) {
+				return nil, fault.InvalidInput(errors.New("list each child once"))
+			}
+			return record, resource.ReorderChildReferences(record, handles)
+		})
 		if err != nil {
-			return nil, err
+			return plan, "", err
 		}
-		if len(handles) != len(children) {
-			return nil, fault.InvalidInput(errors.New("list each child once"))
-		}
-		if err := resource.ReorderChildReferences(record, handles); err != nil {
-			return nil, err
-		}
-		return record, nil
+		hash, err := MutationReviewHash(ctx, client, plan)
+		return plan, hash, err
 	})
 }
 

@@ -20,19 +20,23 @@ func TestFamilyChildOrderPreservesCompleteLinks(t *testing.T) {
 	args := append(slices.Clone(base), "families", "reorder-children", "F1")
 	before := resource.List(s.Record(resource.Families, "f1")["child_ref_list"])
 	person := s.Record(resource.People, "p1")
-	out, _, err := execute(t, "", append(slices.Clone(args), "I2", "p1", "--dry-run")...)
-	if err != nil || !strings.Contains(out, "child_ref_list") || len(mutations(s.Requests())) != 0 {
-		t.Fatalf("preview wrote or omitted the reorder: %s, %v", out, err)
+	preview := executeImport(t, args, "I2", "p1", "--dry-run")
+	hash := preview.Str("review_hash")
+	if hash == "" || len(mutations(s.Requests())) != 0 {
+		t.Fatalf("preview wrote or omitted the review hash: %v", preview)
+	}
+	if _, _, err := execute(t, "", append(slices.Clone(args), "I2", "p1")...); err == nil || len(mutations(s.Requests())) != 0 {
+		t.Fatalf("unreviewed reorder was accepted: %v", err)
 	}
 	for _, order := range [][]string{{"I2"}, {"I2", "p2"}, {"I2", "I3"}} {
-		if _, _, err := execute(t, "", append(slices.Clone(args), order...)...); err == nil || len(mutations(s.Requests())) != 0 {
+		if _, _, err := execute(t, "", append(append(slices.Clone(args), order...), "--expect", hash)...); err == nil || len(mutations(s.Requests())) != 0 {
 			t.Fatalf("invalid child order %v was accepted: %v", order, err)
 		}
 	}
-	for range 2 {
-		if _, _, err := execute(t, "", append(slices.Clone(args), "I2", "p1")...); err != nil {
-			t.Fatal(err)
-		}
+	apply := append(slices.Clone(args), "I2", "p1", "--expect", hash)
+	executeImport(t, apply)
+	if _, _, err := execute(t, "", apply...); err == nil || !strings.Contains(err.Error(), "changed since review") {
+		t.Fatalf("stale reorder preview was accepted: %v", err)
 	}
 	after := resource.List(s.Record(resource.Families, "f1")["child_ref_list"])
 	if !reflect.DeepEqual(after, []resource.Object{before[1], before[0]}) ||
