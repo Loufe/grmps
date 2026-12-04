@@ -137,7 +137,7 @@ func TestNotesDeleteFindingsRecheckImportDates(t *testing.T) {
 		return `{"_class":"Date","calendar":0,"modifier":0,"quality":0,"dateval":[21,8,` + strconv.Itoa(year) + `,false],"newyear":0,"sortval":0,"text":""}`
 	}
 	for _, id := range []string{"1", "2", "3"} {
-		fake.SeedJSON(t, "notes", `{"handle":"n`+id+`","gramps_id":"N`+id+`","type":"Source text","text":{"string":"Original date: 21 AUG 1862","tags":[]}}`)
+		fake.SeedJSON(t, "notes", `{"handle":"n`+id+`","gramps_id":"N`+id+`","type":"General","text":{"string":"Original date: 21 AUG 1862","tags":[]}}`)
 	}
 	fake.SeedJSON(t, "events", `{"handle":"e1","gramps_id":"E1","type":"Death","date":`+date(1862)+`,"note_list":["n1"]}`)
 	fake.SeedJSON(t, "events", `{"handle":"e2","gramps_id":"E2","type":"Death","date":`+date(1863)+`,"note_list":["n2"]}`)
@@ -201,7 +201,7 @@ func (n *lockWaitNotice) Write(p []byte) (int, error) {
 func TestNotesDeleteFindingsRechecksUnderTheWriteLock(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
-	fake.SeedJSON(t, "notes", `{"handle":"n1","gramps_id":"N1","type":"Source text","text":{"string":"Original date: 21 AUG 1862","tags":[]}}`)
+	fake.SeedJSON(t, "notes", `{"handle":"n1","gramps_id":"N1","type":"General","text":{"string":"Original date: 21 AUG 1862","tags":[]}}`)
 	fake.SeedJSON(t, "events", `{"handle":"e1","gramps_id":"E1","type":"Death","date":{"_class":"Date","calendar":0,"modifier":0,"quality":0,"dateval":[21,8,1862,false],"newyear":0,"sortval":0,"text":""},"note_list":["n1"]}`)
 	out, _, err := execute(t, "", append(base, "audit", "run", "--subject", "note:N1", "--rule", "note-import-date")...)
 	if err != nil {

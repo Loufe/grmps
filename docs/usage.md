@@ -150,6 +150,8 @@ grmps audit accept --file audit-accepted.json --subject event:E0030 --reason 'No
 
 Use `audit plan-locators` to propose locators for blank citations from linked source text. Review the proposals, run `reconcile check` on the saved plan, then use `reconcile apply`. When a duplicate finding exceeds the record-change limit, use `audit plan-duplicates` to preview a subset that fits and review the supplied merge command.
 
+Use `audit plan-import-dates --all --save import-dates.json` to propose batches of redundant import-date notes. The file has the audit findings under `records`, finding IDs grouped by review reason under `exceptions`, and the proposed `batches`. For one batch, run `notes delete --findings @import-dates.json --finding ID --dry-run`, repeating `--finding` for each ID in that batch. Review the fresh preview before applying it with `--expect` and `--progress`.
+
 ### Recognized wording
 
 Five rules recognize only the fixed vocabulary below, ignoring letter case; other wording is not recognized. A recognized declaration or metadata entry is a coverage signal: the audit does not check that it is true, that a transcription is accurate or that missing text is absent.
@@ -183,7 +185,7 @@ A specific locator is `page`, `p.`, `folio`, `fol.`, `entry`, `act`, `image`, `r
 
 `citation-image-reference` treats a URL in a citation's page, its source's publication information, their notes or their `Original URL` attributes as an image when its path or its `fileName`, `filename` or `file` query value ends in `.pdf`, `.jpg`, `.jpeg`, `.png`, `.tif`, `.tiff`, `.gif` or `.webp`, or when it is a newspapers.com `/image/NUMBER` page.
 
-`note-import-date` flags a note whose whole text is `Original date: ` followed by the collection's date: a RootsMagic Date column value such as `D.+18281123..+00000000..`, a GEDCOM date or a Gramps XML date element. Collection imports write this line when the native date cannot hold the original value. The relation `duplicates_owner_date` means the decoded date equals the native date of every owner, and each owner is an event or citation holding the note in its own note list. `differs_from_owner_date`, `other_owner`, `not_plain_date` (text, Gramps XML or a value native dates hold only as text) and `no_dated_owner` need a reading before removal. `notes delete --findings @FILE` deletes the saved `duplicates_owner_date` notes and their links after auditing them again.
+`note-import-date` flags a note whose whole text is `Original date: ` followed by the collection's date, such as a RootsMagic Date column value `D.+18281123..+00000000..`, a GEDCOM date or a Gramps XML date element. Collection imports write this line when the native date cannot hold the original value. The relation `duplicates_owner_date` requires a plain, public, untagged General note. Every backlink must be an event or citation holding the note once in its direct note list, with a structured date matching the decoded date's precision, qualifiers and calendar. The remaining relations identify exceptions for review. `notes delete --findings @FILE` rechecks eligibility and links for the chosen findings.
 
 ## Media
 

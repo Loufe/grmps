@@ -9,6 +9,32 @@ import (
 	"testing"
 )
 
+func TestSameStructuredDateKeepsDateSemantics(t *testing.T) {
+	parse := func(text string) map[string]any {
+		t.Helper()
+		date, err := ParseDate(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return date
+	}
+	base := parse("1735-05-10 (Julian, Mar25)")
+	for _, text := range []string{
+		"1735-05-10", "1735-05-10 (Julian)", "1735-05 (Julian, Mar25)",
+		"about 1735-05-10 (Julian, Mar25)", "estimated 1735-05-10 (Julian, Mar25)",
+		"text: 1735-05-10 (Julian, Mar25)",
+	} {
+		if SameStructuredDate(base, parse(text)) {
+			t.Errorf("%q matched the structured date %s", text, DateText(base))
+		}
+	}
+	same := parse("1735-05-10 (Julian, Mar25)")
+	same["sortval"] = json.Number("1")
+	if !SameStructuredDate(base, same) || SameStructuredDate(parse(""), parse("")) {
+		t.Fatal("structured dates should match independently of sort keys, and only when components are present")
+	}
+}
+
 func TestCalendarDatesMatchNativeGrampsSortValues(t *testing.T) {
 	// Expected SDNs were checked with Gramps 6.0.8 Date.set, including its
 	// historical Swedish exceptions and later-year dual-date tuple.

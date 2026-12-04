@@ -119,7 +119,7 @@ func SelectDuplicateGroups(kind resource.Type, explicit []string, findings []Aud
 // DuplicateImportDate reports a note-import-date finding whose note only
 // repeats every owner's native date.
 func DuplicateImportDate(finding AuditFinding) bool {
-	return finding.Rule == RuleNoteImportDate && finding.Details.Str("relation") == "duplicates_owner_date"
+	return finding.Rule == RuleNoteImportDate && finding.Details.Str("relation") == duplicateOwnerDate
 }
 
 // SelectDuplicateImportDates keeps the DuplicateImportDate findings, or those
@@ -179,7 +179,7 @@ func RecheckDuplicateImportDates(ctx context.Context, client *gramps.Client, fin
 	}
 	for _, finding := range recheck.Findings {
 		if !DuplicateImportDate(finding) {
-			return fault.StaleReview(fmt.Errorf("finding %s is now %s, so its note no longer only repeats its owners' dates; review it before deletion", finding.ID, finding.Details.Str("relation")))
+			return fault.StaleReview(fmt.Errorf("finding %s is no longer eligible for redundant-note deletion (%s); review it before deletion", finding.ID, finding.Details.Str("relation")))
 		}
 	}
 	return nil

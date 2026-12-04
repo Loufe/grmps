@@ -597,7 +597,8 @@ func nameFields(name resource.Object, pattern *regexp.Regexp) resource.Object {
 // dateOwner is an owner of an import-date note, with its native date when it is a dated record holding the note directly.
 type dateOwner struct {
 	resource.RecordRef
-	Date *string `json:"date,omitempty"`
+	Date  *string `json:"date,omitempty"`
+	Issue string  `json:"issue,omitempty"`
 }
 
 // importDate compares a note holding only an import's original date with its
@@ -618,43 +619,55 @@ func (d *auditData) importDate(note resource.Object) resource.Object {
 	}
 	handle := note.Str("handle")
 	owners := []dateOwner{}
-	differs, other := false, false
+	relation := duplicateOwnerDate
 	for _, owner := range d.owners[auditKey(resource.Notes, handle)] {
-		record := d.get(owner.Type, owner.Handle)
-		entry := dateOwner{RecordRef: resource.RecordRef{Type: owner.Type.Singular, Handle: owner.Handle, GrampsID: record.Str("gramps_id")}}
-		if owner.Type != resource.Events && owner.Type != resource.Citations || !directNote(record, handle) {
-			other = true
-		} else {
-			date := dates.DateText(record.Obj("date"))
-			entry.Date = &date
-			differs = differs || date != dates.DateText(original)
+		entry := d.importDateOwner(owner, handle, original)
+		if relation == duplicateOwnerDate && entry.Issue != "" {
+			relation = entry.Issue
 		}
 		owners = append(owners, entry)
 	}
-	switch {
-	case len(owners) == 0:
-		details["relation"] = "no_dated_owner"
-	case differs:
-		details["relation"] = "differs_from_owner_date"
-	case other:
-		details["relation"] = "other_owner"
-	default:
-		details["relation"] = "duplicates_owner_date"
+	if len(owners) == 0 {
+		relation = "no_dated_owner"
+	} else if relation == duplicateOwnerDate && !plainImportDateNote(note) {
+		relation = "note_metadata"
 	}
+	details["relation"] = relation
 	details["owners"] = owners
 	return details
 }
 
-// directNote reports whether every reference from record to a note is in its
-// own note_list, rather than in a nested name, attribute or reference.
-func directNote(record resource.Object, handle string) bool {
+const duplicateOwnerDate = "duplicates_owner_date"
+
+func (d *auditData) importDateOwner(owner resource.Reference, handle string, original resource.Object) dateOwner {
+	record := d.get(owner.Type, owner.Handle)
+	entry := dateOwner{RecordRef: resource.RefOf(owner.Type, record)}
+	entry.Handle = owner.Handle
 	paths := resource.ReferenceLocations(record, resource.Notes, handle)
-	for _, path := range paths {
-		if !auditDirectNote.MatchString(path) {
-			return false
+	switch {
+	case owner.Type != resource.Events && owner.Type != resource.Citations,
+		len(paths) == 0 || slices.ContainsFunc(paths, func(path string) bool { return !auditDirectNote.MatchString(path) }):
+		entry.Issue = "other_owner"
+	case len(paths) > 1:
+		entry.Issue = "repeated_owner_link"
+	default:
+		date := record.Obj("date")
+		text := dates.DateText(date)
+		entry.Date = &text
+		if !dates.SameStructuredDate(date, original) {
+			entry.Issue = "differs_from_owner_date"
 		}
 	}
-	return len(paths) > 0
+	return entry
+}
+
+func plainImportDateNote(note resource.Object) bool {
+	if note.Str("type") != "General" || note["private"] != nil && note["private"] != false || note["format"] != nil && note.Str("format") != "0" {
+		return false
+	}
+	tags, _, tagErr := note.ArrayField("tag_list")
+	styles, _, styleErr := note.Obj("text").ArrayField("tags")
+	return len(tags) == 0 && len(styles) == 0 && tagErr == nil && styleErr == nil
 }
 
 // scanNoteTypeVariants groups inspected note types that differ only by case or spacing.
