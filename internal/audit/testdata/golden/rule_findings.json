@@ -226,6 +226,7 @@
   ],
   "event-place-empty": [
     {
+      "class": "Birth",
       "details": {
         "citation_count": 1,
         "date": "",
@@ -250,6 +251,7 @@
   ],
   "event-uncited": [
     {
+      "class": "Birth",
       "details": {
         "date": "",
         "place_handle": "pl",
@@ -273,6 +275,7 @@
   ],
   "event-vital-repeated": [
     {
+      "class": "dates_agree",
       "details": {
         "complementary": false,
         "dates_agree": true,
@@ -429,6 +432,7 @@
   ],
   "media-metadata-review": [
     {
+      "class": "date+original_filename+provenance",
       "details": {
         "declarations_not_verified": true,
         "linked_context_only": true,
@@ -481,6 +485,7 @@
   ],
   "media-transcription-review": [
     {
+      "class": "no_text_note",
       "details": {
         "content_requires_visual_review": true,
         "status": "no_text_note",
@@ -577,6 +582,7 @@
   ],
   "note-import-date": [
     {
+      "class": "no_dated_owner",
       "details": {
         "code": "D.+18281123..+00000000..",
         "owners": [],

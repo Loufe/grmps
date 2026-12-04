@@ -53,7 +53,7 @@ const auditRulesHelp = "Lists each rule's ID, kind, description and suggested ne
 
 const auditRulesExample = "  grmps audit rules"
 
-const auditRunHelp = `Choose --all, or repeat --subject TYPE:ID and --source SOURCE; both also accept @FILE or @- lists. Each finding names the records, the problem and a suggested next step. Findings are suggestions to check, not proof of an error or permission to change records. A transcription marked as checked is taken at its word, and external URLs and stored files are not checked (see media missing). --accepted hides findings recorded with audit accept until their records change; with --all it also lists accepted entries whose finding no longer appears as acceptance.stale. Nothing is written.`
+const auditRunHelp = `Choose --all, or repeat --subject TYPE:ID and --source SOURCE; both also accept @FILE or @- lists. Each finding names the records, the problem, its class where a rule has several, and a next step. Findings are suggestions to check, not proof of an error or permission to change records. A transcription marked as checked is taken at its word, and external URLs and stored files are not checked (see media missing). --accepted hides findings recorded with audit accept until their records change; with --all it also lists accepted entries whose finding no longer appears as acceptance.stale. Nothing is written.`
 
 const auditRunExample = "  grmps audit run --all --summary\n  grmps audit run --subject person:I0001 --accepted audit-accepted.json\n  grmps audit run --source S0001 --rule citation-locator-generic"
 
@@ -100,7 +100,7 @@ func (a *app) auditCommand() *cobra.Command {
 	}
 	auditScopeFlags(run, &options.AuditOptions)
 	countLimitFlag(run, &options.Limit, "Maximum returned findings; 0 returns all, with complete read-scope metadata")
-	run.Flags().BoolVar(&options.Summary, "summary", false, "Omit findings; keep totals, rule counts, coverage and scope metadata")
+	run.Flags().BoolVar(&options.Summary, "summary", false, "Omit findings; keep totals, rule and class counts, coverage and scope metadata")
 	fileFlag(run, &options.AcceptedFile, "accepted", "Hide findings recorded in this audit accept file while their records are unchanged")
 	run.Flags().BoolVar(&options.ShowAccepted, "show-accepted", false, "Return accepted findings too, marked with their recorded reason (requires --accepted)")
 	root.AddCommand(rules, run, a.auditAcceptCommand(), a.auditTaskCommand(), a.auditRepairCommand())

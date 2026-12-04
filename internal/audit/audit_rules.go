@@ -3,6 +3,7 @@ package audit
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/resource"
@@ -73,6 +74,9 @@ type auditRule struct {
 	duplicates duplicateCheck
 	// identity, when set, distinguishes findings about the same records and path.
 	identity func(details resource.Object) string
+	// class, when set, names which of the rule's cases a finding is, for
+	// rules whose cases are handled differently.
+	class func(details resource.Object) string
 	// mediaSources reads selected media's source owners and their notes as context in a scoped audit.
 	mediaSources bool
 	// noteOwners reads every owner of a selected import-date note in a scoped audit.
@@ -80,6 +84,30 @@ type auditRule struct {
 	// unacceptable keeps findings open until the records change: audit accept
 	// refuses them and existing acceptance entries are ignored.
 	unacceptable bool
+}
+
+// detailClass classes findings by a detail the rule reports as text.
+func detailClass(field string) func(resource.Object) string {
+	return func(details resource.Object) string { return details.Str(field) }
+}
+
+// missingMetadataClass classes a media finding by the metadata it lacks.
+func missingMetadataClass(details resource.Object) string {
+	missing, _ := details["missing"].([]string)
+	return strings.Join(missing, "+")
+}
+
+// repeatedVitalClass separates import copies splitting one claim from
+// repeated events that agree only on the date, or on nothing.
+func repeatedVitalClass(details resource.Object) string {
+	switch {
+	case details["complementary"] == true:
+		return "complementary"
+	case details["dates_agree"] == true:
+		return "dates_agree"
+	default:
+		return "dates_differ"
+	}
 }
 
 // ruleUnacceptable reports whether the rule's findings cannot be accepted.
@@ -97,8 +125,8 @@ func ruleUnacceptable(id RuleID) bool {
 // permission to write.
 func auditRules() []auditRule {
 	return []auditRule{
-		{AuditRule: AuditRule{RuleEventUncited, "structural", "No citation on an event record", "Inspect subject, relationship and reference evidence; attach the citation supporting this event or qualify the unsupported claim."}, collection: resource.Events, record: checkEventUncited},
-		{AuditRule: AuditRule{RuleEventPlaceEmpty, "review", "An event has no recorded place", "Inspect the event's citations, notes and subject evidence for an explicitly stated location. Record only the supported place; a residence, burial site or publication place does not establish where another event occurred. The location may be unknown or inapplicable."}, collection: resource.Events, record: checkEventPlaceEmpty},
+		{AuditRule: AuditRule{RuleEventUncited, "structural", "No citation on an event record", "Inspect subject, relationship and reference evidence; attach the citation supporting this event or qualify the unsupported claim."}, collection: resource.Events, record: checkEventUncited, class: detailClass("type")},
+		{AuditRule: AuditRule{RuleEventPlaceEmpty, "review", "An event has no recorded place", "Inspect the event's citations, notes and subject evidence for an explicitly stated location. Record only the supported place; a residence, burial site or publication place does not establish where another event occurred. The location may be unknown or inapplicable."}, collection: resource.Events, record: checkEventPlaceEmpty, class: detailClass("type")},
 		{AuditRule: AuditRule{RuleEventDateYearList, "review", "An event date is stored as an unsortable list of years", "Check the source. Use separate dated events for distinct observations or a date span when the evidence supports a duration."}, collection: resource.Events, record: checkEventDateYearList},
 		{AuditRule: AuditRule{RuleEventAgeConflict, "review", "Age in whole years disagrees with the selected birth and event dates", "Check the event reference's Age attribute or the age statement in the death or burial description against the original. Confirm the dates and the person's identity. For a burial, check when the person died."}, collection: resource.People, record: checkEventAgeConflict, identity: func(details resource.Object) string { return fmt.Sprint(details["reported_age"]) }},
 		{AuditRule: AuditRule{RulePersonEvidenceEmpty, "structural", "No citations on the person, names, or linked event records", "Inspect family and research-note evidence before treating the profile as unsourced."}, collection: resource.People, record: checkPersonEvidence},
@@ -109,17 +137,17 @@ func auditRules() []auditRule {
 		{AuditRule: AuditRule{RuleCitationLocatorGeneric, "review", "The locator resembles collection-wide import boilerplate", "Identify the particular register, page, entry or image; a collection homepage alone does not locate the claim."}, collection: resource.Citations, record: checkCitationLocatorGeneric},
 		{AuditRule: AuditRule{RuleCitationImageReference, "review", "An image/PDF locator has no media attached to its citation or source", "Inspect the link and search existing media before downloading. Determine whether it is relevant evidence, a finding aid or a blank form; preserve available relevant originals and attach checked native text where appropriate."}, collection: resource.Citations, record: checkCitationImageReference},
 		{AuditRule: AuditRule{RuleMediaTitleEmpty, "structural", "A media record has no descriptive title", "Inspect the original and its owners; give it a title identifying the record, date, page and subject where known."}, collection: resource.Media, record: checkMediaTitle},
-		{AuditRule: AuditRule{RuleMediaMetadataReview, "review", "Media may lack a recorded or qualified date, original filename, or substantive provenance", "Review the original and exactly linked evidence. Preserve native date precision and distinguish the media's date from a represented record, access or publication date. Fill only supported metadata and explicitly document unknown dates, filenames and provenance; supplied or private originals need no individual URL. Declarations are not checked for correctness."}, collection: resource.Media, record: checkMediaMetadata, mediaSources: true},
+		{AuditRule: AuditRule{RuleMediaMetadataReview, "review", "Media may lack a recorded or qualified date, original filename, or substantive provenance", "Review the original and exactly linked evidence. Preserve native date precision and distinguish the media's date from a represented record, access or publication date. Fill only supported metadata and explicitly document unknown dates, filenames and provenance; supplied or private originals need no individual URL. Declarations are not checked for correctness."}, collection: resource.Media, record: checkMediaMetadata, mediaSources: true, class: missingMetadataClass},
 		{AuditRule: AuditRule{RuleMediaUnattached, "structural", "No native owners are visible for a media record", "Recheck authoritative backlinks and identify the intended evidence record before attaching or removing anything."}, collection: resource.Media, record: checkMediaUnattached},
-		{AuditRule: AuditRule{RuleMediaTranscriptionReview, "review", "Text-bearing media may lack a declared checked transcription", "View the original first. If relevant text is present, check or create a native transcription on the media or citation; preserve uncertainty and distinguish summaries, translation and OCR."}, collection: resource.Media, record: checkMediaTranscription},
+		{AuditRule: AuditRule{RuleMediaTranscriptionReview, "review", "Text-bearing media may lack a declared checked transcription", "View the original first. If relevant text is present, check or create a native transcription on the media or citation; preserve uncertainty and distinguish summaries, translation and OCR."}, collection: resource.Media, record: checkMediaTranscription, class: detailClass("status")},
 		{AuditRule: AuditRule{RuleNoteHTMLEntities, "review", "Note text contains decodable semicolon-terminated HTML entities", "Check whether escaping is literal source content. If cleaning it, preserve formatting and adjust Unicode style ranges with the changed text."}, collection: resource.Notes, record: checkNoteHTMLEntities},
-		{AuditRule: AuditRule{RuleNoteImportDate, "review", "A note holds only the original date an import kept", "A note whose decoded date matches every owner's native date repeats it; remove such copies after review with notes delete --findings. A date that differs, stays text or has other owners may preserve information: compare it before removal."}, collection: resource.Notes, record: checkNoteImportDate, noteOwners: true},
+		{AuditRule: AuditRule{RuleNoteImportDate, "review", "A note holds only the original date an import kept", "A note whose decoded date matches every owner's native date repeats it; remove such copies after review with notes delete --findings. A date that differs, stays text or has other owners may preserve information: compare it before removal."}, collection: resource.Notes, record: checkNoteImportDate, noteOwners: true, class: detailClass("relation")},
 		{AuditRule: AuditRule{RuleNoteTypeVariant, "review", "Note types in use differ only by letter case or spacing", "Choose one spelling for the note type and retype the variants, checking any custom type meaning first."}, scan: scanNoteTypeVariants, identity: noteTypeVariantIdentity},
 		{AuditRule: AuditRule{RuleNoteDuplicate, "review", "Substantial exact or normalized note text repeats in a shared evidence context", "Review full text, note types, privacy, styles and all owners; use notes merge --dry-run with an explicit survivor after preserving useful differences."}, collection: resource.Notes, scan: scanDuplicates, duplicates: (*auditReporter).duplicateNotes},
 		{AuditRule: AuditRule{RuleCitationDuplicate, "review", "Citations share a source identity, specific locator and equivalent evidence metadata", "Review supported claims and all incoming links; use citations merge --dry-run, retaining distinctions between records and accepting losses only after preservation."}, collection: resource.Citations, scan: scanDuplicates, duplicates: duplicateBasis("equivalent metadata, with normalized import note text")},
 		{AuditRule: AuditRule{RuleSourceDuplicate, "review", "Source records have equivalent bibliographic identity and metadata", "Review editions, repositories, publication and citation owners; use sources merge --dry-run if they identify the same source."}, collection: resource.Sources, scan: scanDuplicates, duplicates: duplicateBasis("equivalent metadata, with normalized import note text")},
 		{AuditRule: AuditRule{RuleMediaDuplicate, "review", "Media records share a stored checksum and MIME type", "Review original bytes, crops, titles, transcriptions and owners; media merge --dry-run verifies identical originals before a reviewed merge."}, collection: resource.Media, scan: scanDuplicates, duplicates: duplicateBasis("stored checksum and MIME type; original bytes not compared")},
-		{AuditRule: AuditRule{RuleEventVitalRepeated, "review", "A person has more than one primary event of the same vital type", "Compare each event's evidence. Keep genuinely conflicting claims as separate events, explain the conflict and accept the finding; merge import copies of one claim with events merge --dry-run, keeping only a place, date or description that the surviving evidence supports."}, scan: scanRepeatedVitals},
+		{AuditRule: AuditRule{RuleEventVitalRepeated, "review", "A person has more than one primary event of the same vital type", "Compare each event's evidence. Keep genuinely conflicting claims as separate events, explain the conflict and accept the finding; merge import copies of one claim with events merge --dry-run, keeping only a place, date or description that the surviving evidence supports."}, scan: scanRepeatedVitals, class: repeatedVitalClass},
 		{AuditRule: AuditRule{RuleFamilyEventLinkRepeated, "structural", "A family links one event as both Family and Primary, with no reference metadata", "Review the two roles. To remove one link, preview with events detach EVENT --from family:FAMILY --role ROLE --dry-run."}, collection: resource.Families, record: checkFamilyEventLinkRepeated, identity: func(details resource.Object) string { return details.Str("event_handle") }, unacceptable: true},
 		{AuditRule: AuditRule{RuleFamilyEventLinkMultiple, "review", "A family links one event more than once, other than a plain Family and Primary pair", "Compare each reference's role, citations, notes, attributes and privacy. Keep genuinely distinct participations and accept the finding. Otherwise move any evidence to the reference that stays, then preview the removal with events detach EVENT --from family:FAMILY --role ROLE --dry-run."}, collection: resource.Families, record: checkFamilyEventLinkMultiple, identity: func(details resource.Object) string { return details.Str("event_handle") }},
 		{AuditRule: AuditRule{RuleEventDuplicate, "review", "Distinct event records repeat a complete claim and participation within one selected profile", "Review complete claims, dates, roles, qualifiers, evidence and all owners; choose an explicit survivor and use events merge --dry-run before accepting any losses or merging confirmed duplicates."}, scan: scanRepeatedEvents, identity: func(details resource.Object) string { return details.Str("participation_hash") }},

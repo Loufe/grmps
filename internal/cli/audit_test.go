@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -392,10 +393,13 @@ func TestAuditNoteSubjectReadsEveryOwnerOfAnImportDate(t *testing.T) {
 	}
 	relations := map[string]string{}
 	for _, finding := range resource.List(result["records"]) {
-		relations[resource.List(finding["records"])[0].Str("gramps_id")] = finding.Obj("details").Str("relation")
+		relations[resource.List(finding["records"])[0].Str("gramps_id")] = finding.Str("class")
 	}
 	if relations["N1"] != "duplicates_owner_date" || relations["N2"] != "other_owner" {
 		t.Fatal("a note subject was judged without all its owners", relations)
+	}
+	if classes := result.Obj("class_counts").Obj("note-import-date"); len(classes) != 2 || classes.Str("duplicates_owner_date") != "1" || classes.Str("other_owner") != "1" {
+		t.Fatal("findings were not counted by class", out)
 	}
 	out, _, err = execute(t, "", append(base, "audit", "run", "--subject", "note:N1", "--summary")...)
 	if err != nil {
@@ -406,5 +410,12 @@ func TestAuditNoteSubjectReadsEveryOwnerOfAnImportDate(t *testing.T) {
 	}
 	if scope := result.Obj("scope"); scope["roots"] != nil || scope.Str("root_count") != "1" {
 		t.Fatal("summary kept its root records", out)
+	}
+	if classes := result.Obj("class_counts"); len(classes) != 1 || classes.Obj("note-import-date").Str("duplicates_owner_date") != "1" {
+		t.Fatal("summary lost its class counts, or counted a rule without classes", out)
+	}
+	text := commandText(t, base, []string{"audit", "run", "--subject", "note:N1", "--subject", "note:N2", "--rule", "note-import-date", "--summary"}, "Findings by rule", "Class")
+	if !regexp.MustCompile(`note-import-date\s+2\n\s+duplicates_owner_date\s+1\n\s+other_owner\s+1\n`).MatchString(text) {
+		t.Fatal("classes are not listed under their rule", text)
 	}
 }

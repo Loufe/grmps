@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/output"
@@ -27,7 +28,16 @@ func (r Report) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Tree", r.Tree.Str("name")), output.Field("Transaction", r.Transaction),
 		output.Field("Findings", r.Total), output.Field("Scope complete", r.ScopeComplete))
 	r.Scope.renderText(p)
-	output.Counts(p, "Findings by rule", r.RuleCounts)
+	p.Section("Findings by rule", len(r.RuleCounts), func(p *output.Layout) {
+		rows := [][]string{}
+		for _, rule := range slices.Sorted(maps.Keys(r.RuleCounts)) {
+			rows = append(rows, []string{string(rule), "", strconv.Itoa(r.RuleCounts[rule])})
+			for _, class := range slices.Sorted(maps.Keys(r.ClassCounts[rule])) {
+				rows = append(rows, []string{"", class, strconv.Itoa(r.ClassCounts[rule][class])})
+			}
+		}
+		p.Table([]string{"Rule", "Class", "Count"}, rows)
+	})
 	if len(r.Inspected) > 0 {
 		output.Counts(p, "Inspected records", r.Inspected)
 	}
