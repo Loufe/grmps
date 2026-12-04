@@ -17,11 +17,12 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-// AuditFinding is one finding in audit run output: its identity and rule, how it was reviewed, the records it names, the rule's evidence and the suggested next step. Acceptance is present only for accepted findings shown with an acceptance file, and reopened ones. Details stay an Object: each rule reports its own evidence, task annotations extend it, and saved runs decode it.
+// AuditFinding is one finding in audit run output: its identity and rule, which of the rule's cases it is when the rule distinguishes them, how it was reviewed, the records it names, the rule's evidence and the suggested next step. Acceptance is present only for accepted findings shown with an acceptance file, and reopened ones. Details stay an Object: each rule reports its own evidence, task annotations extend it, and saved runs decode it.
 type AuditFinding struct {
 	ID         string             `json:"id"`
 	Rule       RuleID             `json:"rule"`
 	Kind       string             `json:"kind"`
+	Class      string             `json:"class,omitempty"`
 	Acceptance *FindingAcceptance `json:"acceptance,omitempty"`
 	Records    []FindingRecord    `json:"records"`
 	Details    resource.Object    `json:"details"`
@@ -97,7 +98,11 @@ func (r *auditReporter) add(rule auditRule, records []resource.RecordSnapshot, p
 		identity += "/" + key
 	}
 	sum := sha256.Sum256([]byte(identity))
-	r.findings = append(r.findings, AuditFinding{ID: fmt.Sprintf("sha256:%x", sum), Rule: rule.ID, Kind: rule.Kind, Records: refs, Details: details, Suggestion: rule.Suggestion})
+	finding := AuditFinding{ID: fmt.Sprintf("sha256:%x", sum), Rule: rule.ID, Kind: rule.Kind, Records: refs, Details: details, Suggestion: rule.Suggestion}
+	if rule.class != nil {
+		finding.Class = rule.class(details)
+	}
+	r.findings = append(r.findings, finding)
 	return nil
 }
 
@@ -117,7 +122,7 @@ func memo(cache *map[string]string, key string, compute func() (string, error)) 
 	return value, nil
 }
 
-// Report is an audit run: its findings with their count and total, the transaction and tree read, the scope and rules, counts of the records inspected, read as context and found by rule, the coverage of text-bearing media, and the use of an acceptance file. A summary omits the findings and keeps the rest.
+// Report is an audit run: its findings with their count and total, the transaction and tree read, the scope and rules, counts of the records inspected, read as context and found by rule and by each rule's classes, the coverage of text-bearing media, and the use of an acceptance file. A summary omits the findings and keeps the rest.
 type Report struct {
 	Records               []AuditFinding     `json:"records,omitzero"`
 	Count                 int                `json:"count"`
@@ -129,11 +134,15 @@ type Report struct {
 	Scope                 ReportScope        `json:"scope"`
 	Rules                 []string           `json:"rules"`
 	RuleCounts            map[RuleID]int     `json:"rule_counts"`
+	ClassCounts           ClassCounts        `json:"class_counts"`
 	Inspected             map[string]int     `json:"inspected"`
 	Context               map[string]int     `json:"context"`
 	TranscriptionCoverage map[string]int     `json:"transcription_coverage"`
 	Acceptance            *AcceptanceSummary `json:"acceptance,omitempty"`
 }
+
+// ClassCounts counts the findings of each rule that distinguishes classes, by class.
+type ClassCounts map[RuleID]map[string]int
 
 // AcceptanceSummary is how an audit used an acceptance file: its entries, the findings it accepted (by rule) and reopened, whether accepted findings are shown, and for a whole-tree audit the entries no finding matches any more.
 type AcceptanceSummary struct {
@@ -166,7 +175,7 @@ func (d *auditData) report(options AuditOptions) (Report, []AuditFinding, error)
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	byRule := map[RuleID]int{}
+	byRule, byClass := map[RuleID]int{}, ClassCounts{}
 	findings := []AuditFinding{}
 	var acceptance *AcceptanceSummary
 	var index auditAcceptanceIndex
@@ -191,6 +200,12 @@ func (d *auditData) report(options AuditOptions) (Report, []AuditFinding, error)
 			}
 		}
 		byRule[finding.Rule]++
+		if finding.Class != "" {
+			if byClass[finding.Rule] == nil {
+				byClass[finding.Rule] = map[string]int{}
+			}
+			byClass[finding.Rule][finding.Class]++
+		}
 		findings = append(findings, finding)
 	}
 	if acceptance != nil && options.All {
@@ -202,7 +217,7 @@ func (d *auditData) report(options AuditOptions) (Report, []AuditFinding, error)
 	}
 	report := Report{
 		Records: findings, Count: len(findings), Total: total, Complete: len(findings) == total, ScopeComplete: true,
-		Rules: r.ruleIDs(), RuleCounts: byRule, Inspected: counts, Context: context, TranscriptionCoverage: coverage, Acceptance: acceptance,
+		Rules: r.ruleIDs(), RuleCounts: byRule, ClassCounts: byClass, Inspected: counts, Context: context, TranscriptionCoverage: coverage, Acceptance: acceptance,
 	}
 	return report, findings, nil
 }
