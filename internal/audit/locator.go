@@ -226,11 +226,13 @@ func geneanetLocator(parsed *url.URL) locatorIdentity {
 		if len(query) != 3 || len(occurrence) != 1 {
 			return locatorIdentity{}
 		}
-		value, err := strconv.ParseUint(occurrence[0], 10, 64)
-		if err != nil {
-			return locatorIdentity{}
+		if occurrence[0] != "" {
+			value, err := strconv.ParseUint(occurrence[0], 10, 64)
+			if err != nil {
+				return locatorIdentity{}
+			}
+			query.Set("oc", strconv.FormatUint(value, 10))
 		}
-		query.Set("oc", strconv.FormatUint(value, 10))
 	} else if len(query) != 2 {
 		return locatorIdentity{}
 	}
