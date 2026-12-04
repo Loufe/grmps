@@ -74,6 +74,14 @@ func TestNativeFamilySummaryContract(t *testing.T) {
 	if !reflect.DeepEqual(stored, s.stored(t, resource.Families, family.Str("handle"))) {
 		t.Fatal("family research mutated the native family")
 	}
+	personBefore := s.stored(t, resource.People, first.Str("handle"))
+	s.command(t, "", "families", "reorder-children", family.Str("handle"), first.Str("handle"), second.Str("handle"), "--max-record-changes", "1")
+	beforeRefs := resource.List(stored["child_ref_list"])
+	afterRefs := resource.List(s.stored(t, resource.Families, family.Str("handle"))["child_ref_list"])
+	if !reflect.DeepEqual(afterRefs, []resource.Object{beforeRefs[1], beforeRefs[0]}) ||
+		!reflect.DeepEqual(personBefore, s.stored(t, resource.People, first.Str("handle"))) {
+		t.Fatal("native reorder changed child evidence or reciprocal membership", afterRefs)
+	}
 }
 
 func assertNativeFamilyChildren(t *testing.T, children []resource.Object, stored resource.Object, first, second string) {

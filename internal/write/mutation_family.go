@@ -390,6 +390,24 @@ func (runtime Runtime) EditFamilyChild(ctx context.Context, options FamilyChildI
 	return runtime.ApplyMutationPlan(ctx, plan, options.DryRun)
 }
 
+// ReorderFamilyChildren changes only the order of complete child references.
+func (runtime Runtime) ReorderFamilyChildren(ctx context.Context, family string, children []string, dryRun bool) (MutationResult, error) {
+	options := MutationInput{Kind: resource.Families, Ref: family, DryRun: dryRun}
+	return runtime.MutatePrepared(ctx, options, func(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
+		handles, err := lookup.Handles(ctx, resource.People, children)
+		if err != nil {
+			return nil, err
+		}
+		if len(handles) != len(children) {
+			return nil, fault.InvalidInput(errors.New("list each child once"))
+		}
+		if err := resource.ReorderChildReferences(record, handles); err != nil {
+			return nil, err
+		}
+		return record, nil
+	})
+}
+
 // SetFamilyParents changes the parents and their reciprocal links, or
 // previews them with DryRun.
 func (runtime Runtime) SetFamilyParents(ctx context.Context, options FamilyParentInput) (MutationResult, error) {

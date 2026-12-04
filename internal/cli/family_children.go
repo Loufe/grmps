@@ -61,3 +61,22 @@ func (a *app) familyChildCommand(action string) *cobra.Command {
 	attachReviewFlags(cmd, previewOnly, &options.DryRun, nil, "Preview child references and reciprocal edits without writing")
 	return cmd
 }
+
+func (a *app) familyChildOrderCommand() *cobra.Command {
+	var dryRun bool
+	cmd := &cobra.Command{
+		Use:         "reorder-children FAMILY_ID|HANDLE CHILD_ID|HANDLE...",
+		Short:       "Put a family's existing children in a reviewed order",
+		Long:        "List every current child once, in the intended order. Each child link keeps its relationship, citations and notes. A family with multiple links to the same child needs those links reviewed first.",
+		Example:     "  grmps families reorder-children F0001 I0003 I0002 --dry-run",
+		Args:        cobra.MinimumNArgs(2),
+		Annotations: map[string]string{"write": "true"},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.runMutation(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
+				return runtime.ReorderFamilyChildren(ctx, args[0], args[1:], dryRun)
+			})
+		},
+	}
+	attachReviewFlags(cmd, previewOnly, &dryRun, nil, "Preview the new child order without writing")
+	return cmd
+}

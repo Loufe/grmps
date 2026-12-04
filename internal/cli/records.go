@@ -342,7 +342,7 @@ var typeCommands = map[resource.Type]struct {
 		return []*cobra.Command{a.eventAttachCommand(false), a.eventDetachCommand(false)}
 	}},
 	resource.Families: {"Read, create and edit families", func(a *app) []*cobra.Command {
-		return []*cobra.Command{a.nativeTimelineCommand(resource.Families), a.familyParentCommand(), a.familyChildCommand("add"), a.familyChildCommand("remove"), a.familyChildCommand("replace")}
+		return []*cobra.Command{a.nativeTimelineCommand(resource.Families), a.familyParentCommand(), a.familyChildCommand("add"), a.familyChildCommand("remove"), a.familyChildCommand("replace"), a.familyChildOrderCommand()}
 	}},
 	resource.Places: {"Read, create and edit places", func(a *app) []*cobra.Command { return []*cobra.Command{a.placeTimelineCommand()} }},
 }
