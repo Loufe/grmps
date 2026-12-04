@@ -104,7 +104,7 @@ func (a *app) auditCommand() *cobra.Command {
 	fileFlag(run, &options.AcceptedFile, "accepted", "Hide findings recorded in this audit accept file while their records are unchanged")
 	run.Flags().BoolVar(&options.ShowAccepted, "show-accepted", false, "Return accepted findings too, marked with their recorded reason (requires --accepted)")
 	root.AddCommand(rules, run, a.auditAcceptCommand(), a.auditTaskCommand(), a.auditRepairCommand())
-	root.AddCommand(terminalOnly(a.auditPlanLocatorsCommand()), terminalOnly(a.auditPlanDuplicatesCommand()))
+	root.AddCommand(terminalOnly(a.auditPlanLocatorsCommand()), terminalOnly(a.auditPlanDuplicatesCommand()), a.auditDiffCommand())
 	return root
 }
 
