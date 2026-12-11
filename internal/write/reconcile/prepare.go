@@ -39,7 +39,7 @@ func prepare(ctx context.Context, client *gramps.Client, operations []planmodel.
 		if operations[i].Merge != nil {
 			continue // Reviewed against the final planned states below.
 		}
-		if err := planReconciliationOperation(ctx, lookup, &plan, positions, operations[i], prepared.mutation); err != nil {
+		if err := planReconciliationOperation(ctx, lookup, &plan, positions, operations[i], prepared); err != nil {
 			return plan, fmt.Errorf("operation %d: %w", i+1, err)
 		}
 	}
@@ -100,9 +100,9 @@ func resolveOperationReferences(ctx context.Context, lookup *resource.Lookup, op
 // planReconciliationOperation plans one operation, combining its steps with
 // earlier steps on the same records and remembering its result for later
 // operations.
-func planReconciliationOperation(ctx context.Context, lookup *resource.Lookup, plan *planmodel.Reconciliation, positions map[string]int, op planmodel.Operation, recordEdit write.PreparedMutation) error {
+func planReconciliationOperation(ctx context.Context, lookup *resource.Lookup, plan *planmodel.Reconciliation, positions map[string]int, op planmodel.Operation, prepared orderedOperation) error {
 	kind, _ := resource.Find(op.Type)
-	mutation, err := planOperationMutation(ctx, lookup, plan, kind, op, recordEdit)
+	mutation, err := planOperationMutation(ctx, lookup, plan, kind, op, prepared)
 	if err != nil {
 		return err
 	}
@@ -138,26 +138,26 @@ func planReconciliationOperation(ctx context.Context, lookup *resource.Lookup, p
 }
 
 // planOperationMutation dispatches an operation to the planner for its kind.
-func planOperationMutation(ctx context.Context, lookup *resource.Lookup, plan *planmodel.Reconciliation, kind resource.Type, op planmodel.Operation, recordEdit write.PreparedMutation) (write.MutationPlan, error) {
+func planOperationMutation(ctx context.Context, lookup *resource.Lookup, plan *planmodel.Reconciliation, kind resource.Type, op planmodel.Operation, prepared orderedOperation) (write.MutationPlan, error) {
 	switch {
 	case op.Transfer != nil:
 		return write.PlanEventTransfer(ctx, lookup, op)
 	case op.Task != nil:
 		return write.PlanTask(ctx, lookup, op.Ref, *op.Task)
-	case len(op.Names) > 0 || len(op.URLs) > 0 || len(op.RepositoryRefs) > 0 || len(op.PersonRefs) > 0:
-		return planSavedLists(ctx, lookup, op)
+	case len(prepared.lists.names)+len(prepared.lists.urls)+len(prepared.lists.links) > 0:
+		return prepared.planSavedLists(ctx, lookup, kind, op.Ref)
 	case op.Upload != nil || kind == resource.Media && (len(op.To) > 0 || len(op.MediaLinks) > 0):
-		mutation, upload, err := media.PlanSaved(ctx, lookup, op, recordEdit)
+		mutation, upload, err := media.PlanSaved(ctx, lookup, op, prepared.mutation)
 		if upload != nil {
 			plan.Uploads = append(plan.Uploads, *upload)
 		}
 		return mutation, err
 	case len(op.EventLinks) > 0:
-		return recordEdit.PlanEvent(ctx, lookup, write.EventLinks(op.EventLinks))
+		return prepared.mutation.PlanEvent(ctx, lookup, write.EventLinks(op.EventLinks))
 	case len(op.To) > 0:
-		return recordEdit.PlanEvidence(ctx, lookup, op.To)
+		return prepared.mutation.PlanEvidence(ctx, lookup, op.To)
 	}
-	return recordEdit.Plan(ctx, lookup)
+	return prepared.mutation.Plan(ctx, lookup)
 }
 
 // guardReconciliationOriginals guards every record the plan read but does not

@@ -93,3 +93,39 @@ func TestReconciliationCombinesListAppendsWithStoredMetadata(t *testing.T) {
 		t.Fatal("combined update skipped the original snapshot conflict check", err)
 	}
 }
+
+func TestReconciliationAppliesPatchAndSavedListsTogether(t *testing.T) {
+	t.Parallel()
+	_, base := recordServer(t)
+	file := filepath.Join(t.TempDir(), "plan.json")
+	input := `{"operations":[
+		{"type":"person","input":{"note_list":["$note"]},
+		 "names":[{"input":{"first_name":"Alternate"}},{"primary":true,"input":{"first_name":"Primary","note_list":["$note"]}}],
+		 "urls":[{"path":"https://example.org/profile"}],
+		 "person_refs":[{"ref":"$witness","rel":"Witness"}]},
+		{"type":"person","key":"witness","input":{"primary_name":{"first_name":"Witness"}}},
+		{"type":"note","key":"note","input":{"text":{"string":"Evidence"}}}
+	]}`
+	if _, _, err := execute(t, input, append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := reconcile.Load(t.Context(), file)
+	if err != nil || len(plan.Steps) != 3 || plan.Steps[2].Type != resource.People {
+		t.Fatal("expected the referenced records before the person", plan, err)
+	}
+	person := plan.Steps[2].After
+	if refs := resource.List(person["person_ref_list"]); len(refs) != 1 || refs[0].Str("ref") != plan.Results["witness"].Handle {
+		t.Fatal("unresolved witness", person)
+	}
+	primary := person.Obj("primary_name")
+	alternates, urls := resource.List(person["alternate_names"]), resource.List(person["urls"])
+	if primary.Str("first_name") != "Primary" || len(alternates) != 1 || alternates[0].Str("first_name") != "Alternate" || len(urls) != 1 || urls[0].Str("path") != "https://example.org/profile" {
+		t.Fatal("saved lists lost their order or content", person)
+	}
+	for _, owner := range []resource.Object{person, primary} {
+		notes, _, err := owner.ArrayField("note_list")
+		if err != nil || len(notes) != 1 || notes[0] != plan.Results["note"].Handle {
+			t.Fatal("unresolved note on person or name", owner, err)
+		}
+	}
+}
