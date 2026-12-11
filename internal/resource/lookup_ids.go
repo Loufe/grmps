@@ -55,14 +55,14 @@ func (l *Lookup) resolveIDBatch(ctx context.Context, kind Type, refs, ids, handl
 				return fmt.Errorf("no %s with Gramps ID %q: %w", kind.Singular, key.value, errMissingID)
 			}
 			if key.mode == referenceAutomatic {
-				record, err := l.ByHandle(ctx, kind, key.value)
+				record, err := l.BorrowByHandle(ctx, kind, key.value)
 				if err != nil {
 					return fmt.Errorf("no %s with Gramps ID or handle %q: %w", kind.Singular, key.value, err)
 				}
-				l.store(key, l.found[lookupKey{kind, referenceHandle, record.Str("handle")}])
+				l.store(key, record)
 			}
 		}
-		if _, err := l.Find(ctx, kind, ref); err != nil {
+		if _, err := l.borrow(ctx, kind, ref); err != nil {
 			return err
 		}
 	}
