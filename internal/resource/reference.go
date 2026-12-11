@@ -7,41 +7,6 @@ import (
 	"slices"
 )
 
-func ApplyHandleListOperations(ctx context.Context, lookup *Lookup, kind Type, record Object, adds, removes []string) error {
-	type edit struct{ add, remove []string }
-	edits := map[string]*edit{}
-	for operation, assignments := range [][]string{adds, removes} {
-		for _, assignment := range assignments {
-			op, err := ParseHandleListOperation(kind, assignment)
-			if err != nil {
-				return err
-			}
-			target, err := lookup.Find(ctx, op.Target, op.Ref)
-			if err != nil {
-				return err
-			}
-			item := edits[op.Path]
-			if item == nil {
-				item = &edit{}
-				edits[op.Path] = item
-			}
-			if operation == 0 {
-				item.add = append(item.add, target.Str("handle"))
-			} else {
-				item.remove = append(item.remove, target.Str("handle"))
-			}
-		}
-	}
-
-	for _, path := range slices.Sorted(maps.Keys(edits)) {
-		item := edits[path]
-		if err := EditHandleList(record, path, item.add, item.remove); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func ApplyLinkOperations(ctx context.Context, lookup *Lookup, record Object, operations []LinkOperation) error {
 	// Resolution produces native handles. Keep the caller's ID/handle intent
 	// intact so reusing an operation cannot reinterpret an already resolved link.

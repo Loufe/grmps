@@ -56,7 +56,7 @@ func ItemInsertion(kind Type, path string, input Object, sets []string) (Object,
 	if !slices.Contains([]string{"URL", "Address", "Surname", "PlaceName", "Location"}, s.Name) {
 		return nil, fault.InvalidInput(fmt.Errorf("%s insertion supports URL, address, surname, alternate place name and alternate location lists; use the dedicated workflow for other lists", path))
 	}
-	item, err := ItemPatch(kind, path, input, sets)
+	item, err := mutationPatchSchema(kind, s, input, nil, sets, path+"[].")
 	if err != nil {
 		return nil, fault.InvalidInput(err)
 	}

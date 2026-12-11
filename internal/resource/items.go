@@ -1,9 +1,11 @@
 package resource
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -28,35 +30,43 @@ func itemSchema(kind Type, path string) (*schema.Node, error) {
 	return item, nil
 }
 
-func ItemPatch(kind Type, list string, input Object, sets []string) (Object, error) {
+// PreparedItemPatch owns validated, unresolved changes to one object-list item.
+type PreparedItemPatch struct {
+	value  Object
+	schema *schema.Node
+	target Type
+}
+
+func PrepareItemPatch(kind Type, list string, input Object, sets []string) (PreparedItemPatch, error) {
 	item, err := itemSchema(kind, list)
+	if err != nil {
+		return PreparedItemPatch{}, err
+	}
+	value, err := mutationPatchSchema(kind, item, input, nil, sets, list+"[].")
+	target, _ := LinkListTarget(list[strings.LastIndexByte(list, '.')+1:])
+	return PreparedItemPatch{value: value, schema: item, target: target}, err
+}
+
+func (p PreparedItemPatch) Apply(ctx context.Context, lookup *Lookup, before Object) (Object, error) {
+	patch, err := Clone(p.value)
 	if err != nil {
 		return nil, err
 	}
-	return mutationPatchSchema(kind, item, input, nil, sets, list+"[].")
-}
-
-func ApplyItemPatch(kind Type, list string, before, patch Object) (Object, error) {
-	validated, err := ItemPatch(kind, list, patch, nil)
-	if err != nil {
+	if err := ResolveReferences(ctx, lookup, patch, p.target); err != nil {
 		return nil, err
 	}
 	after, err := Clone(before)
 	if err != nil {
 		return nil, err
 	}
-	mergePatch(map[string]any(after), map[string]any(validated))
-	if err := preserveReferenceFields(before, after, validated, ""); err != nil {
+	mergePatch(map[string]any(after), map[string]any(patch))
+	if err := preserveReferenceFields(before, after, patch, ""); err != nil {
 		return nil, err
 	}
-	item, err := itemSchema(kind, list)
-	if err != nil {
+	if err := validateChangedDates(p.schema, map[string]any(after), map[string]any(patch)); err != nil {
 		return nil, err
 	}
-	if err := validateChangedDates(item, map[string]any(after), map[string]any(validated)); err != nil {
-		return nil, err
-	}
-	if field, err := missingField(map[string]any(before), map[string]any(after), "", item); err != nil {
+	if field, err := missingField(map[string]any(before), map[string]any(after), "", p.schema); err != nil {
 		return nil, err
 	} else if field != "" {
 		return nil, fmt.Errorf("item replacement omitted stored field %s; preserve retained metadata", field)
@@ -93,49 +103,35 @@ func Items(kind Type, record Object, path string) ([]Object, error) {
 	return items, err
 }
 
-func ReplaceItem(kind Type, record Object, path, selector string, after Object, remove bool) error {
-	if err := ValidateItemSelector(selector); err != nil {
-		return err
-	}
-	items, err := Items(kind, record, path)
-	if err != nil {
-		return err
-	}
-	index, err := selectedItemIndex(items, path, selector)
-	if err != nil {
-		return err
-	}
+// EditSelectedItem updates the unique match for a validated list and selector.
+// The transform receives a borrowed item and returns its replacement. A nil
+// transform removes the selected item.
+func EditSelectedItem(record Object, path, selector string, transform func(Object) (Object, error)) error {
 	parent, key, err := record.parent(path, false)
 	if err != nil {
 		return err
 	}
-	list, _, err := parent.ArrayField(key)
+	items, _, err := parent.ObjectsField(key)
 	if err != nil {
 		return err
 	}
-	if remove {
-		list = append(list[:index], list[index+1:]...)
-	} else {
-		list[index] = map[string]any(after)
+	index, err := selectedItemIndex(items, path, selector)
+	if err != nil {
+		return err
 	}
-	parent[key] = list
+	list, _ := parent[key].([]any)
+	if transform == nil {
+		parent[key] = slices.Delete(list, index, index+1)
+		return nil
+	}
+	after, err := transform(items[index])
+	if err != nil {
+		return err
+	}
+	list[index] = map[string]any(after)
 	return nil
 }
 
-func SelectItem(kind Type, record Object, path, selector string) (Object, error) {
-	if err := ValidateItemSelector(selector); err != nil {
-		return nil, err
-	}
-	items, err := Items(kind, record, path)
-	if err != nil {
-		return nil, err
-	}
-	index, err := selectedItemIndex(items, path, selector)
-	if err != nil {
-		return nil, err
-	}
-	return Clone(items[index])
-}
 func selectedItemIndex(items []Object, path, selector string) (int, error) {
 	index := -1
 	for i, item := range items {

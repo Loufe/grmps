@@ -204,7 +204,7 @@ func checkItemExample(t *testing.T, target *cobra.Command, words []string, line 
 		t.Errorf("example lists items of no record type: %q", line)
 		return
 	}
-	_, err := resource.ItemPatch(kind, list, nil, sets)
+	_, err := resource.PrepareItemPatch(kind, list, nil, sets)
 	if err == nil && target.Name() == "add-item" {
 		_, err = resource.ItemInsertion(kind, list, nil, sets)
 	}

@@ -3,8 +3,6 @@ package write
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/resource"
@@ -20,104 +18,46 @@ type ItemEdit struct {
 	Remove, DryRun      bool
 }
 
-// Validate checks the edit without contacting the server.
-func (o ItemEdit) Validate() error {
+// Prepare validates the edit and returns the write without contacting the server.
+func (o ItemEdit) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
 	if err := resource.ValidateItemSelector(o.Selector); err != nil {
-		return fault.InvalidInput(err)
+		return nil, err
 	}
-	if _, err := resource.ItemPatch(o.Kind, o.List, o.Input, o.Sets); err != nil {
-		return fault.InvalidInput(err)
+	patch, err := resource.PrepareItemPatch(o.Kind, o.List, o.Input, o.Sets)
+	if err != nil {
+		return nil, fault.InvalidInput(err)
 	}
 	changes := len(o.Input) + len(o.Sets) + len(o.Adds) + len(o.Removes)
 	if o.Remove && changes > 0 {
-		return fault.InvalidInput(errors.New("--delete cannot be combined with item patches or list edits"))
+		return nil, fault.InvalidInput(errors.New("--delete cannot be combined with item patches or list edits"))
 	}
 	if !o.Remove && changes == 0 {
-		return fault.InvalidInput(errors.New("supply --input, --set, --add/--remove or --delete"))
+		return nil, fault.InvalidInput(errors.New("supply --input, --set, --add/--remove or --delete"))
 	}
 	if o.Remove && o.List == "event_ref_list" {
-		return fault.InvalidInput(errors.New("event removal requires events detach or people detach-event to maintain vital indexes"))
+		return nil, fault.InvalidInput(errors.New("event removal requires events detach or people detach-event to maintain vital indexes"))
 	}
-	for _, group := range [][]string{o.Adds, o.Removes} {
-		for _, assignment := range group {
-			path, ref, ok := strings.Cut(assignment, "=")
-			parts := strings.Split(path, ".")
-			_, target := resource.HandleListTarget(parts[len(parts)-1])
-			if !ok || ref == "" || !target {
-				return fault.InvalidInput(fmt.Errorf("item list edit %q must be a note/citation/tag list=ID|HANDLE", assignment))
-			}
-			if _, err := resource.WritableItemPath(o.Kind, o.List, path); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// EditItem applies the edit to the selected item, or previews it with DryRun.
-func (runtime Runtime) EditItem(ctx context.Context, options ItemEdit) (MutationResult, error) {
-	if err := options.Validate(); err != nil {
-		return MutationResult{}, err
-	}
-	patch, err := resource.ItemPatch(options.Kind, options.List, options.Input, options.Sets)
+	handles, err := resource.ParseItemHandleListOperations(o.Kind, o.List, o.Adds, o.Removes)
 	if err != nil {
-		return MutationResult{}, err
+		return nil, err
 	}
-	mutation := MutationInput{Kind: options.Kind, Ref: options.Ref, DryRun: options.DryRun}
-	return runtime.MutatePrepared(ctx, mutation, func(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
-		selected, err := resource.SelectItem(options.Kind, record, options.List, options.Selector)
-		if err != nil {
-			return nil, err
-		}
-		if options.Remove {
-			if err := resource.ReplaceItem(options.Kind, record, options.List, options.Selector, nil, true); err != nil {
-				return nil, err
-			}
-			return record, nil
-		}
-		parts := strings.Split(options.List, ".")
-		target, _ := resource.LinkListTarget(parts[len(parts)-1])
-		if err := resource.ResolveReferences(ctx, lookup, patch, target); err != nil {
-			return nil, err
-		}
-		after, err := resource.ApplyItemPatch(options.Kind, options.List, selected, patch)
-		if err != nil {
-			return nil, err
-		}
-		// Resolve all edits before changing the item; apply the shared handle-list
-		// transformation with item-relative schema validation already complete.
-		adds, removes := map[string][]string{}, map[string][]string{}
-		order := []string{}
-		for i, group := range [][]string{options.Adds, options.Removes} {
-			for _, assignment := range group {
-				path, ref, _ := strings.Cut(assignment, "=")
-				parts := strings.Split(path, ".")
-				kind, _ := resource.HandleListTarget(parts[len(parts)-1])
-				linked, err := lookup.Find(ctx, kind, ref)
+	mutation := MutationInput{Kind: o.Kind, Ref: o.Ref, DryRun: o.DryRun}
+	prepare := func(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
+		var transform func(resource.Object) (resource.Object, error)
+		if !o.Remove {
+			transform = func(before resource.Object) (resource.Object, error) {
+				after, err := patch.Apply(ctx, lookup, before)
 				if err != nil {
 					return nil, err
 				}
-				if _, ok := adds[path]; !ok {
-					order = append(order, path)
-					adds[path] = nil
-				}
-				if i == 0 {
-					adds[path] = append(adds[path], linked.Str("handle"))
-				} else {
-					removes[path] = append(removes[path], linked.Str("handle"))
-				}
+				return after, handles.Apply(ctx, lookup, after)
 			}
 		}
-		for _, path := range order {
-			if err := resource.EditHandleList(after, path, adds[path], removes[path]); err != nil {
-				return nil, err
-			}
-		}
-		if err := resource.ReplaceItem(options.Kind, record, options.List, options.Selector, after, false); err != nil {
-			return nil, err
-		}
-		return record, nil
-	})
+		return record, resource.EditSelectedItem(record, o.List, o.Selector, transform)
+	}
+	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
+		return runtime.MutatePrepared(ctx, mutation, prepare)
+	}, nil
 }
 
 // ItemOrder inserts a new item into a record's List or, with Move, moves the

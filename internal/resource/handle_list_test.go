@@ -34,12 +34,12 @@ func TestHandleListEditsPreserveOrderMetadataAndNoOps(t *testing.T) {
 }
 
 func TestHandleListPathsRequireSupportedSchemaFields(t *testing.T) {
-	op, err := ParseHandleListOperation(People, "primary_name.citation_list=C1")
-	if err != nil || op.Path != "primary_name.citation_list" || op.Ref != "C1" || op.Target != Citations {
-		t.Fatalf("valid nested list rejected: %v, %v", op, err)
+	operations, err := ParseHandleListOperations(People, []string{"primary_name.citation_list=C1"}, nil)
+	if err != nil || len(operations.Entries) != 1 || operations.Entries[0] != (HandleListOperation{Path: "primary_name.citation_list", Ref: "C1", Target: Citations}) {
+		t.Fatalf("valid nested list rejected: %v, %v", operations, err)
 	}
 	for _, assignment := range []string{"citation_list", "citation_list=", "family_list=F1", "parent_family_list=F1", "event_ref_list=E1", "gender=C1", "primary_name.typo_list=C1", "typo.citation_list=C1", "alternate_names.0.citation_list=C1", "primary_name..citation_list=C1"} {
-		if _, err := ParseHandleListOperation(People, assignment); err == nil {
+		if _, err := ParseHandleListOperations(People, []string{assignment}, nil); err == nil {
 			t.Errorf("invalid list operation succeeded: %s", assignment)
 		}
 	}

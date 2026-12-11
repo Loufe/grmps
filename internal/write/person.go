@@ -239,22 +239,22 @@ func (runtime Runtime) EditPerson(ctx context.Context, options PersonEdit) (Muta
 		if len(options.NameCitations)+len(options.RemoveNameCitations) > 0 && person.Obj("primary_name") == nil {
 			return nil, errors.New("person has no primary name object")
 		}
-		var adds, removes []string
+		var citations resource.HandleListOperations
 		for _, item := range []struct {
-			path        string
-			add, remove []string
+			path   string
+			refs   []string
+			remove bool
 		}{
-			{"citation_list", options.Citations, options.RemoveCitations},
-			{"primary_name.citation_list", options.NameCitations, options.RemoveNameCitations},
+			{"citation_list", options.Citations, false},
+			{"primary_name.citation_list", options.NameCitations, false},
+			{"citation_list", options.RemoveCitations, true},
+			{"primary_name.citation_list", options.RemoveNameCitations, true},
 		} {
-			for _, ref := range item.add {
-				adds = append(adds, item.path+"="+ref)
-			}
-			for _, ref := range item.remove {
-				removes = append(removes, item.path+"="+ref)
+			for _, ref := range item.refs {
+				citations.Entries = append(citations.Entries, resource.HandleListOperation{Path: item.path, Target: resource.Citations, Ref: ref, Remove: item.remove})
 			}
 		}
-		if err := resource.ApplyHandleListOperations(ctx, lookup, mutation.Kind, person, adds, removes); err != nil {
+		if err := citations.Apply(ctx, lookup, person); err != nil {
 			return nil, err
 		}
 		return PrepareGenericMutation(ctx, lookup, mutation, person, patch)
