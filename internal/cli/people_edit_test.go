@@ -26,12 +26,20 @@ func TestPeopleEditRunnerUsesSharedMutationsWithoutCobra(t *testing.T) {
 	before := server.Record(resource.People, "p1")
 	runtime := write.NewRuntime(server.Writer(), filepath.Join(t.TempDir(), "write.lock"))
 	options := write.PersonEdit{Generic: write.MutationInput{Ref: "I123456789012", DryRun: true}, Surname: new("Examfard"), Gender: new("other"), RemoveAliases: []string{"Jordan|Examford"}, NameCitations: []string{"C1"}}
-	result, err := runtime.EditPerson(context.Background(), options)
+	run, err := options.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := run(context.Background(), runtime)
 	if err != nil || writetest.Document(t, result.Preview)["dry_run"] != true || len(mutations(server.Requests())) != 0 {
 		t.Fatalf("runner preview failed or wrote: %v, %v", result, err)
 	}
 	options.Generic.DryRun = false
-	result, err = runtime.EditPerson(context.Background(), options)
+	run, err = options.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err = run(context.Background(), runtime)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,12 +48,12 @@ func TestPeopleEditRunnerUsesSharedMutationsWithoutCobra(t *testing.T) {
 		t.Fatalf("runner lost metadata, the retained alias or verified readback: %v", stored)
 	}
 	start := len(server.Requests())
-	if _, err := runtime.EditPerson(context.Background(), options); err != nil || len(mutations(server.Requests()[start:])) != 0 {
+	if _, err := run(context.Background(), runtime); err != nil || len(mutations(server.Requests()[start:])) != 0 {
 		t.Fatalf("repeated runner edit wrote: %v", err)
 	}
 	start = len(server.Requests())
 	options.Gender = new("bad")
-	if _, err := runtime.EditPerson(context.Background(), options); err == nil || len(server.Requests()) != start {
+	if _, err := options.Prepare(); err == nil || len(server.Requests()) != start {
 		t.Fatal("invalid direct runner input contacted the server")
 	}
 }

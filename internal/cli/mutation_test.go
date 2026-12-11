@@ -24,7 +24,11 @@ func TestGenericMutationRunnerPreservesStoredData(t *testing.T) {
 	before := server.Record(resource.People, "p1")
 	runtime := write.NewRuntime(server.Writer(), filepath.Join(t.TempDir(), "write.lock"))
 	options := write.MutationInput{Kind: resource.People, Ref: "I123456789012", Sets: []string{"primary_name.first_name=Maria Anna", "gender=other"}}
-	result, err := runtime.Mutate(context.Background(), options)
+	mutation, err := options.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := runtime.Mutate(context.Background(), mutation)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +41,7 @@ func TestGenericMutationRunnerPreservesStoredData(t *testing.T) {
 		t.Fatalf("wrong mutation or response read back: %v", requests)
 	}
 	start := len(server.Requests())
-	result, err = runtime.Mutate(context.Background(), options)
+	result, err = runtime.Mutate(context.Background(), mutation)
 	if err != nil || len(result.Changes) != 0 || len(mutations(server.Requests()[start:])) != 0 {
 		t.Fatalf("unchanged mutation wrote: %v, %v", result, err)
 	}

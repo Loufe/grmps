@@ -67,14 +67,19 @@ func (h *readyIndices) Pop() any {
 	return last
 }
 
-func orderReconciliationOperations(operations []planmodel.Operation) ([]int, error) {
+type orderedOperation struct {
+	index    int
+	mutation write.PreparedMutation
+}
+
+func orderReconciliationOperations(operations []planmodel.Operation) ([]orderedOperation, error) {
 	if len(operations) == 0 {
 		return nil, fmt.Errorf("operations are empty")
 	}
 	keys := map[string]int{}
 	kinds := make([]resource.Type, len(operations))
 	labels := make([]string, len(operations))
-	patches := make([]resource.Object, len(operations))
+	prepared := make([]orderedOperation, len(operations))
 	for i, op := range operations {
 		kind, ok := resource.Find(op.Type)
 		if !ok {
@@ -95,17 +100,20 @@ func orderReconciliationOperations(operations []planmodel.Operation) ([]int, err
 			keys[op.Key] = i
 			labels[i] += " ($" + op.Key + ")"
 		}
-		patch, err := operationPatch(kind, op)
-		if err != nil {
-			return nil, fmt.Errorf("operation %d: %w", i+1, err)
+		prepared[i].index = i
+		if op.Task == nil && op.Merge == nil && op.Upload == nil {
+			mutation, err := (write.MutationInput{Kind: kind, Ref: op.Ref, Input: op.Input}).PrepareRecord()
+			if err != nil {
+				return nil, fmt.Errorf("operation %d: %w", i+1, err)
+			}
+			prepared[i].mutation = mutation
 		}
-		patches[i] = patch
 	}
 	dependencies := make([][]int, len(operations))
 	previous := map[string]int{}
 	for i, op := range operations {
 		var err error
-		dependencies[i], err = operationDependencies(i, op, patches[i], kinds, keys)
+		dependencies[i], err = prepared[i].dependencies(op, kinds, keys)
 		if err != nil {
 			return nil, err
 		}
@@ -117,11 +125,32 @@ func orderReconciliationOperations(operations []planmodel.Operation) ([]int, err
 			previous[target] = i
 		}
 	}
-	return dependencyOrder(labels, dependencies)
+	order, err := dependencyOrder(labels, dependencies)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]orderedOperation, 0, len(order))
+	for _, i := range order {
+		result = append(result, prepared[i])
+	}
+	return result, nil
 }
 
-// operationDependencies checks and collects references to keyed operations.
-func operationDependencies(i int, op planmodel.Operation, patch resource.Object, kinds []resource.Type, keys map[string]int) ([]int, error) {
+// Uploads have a metadata patch but no generic record creation.
+func (o orderedOperation) visitPatch(op planmodel.Operation, kind resource.Type, visit func(resource.Type, string) error) error {
+	if op.Upload == nil {
+		return o.mutation.VisitPatchReferences(visit)
+	}
+	patch, err := resource.MutationPatch(kind, op.Input, nil, nil)
+	if err != nil {
+		return fmt.Errorf("operation %d: %w", o.index+1, err)
+	}
+	return resource.VisitReferences(patch, resource.Type{}, visit)
+}
+
+// dependencies checks and collects references to keyed operations.
+func (o orderedOperation) dependencies(op planmodel.Operation, kinds []resource.Type, keys map[string]int) ([]int, error) {
+	i := o.index
 	var dependencies []int
 	add := func(kind resource.Type, ref string) error {
 		key, alias := strings.CutPrefix(ref, "$")
@@ -154,7 +183,7 @@ func operationDependencies(i int, op planmodel.Operation, patch resource.Object,
 			return nil, err
 		}
 	}
-	if err := resource.VisitReferences(patch, resource.Type{}, add); err != nil {
+	if err := o.visitPatch(op, kinds[i], add); err != nil {
 		return nil, err
 	}
 	for _, subject := range op.To {

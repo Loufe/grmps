@@ -1,9 +1,11 @@
 package reconcile
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
+	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -11,23 +13,29 @@ import (
 	"github.com/Loufe/grmps/internal/write/merge"
 )
 
-func ValidateOperations(operations []planmodel.Operation) error {
-	if _, err := orderReconciliationOperations(operations); err != nil {
-		return err
+// PrepareOperations validates the operations and orders their record patches
+// without contacting the server. The returned function borrows the operations
+// until planning finishes. Keep them unchanged for that call.
+func PrepareOperations(operations []planmodel.Operation) (func(context.Context, *gramps.Client) (planmodel.Reconciliation, error), error) {
+	order, err := orderReconciliationOperations(operations)
+	if err != nil {
+		return nil, err
 	}
 	for i, op := range operations {
 		if op.Task != nil {
 			if err := op.Task.Validate(); err != nil {
-				return fmt.Errorf("operation %d: %w", i+1, err)
+				return nil, fmt.Errorf("operation %d: %w", i+1, err)
 			}
 		}
 		if op.Upload != nil {
 			if err := (media.UploadOptions{File: op.Upload.File, MIME: op.Upload.MIME, To: op.To}).Validate(); err != nil {
-				return fmt.Errorf("operation %d: %w", i+1, err)
+				return nil, fmt.Errorf("operation %d: %w", i+1, err)
 			}
 		}
 	}
-	return nil
+	return func(ctx context.Context, client *gramps.Client) (planmodel.Reconciliation, error) {
+		return prepare(ctx, client, operations, order)
+	}, nil
 }
 
 // validateOperation checks the supported field combinations before dependency resolution.
@@ -152,19 +160,6 @@ func validateOperationAttachments(i int, op planmodel.Operation, kind resource.T
 		}
 	}
 	return nil
-}
-
-// operationPatch converts an operation's input to the record patch it writes.
-func operationPatch(kind resource.Type, op planmodel.Operation) (resource.Object, error) {
-	switch {
-	case op.Task != nil || op.Merge != nil:
-		return resource.Object{}, nil
-	case op.Upload != nil:
-		return resource.MutationPatch(kind, op.Input, nil, nil)
-	case op.Ref != "" && len(op.Input) == 0:
-		return resource.Object{}, nil
-	}
-	return (write.MutationInput{Kind: kind, Ref: op.Ref, Input: op.Input}).Patch()
 }
 
 // validateFamilyMembers checks that keyed parents and children name person

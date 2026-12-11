@@ -73,11 +73,12 @@ func (a *app) reconcilePrepareCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := reconcile.ValidateOperations(request.Operations); err != nil {
+			prepare, err := reconcile.PrepareOperations(request.Operations)
+			if err != nil {
 				return fault.InvalidInput(err)
 			}
 			return a.runPartial(cmd, a.timeout, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
-				return runReconcilePrepare(ctx, client, request.Operations, options.output, a.limits)
+				return runReconcilePrepare(ctx, client, prepare, options.output, a.limits)
 			})
 		},
 	}
@@ -228,8 +229,8 @@ func (a *app) reconcileRecoverMediaCommand() *cobra.Command {
 }
 
 // runReconcilePrepare returns the new plan's preview, or a preview marked not ready when the plan exceeds its limits; nil means nothing to print.
-func runReconcilePrepare(ctx context.Context, client *gramps.Client, operations []planmodel.Operation, output string, limits planmodel.PlanLimits) (*reconcile.ApplyPreview, error) {
-	plan, err := reconcile.Prepare(ctx, client, operations)
+func runReconcilePrepare(ctx context.Context, client *gramps.Client, prepare func(context.Context, *gramps.Client) (planmodel.Reconciliation, error), output string, limits planmodel.PlanLimits) (*reconcile.ApplyPreview, error) {
+	plan, err := prepare(ctx, client)
 	if err != nil {
 		return nil, err
 	}

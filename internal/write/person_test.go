@@ -13,11 +13,11 @@ func TestPersonCreateAppendsListFlagsToInput(t *testing.T) {
 		"alternate_names": []any{map[string]any{"first_name": "Input"}},
 		"citation_list":   []any{"C2"},
 	}
-	mutation, err := PersonCreate{MutationInput: MutationInput{Input: input}, Surname: new("Paternal"), AlternateNames: []string{"Flag|Name"}, Citations: []string{"C3"}, NameCitations: []string{"C4"}}.Mutation()
+	mutation, err := PersonCreate{MutationInput: MutationInput{Input: input}, Surname: new("Paternal"), AlternateNames: []string{"Flag|Name"}, Citations: []string{"C3"}, NameCitations: []string{"C4"}}.Prepare()
 	if err != nil {
 		t.Fatal(err)
 	}
-	patch := mutation.Input
+	patch := mutation.patch
 	name := patch.Obj("primary_name")
 	surnames := resource.List(name["surname_list"])
 	if len(surnames) != 2 || surnames[1].Str("surname") != "Paternal" || surnames[1]["primary"] != false {

@@ -106,14 +106,14 @@ func (links mediaLinks) steps(handle string) ([]write.Step, error) {
 }
 
 // PlanSaved prepares media metadata, attachments and any saved upload without writing.
-func PlanSaved(ctx context.Context, lookup *resource.Lookup, op planmodel.Operation) (write.MutationPlan, *planmodel.SavedUpload, error) {
+func PlanSaved(ctx context.Context, lookup *resource.Lookup, op planmodel.Operation, recordEdit write.PreparedMutation) (write.MutationPlan, *planmodel.SavedUpload, error) {
 	var mutation write.MutationPlan
 	var upload *planmodel.SavedUpload
 	var err error
 	if op.Upload != nil {
 		mutation, upload, err = planSavedUpload(ctx, lookup, op)
 	} else {
-		mutation, err = write.PlanRecord(ctx, lookup, write.MutationInput{Kind: resource.Media, Ref: op.Ref, Input: op.Input})
+		mutation, err = recordEdit.Plan(ctx, lookup)
 	}
 	if err != nil {
 		return mutation, nil, err

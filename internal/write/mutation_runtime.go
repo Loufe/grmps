@@ -9,12 +9,12 @@ import (
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 )
 
-func (runtime Runtime) Mutate(ctx context.Context, options MutationInput) (MutationResult, error) {
-	plan, err := PlanMutation(ctx, resource.NewLookup(runtime.Client()), options)
+func (runtime Runtime) Mutate(ctx context.Context, mutation PreparedMutation) (MutationResult, error) {
+	plan, err := mutation.Plan(ctx, resource.NewLookup(runtime.Client()))
 	if err != nil {
 		return MutationResult{}, err
 	}
-	return runtime.ApplyMutationPlan(ctx, plan, options.DryRun)
+	return runtime.ApplyMutationPlan(ctx, plan, mutation.dryRun)
 }
 
 // MutatePrepared shares lookup, owned records, previews, no-op detection,

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -104,15 +105,16 @@ func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource
 	return edits.changed(), linked, nil
 }
 
-func PlanEvent(ctx context.Context, lookup *resource.Lookup, options MutationInput, links EventLinks) (MutationPlan, error) {
+// PlanEvent adds event participation to a planned mutation.
+func (m PreparedMutation) PlanEvent(ctx context.Context, lookup *resource.Lookup, links EventLinks) (MutationPlan, error) {
 	if err := links.Validate(); err != nil {
 		return MutationPlan{}, err
 	}
-	return planEvent(ctx, lookup, options, links)
+	return m.planEvent(ctx, lookup, links)
 }
 
-func planEvent(ctx context.Context, lookup *resource.Lookup, options MutationInput, links EventLinks) (MutationPlan, error) {
-	plan, err := PlanRecord(ctx, lookup, options)
+func (m PreparedMutation) planEvent(ctx context.Context, lookup *resource.Lookup, links EventLinks) (MutationPlan, error) {
+	plan, err := m.Plan(ctx, lookup)
 	if err != nil {
 		return MutationPlan{}, err
 	}
@@ -133,24 +135,32 @@ type EventCreate struct {
 	Links EventLinks
 }
 
-// Validate checks the creation's links without contacting the server.
-func (o EventCreate) Validate() error {
+// Prepare validates the creation and its links without contacting the server.
+func (o EventCreate) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
 	if o.Kind != resource.Events || o.Ref != "" {
-		return errors.New("event creation requires event mutation options without a record reference")
+		return nil, fault.InvalidInput(errors.New("event creation requires event mutation options without a record reference"))
 	}
-	return o.Links.Validate()
-}
-
-// CreateEvent creates the event and its links, or previews them with DryRun.
-func (runtime Runtime) CreateEvent(ctx context.Context, options EventCreate) (MutationResult, error) {
-	if err := options.Validate(); err != nil {
-		return MutationResult{}, err
+	if err := o.Links.Validate(); err != nil {
+		return nil, err
 	}
-	plan, err := planEvent(ctx, resource.NewLookup(runtime.Client()), options.MutationInput, options.Links)
+	mutation, err := o.MutationInput.Prepare()
 	if err != nil {
-		return MutationResult{}, err
+		return nil, err
 	}
-	return runtime.ApplyMutationPlan(ctx, plan, options.DryRun)
+	links := slices.Clone(o.Links)
+	for i := range links {
+		links[i].Input, err = resource.Clone(links[i].Input)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
+		plan, err := mutation.planEvent(ctx, resource.NewLookup(runtime.Client()), links)
+		if err != nil {
+			return MutationResult{}, err
+		}
+		return runtime.ApplyMutationPlan(ctx, plan, mutation.dryRun)
+	}, nil
 }
 
 // EventAttach links the existing Event to the people or families in Links,
@@ -174,7 +184,8 @@ func (runtime Runtime) AttachEvent(ctx context.Context, options EventAttach) (Mu
 	if err := options.Validate(); err != nil {
 		return MutationResult{}, err
 	}
-	plan, err := planEvent(ctx, resource.NewLookup(runtime.Client()), MutationInput{Kind: resource.Events, Ref: options.Event}, options.Links)
+	mutation := PreparedMutation{kind: resource.Events, ref: options.Event}
+	plan, err := mutation.planEvent(ctx, resource.NewLookup(runtime.Client()), options.Links)
 	if err != nil {
 		return MutationResult{}, err
 	}
