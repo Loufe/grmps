@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -84,21 +85,25 @@ func (c Comparison) ValidateReview(accept []string) error {
 	return nil
 }
 
-func previousFromPlan(plan planmodel.Reconciliation) (*PreviousImport, error) {
+func previousFromPlan(ctx context.Context, plan planmodel.Reconciliation, server, tree string) (*PreviousImport, *collection.Snapshot, map[string][]planmodel.ImportIdentity, error) {
+	if plan.Server != server || plan.Tree != tree || plan.Provenance == nil || plan.Completed != len(plan.Steps) || plan.FamiliesCompleted != len(plan.Families) || slices.ContainsFunc(plan.Uploads, func(u planmodel.SavedUpload) bool { return !u.Verified }) {
+		return nil, nil, nil, fmt.Errorf("mapping requires a fully applied import plan from this server and tree")
+	}
 	p := plan.Provenance
-	current := p != nil && p.Baseline != nil && p.Baseline.Version == collection.BundleVersion && p.SHA256 == p.Baseline.Origin.SHA256
+	current := p.Baseline != nil && p.Baseline.Version == collection.BundleVersion && p.SHA256 == p.Baseline.Origin.SHA256
 	if current {
 		baselineHash, err := BundleHash(*p.Baseline)
 		if err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		current = p.BaselineSHA256 == baselineHash
 	}
 	if !current {
-		return nil, fmt.Errorf("applied import plan lacks a current source comparison baseline; older compact baselines omitted event-reference metadata; preserve any execution/recovery state and re-extract the retained original to establish a reviewed baseline")
+		return nil, nil, nil, fmt.Errorf("applied import plan lacks a current source comparison baseline; older compact baselines omitted event-reference metadata; preserve any execution/recovery state and re-extract the retained original to establish a reviewed baseline")
 	}
-	if _, err := p.Baseline.Snapshot(); err != nil {
-		return nil, fmt.Errorf("invalid prior source baseline: %w", err)
+	baseline, err := p.Baseline.Snapshot()
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("invalid prior source baseline: %w", err)
 	}
 	stored := map[string]resource.Object{}
 	for _, guard := range plan.Guards {
@@ -111,14 +116,22 @@ func previousFromPlan(plan planmodel.Reconciliation) (*PreviousImport, error) {
 		stored["family/"+family.After.Str("handle")] = family.Stored
 	}
 	previous := &PreviousImport{Bundle: *p.Baseline, BundleSHA256: p.BaselineSHA256, Targets: []PreviousTarget{}}
-	for _, mapping := range plan.ImportIdentities() {
+	identities := plan.ImportIdentities()
+	for _, mapping := range identities {
 		snapshot := stored[string(mapping.Kind)+"/"+mapping.Handle]
 		if snapshot == nil {
-			return nil, fmt.Errorf("prior import has no verified target snapshot for %s (%s %s); inspect the applied plan before comparing", mapping.Source, mapping.Kind, mapping.Handle)
+			return nil, nil, nil, fmt.Errorf("prior import has no verified target snapshot for %s (%s %s); inspect the applied plan before comparing", mapping.Source, mapping.Kind, mapping.Handle)
 		}
 		previous.Targets = append(previous.Targets, PreviousTarget{Source: mapping.Source, Kind: mapping.Kind, Handle: mapping.Handle, Snapshot: snapshot})
 	}
-	return previous, nil
+	if err := previous.validateSelection(); err != nil {
+		return nil, nil, nil, err
+	}
+	mappings, err := priorIdentities(ctx, baseline, identities)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return previous, baseline, mappings, nil
 }
 
 // ComparisonBaseline retains interpreted content and ownership, not unused
@@ -242,10 +255,22 @@ func (previous PreviousImport) comparisonSnapshot() (*collection.Snapshot, error
 	if err != nil {
 		return nil, err
 	}
-	if previous.BundleSHA256 != previousHash || len(previous.Bundle.Selected) == 0 {
-		return nil, fmt.Errorf("invalid source comparison baseline; regenerate the mapping from its fully applied import plan")
+	if previous.BundleSHA256 != previousHash {
+		return nil, errInvalidComparisonBaseline
+	}
+	if err := previous.validateSelection(); err != nil {
+		return nil, err
 	}
 	return previous.Bundle.Snapshot()
+}
+
+var errInvalidComparisonBaseline = errors.New("invalid source comparison baseline; regenerate the mapping from its fully applied import plan")
+
+func (previous PreviousImport) validateSelection() error {
+	if len(previous.Bundle.Selected) == 0 {
+		return errInvalidComparisonBaseline
+	}
+	return nil
 }
 
 func newSourceComparison(old, current *collection.Snapshot, previousTargets []PreviousTarget, matches []Match) (*sourceComparison, error) {

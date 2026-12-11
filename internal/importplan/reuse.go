@@ -60,14 +60,7 @@ func (p *planner) retainMediaReference(link collection.Link) bool {
 // proposeReuse turns structural comparison suggestions into concrete, guarded
 // mapping choices. It never changes actions or approves identity. Binary equality
 // only qualifies a media proposal already supported by comparison ownership.
-func proposeReuse(ctx context.Context, client *gramps.Client, current *collection.Snapshot, mapping *Mapping) error {
-	if mapping.Previous == nil || mapping.Comparison == nil {
-		return nil
-	}
-	old, err := mapping.Previous.Bundle.Snapshot()
-	if err != nil {
-		return err
-	}
+func proposeReuse(ctx context.Context, client *gramps.Client, old, current *collection.Snapshot, mapping *Mapping) error {
 	targets := map[string]PreviousTarget{}
 	for _, target := range mapping.Previous.Targets {
 		targets[target.Source] = target
