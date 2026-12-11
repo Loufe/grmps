@@ -12,9 +12,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Loufe/grmps/internal/audit"
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/review"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 )
 
@@ -120,7 +120,7 @@ func TestPeopleReviewCountsCitationsByWhatTheySupport(t *testing.T) {
 	}
 }
 
-func TestPeopleReviewSelectionFilesOrderAndSummaryAcceptance(t *testing.T) {
+func TestPeopleReviewSelectionFilesOrderAndSummary(t *testing.T) {
 	t.Parallel()
 	fake, base := auditServer(t, false)
 	reviewSeed(t, fake)
@@ -136,39 +136,18 @@ func TestPeopleReviewSelectionFilesOrderAndSummaryAcceptance(t *testing.T) {
 	if len(profiles) != 3 || profiles[0].Str("gramps_id") != "I2" || profiles[1].Str("gramps_id") != "I1" || profiles[2].Str("gramps_id") != "I2" || resource.List(profiles[0].Obj("tasks")["records"])[0].Str("gramps_id") != "T2" {
 		t.Fatal("selection order or per-person task attribution lost", profiles)
 	}
-	run, err := resource.Encode(profiles[1].Obj("findings"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	findings, err := audit.DecodeRunFindings(run)
-	if err != nil {
-		t.Fatal(err)
-	}
-	accepted, _, err := audit.AcceptAuditFindings(audit.AuditAcceptance{}, audit.RecheckResult{Findings: findings[:1]}, "Reviewed qualified claim")
-	if err != nil {
-		t.Fatal(err)
-	}
-	data, err := accepted.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(t.TempDir(), "accepted.json")
-	if err := os.WriteFile(file, data, 0600); err != nil {
-		t.Fatal(err)
-	}
-	out, _, err = execute(t, "", append(base, "people", "review", "I1", "I2", "--limit", "1", "--summary", "--accepted", file)...)
+	out, _, err = execute(t, "", append(base, "people", "review", "I1", "I2", "--limit", "1", "--summary")...)
 	if err != nil {
 		t.Fatal(out, err)
 	}
 	result := decodeReview(t, out)
 	profile := resource.List(result["records"])[0]
 	summary := profile.Obj("findings")
-	if result.Str("count") != "1" || result.Str("total") != "2" || result["complete"] != false || result["scope_complete"] != true || summary["records"] != nil || summary.Obj("acceptance").Str("accepted") != "1" || profile["events"] == nil || summary.Str("total") == "" {
-		t.Fatal("summary, acceptance or selection completeness lost", result)
+	if result.Str("count") != "1" || result.Str("total") != "2" || result["complete"] != false || result["scope_complete"] != true || summary["records"] != nil || profile["events"] == nil || summary.Str("total") != profiles[1].Obj("findings").Str("total") {
+		t.Fatal("summary or selection completeness lost", result)
 	}
-	after, err := os.ReadFile(file)
-	if err != nil || string(after) != string(data) || len(mutations(fake.Requests())) != 0 {
-		t.Fatal("review changed accepted dispositions or tree", err)
+	if len(mutations(fake.Requests())) != 0 {
+		t.Fatal("review changed tree")
 	}
 }
 
@@ -178,7 +157,7 @@ func TestRunPeopleReviewCancellationAndChangingBoundary(t *testing.T) {
 		fake := grampsfake.New(t)
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		value, err := runPeopleReview(ctx, fake.Client(), peopleReviewOptions{refs: []string{"I1"}})
+		value, err := review.People(ctx, fake.Client(), review.PeopleOptions{Refs: []string{"I1"}})
 		if !errors.Is(err, context.Canceled) || value.Records != nil || len(fake.Requests()) != 0 {
 			t.Fatal("cancelled review performed reads or returned a report", value, err)
 		}
@@ -223,7 +202,6 @@ func TestPeopleReviewInvalidOrMissingSelectionReturnsNoPartialReport(t *testing.
 	}{
 		{[]string{"I1", "--limit", "-1"}, "--limit"}, {[]string{"handle:"}, ""},
 		{[]string{"I1", "--audit=false", "--summary"}, "--summary requires --audit=true"},
-		{[]string{"I1", "--audit=false", "--accepted", "unread-file.json"}, "--accepted requires --audit=true"},
 	} {
 		before := len(fake.Requests())
 		out, _, err := execute(t, "", append(append(slices.Clone(base), "people", "review"), tc.args...)...)

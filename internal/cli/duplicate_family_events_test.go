@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -92,33 +91,6 @@ func TestRepeatedFamilyEventLinkInDirectEditsAndSavedPlans(t *testing.T) {
 	}
 	if strings.Contains(string(storedPlan), resource.FamilyEventLinkRepeated) {
 		t.Fatal("the plan stored the advisory warning")
-	}
-}
-
-func TestRepeatedFamilyEventAuditCannotBeHiddenByAcceptance(t *testing.T) {
-	server, base := findingServer(t)
-	server.SeedJSON(t, "events", `{"handle":"e1","gramps_id":"E1","type":"Marriage"}`)
-	server.SeedJSON(t, "families", `{"handle":"f1","gramps_id":"F1","event_ref_list":[{"ref":"e1","role":"Primary"},{"ref":"e1","role":"Family"}]}`)
-	scope := []string{"--subject", "family:F1", "--rule", resource.FamilyEventLinkRepeated}
-	run := append([]string{"audit", "run"}, scope...)
-	findings := resource.List(familyEventCommand(t, base, "", run...)["records"])
-	if len(findings) != 1 {
-		t.Fatal(findings)
-	}
-	file := filepath.Join(t.TempDir(), "accepted.json")
-	ref := resource.List(findings[0]["records"])[0]
-	review := fmt.Sprintf(`{"accepted":[{"id":%q,"rule":%q,"reason":"Still shown","records":[{"type":"family","handle":"f1","record_hash":%q}]}]}`,
-		findings[0].Str("id"), resource.FamilyEventLinkRepeated, ref.Str("record_hash"))
-	if err := os.WriteFile(file, []byte(review), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	out := familyEventCommand(t, base, "", append(run, "--accepted", file)...)
-	if out.Str("total") != "1" || out.Obj("acceptance").Str("accepted") != "0" {
-		t.Fatal(out)
-	}
-	accept := append([]string{"audit", "accept", findings[0].Str("id"), "--file", file, "--reason", "Still shown"}, scope...)
-	if _, _, err := execute(t, "", append(slices.Clone(base), accept...)...); err == nil || !strings.Contains(err.Error(), "stay visible") {
-		t.Fatal(err)
 	}
 }
 

@@ -14,11 +14,10 @@ import (
 
 // PeopleOptions selects profiles without expanding one person's audit scope into another's.
 type PeopleOptions struct {
-	Refs     []string
-	Audit    bool
-	Summary  bool
-	Limit    int
-	Accepted *audit.AuditAcceptance
+	Refs    []string
+	Audit   bool
+	Summary bool
+	Limit   int
 	// NativeDates adds each event's stored Gramps date as date_native.
 	NativeDates bool
 }
@@ -29,9 +28,6 @@ func (o PeopleOptions) Validate() error {
 	}
 	if !o.Audit && o.Summary {
 		return fault.InvalidInput(errors.New("--summary requires --audit=true"))
-	}
-	if !o.Audit && o.Accepted != nil {
-		return fault.InvalidInput(errors.New("--accepted requires --audit=true"))
 	}
 	subjects := make([]string, len(o.Refs))
 	for i, ref := range o.Refs {
@@ -52,7 +48,7 @@ func People(ctx context.Context, client *gramps.Client, options PeopleOptions) (
 	if err := options.Validate(); err != nil {
 		return PeopleResult{}, err
 	}
-	auditOptions := audit.AuditOptions{Summary: options.Summary, Accepted: options.Accepted}
+	auditOptions := audit.AuditOptions{Summary: options.Summary}
 	boundary, err := resource.TransactionBoundary(ctx, client)
 	if err != nil {
 		return PeopleResult{}, err

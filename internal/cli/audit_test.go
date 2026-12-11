@@ -50,6 +50,12 @@ func TestAuditRulesAndInvalidSelectionsAreOffline(t *testing.T) {
 		{"audit", "run", "--subject", "place:P1"},
 		{"audit", "run", "--all", "--rule", "unknown"},
 		{"audit", "run", "--all", "--limit", "-1"},
+		{"audit", "accept", "sha256:example"},
+		{"audit", "run", "--all", "--accepted", "obsolete.json"},
+		{"audit", "run", "--all", "--show-accepted"},
+		{"audit", "plan-import-dates", "--all", "--accepted", "obsolete.json"},
+		{"audit", "plan-locators", "--all", "--output", "unused.json", "--accepted", "obsolete.json"},
+		{"people", "review", "I1", "--accepted", "obsolete.json"},
 	} {
 		if _, _, err := execute(t, "", args...); err == nil || strings.Contains(err.Error(), "login session") {
 			t.Fatal("selection was not rejected before authentication", args, err)
@@ -312,7 +318,7 @@ func TestAuditRefusesChangingTreeAndUnreadableEvidence(t *testing.T) {
 	})
 }
 
-func TestAuditSummaryAcceptanceAndTaskDescriptions(t *testing.T) {
+func TestAuditSummaryAndTaskDescriptions(t *testing.T) {
 	t.Parallel()
 	fake, base := auditServer(t, false)
 	fake.SeedJSON(t, "tags", `{"handle":"todo","name":"ToDo"}`)
@@ -344,35 +350,6 @@ func TestAuditSummaryAcceptanceAndTaskDescriptions(t *testing.T) {
 	tasks := resource.List(finding.Obj("details")["task_description_for"])
 	if len(tasks) != 1 || tasks[0].Str("gramps_id") != "S9" || tasks[0].Str("status") != "Done" {
 		t.Fatal("task description not identified", out)
-	}
-	file := filepath.Join(t.TempDir(), "accepted.json")
-	if out, _, err := execute(t, "", append(base, "audit", "accept", "--file", file, "--reason", "Closed task summary", "--subject", "person:I1", "sha256:"+strings.Repeat("a", 64))...); err == nil {
-		t.Fatal("accepted a finding absent from the scope", out)
-	}
-	out, _, err = execute(t, "", append(base, "audit", "accept", "--file", file, "--reason", "Closed task summary", "--subject", "person:I1", "--rule", "note-html-entities", finding.Str("id"))...)
-	if err != nil || decode(out).Str("entries") != "1" {
-		t.Fatal(out, err)
-	}
-	out, _, err = execute(t, "", append(base, "audit", "run", "--subject", "person:I1", "--rule", "event-uncited", "--accepted", file)...)
-	if err != nil {
-		t.Fatal(out, err)
-	}
-	if result := decode(out); result.Str("total") != "1" || result.Obj("acceptance").Str("accepted") != "0" || strings.Contains(out, finding.Str("id")) {
-		t.Fatal("audit counted an acceptance for an unselected rule", out)
-	}
-	out, _, err = execute(t, "", append(base, "audit", "run", "--all", "--rule", "event-uncited", "--accepted", file)...)
-	if err != nil || len(resource.List(decode(out).Obj("acceptance")["stale"])) != 0 {
-		t.Fatal("whole-tree audit marked the unselected rule's acceptance stale", out, err)
-	}
-	out, _, err = execute(t, "", append(base, "audit", "run", "--subject", "person:I1", "--accepted", file)...)
-	if err != nil {
-		t.Fatal(out, err)
-	}
-	if result := decode(out); result.Str("total") != "3" || result.Obj("acceptance").Str("accepted") != "1" || strings.Contains(out, finding.Str("id")) {
-		t.Fatal("audit did not hide the accepted finding", out)
-	}
-	if _, _, err := execute(t, "", append(base, "audit", "run", "--subject", "person:I1", "--show-accepted")...); err == nil {
-		t.Fatal("--show-accepted without --accepted was allowed")
 	}
 }
 

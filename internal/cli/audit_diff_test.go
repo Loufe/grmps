@@ -16,9 +16,9 @@ import (
 func TestAuditDiffComparesFindingsOffline(t *testing.T) {
 	cleanEnvironment(t)
 	ref := resource.RecordRef{Type: "citation", Handle: "example-handle", GrampsID: "C1"}
-	finding := func(id string, rule audit.RuleID, value string, acceptance *audit.FindingAcceptance) audit.AuditFinding {
+	finding := func(id string, rule audit.RuleID, value string) audit.AuditFinding {
 		return audit.AuditFinding{
-			ID: id, Rule: rule, Details: resource.Object{"value": value}, Acceptance: acceptance,
+			ID: id, Rule: rule, Details: resource.Object{"value": value},
 			Records: []audit.FindingRecord{{RecordLabel: audit.RecordLabel{RecordRef: ref}}},
 		}
 	}
@@ -26,10 +26,10 @@ func TestAuditDiffComparesFindingsOffline(t *testing.T) {
 		Transaction: "1", Tree: resource.Object{"id": "example-tree"},
 		Scope:         audit.ReportScope{Complete: true, Roots: []audit.RecordLabel{{RecordRef: ref, Label: "Previous label"}}},
 		ScopeComplete: true, Complete: true, Count: 2, Total: 2,
-		Rules: []string{"citation-locator-empty", "citation-duplicate", "note-type-variant"}, Acceptance: &audit.AcceptanceSummary{AcceptedShown: true},
+		Rules: []string{"citation-locator-empty", "citation-duplicate", "note-type-variant"},
 		Records: []audit.AuditFinding{
-			finding("blank", "citation-locator-empty", "missing", nil),
-			finding("changed", "note-type-variant", "old evidence", &audit.FindingAcceptance{Status: "accepted", Reason: "Reviewed source"}),
+			finding("blank", "citation-locator-empty", "missing"),
+			finding("changed", "note-type-variant", "old evidence"),
 		},
 	}
 	after := before
@@ -37,8 +37,8 @@ func TestAuditDiffComparesFindingsOffline(t *testing.T) {
 	after.Scope.Roots = []audit.RecordLabel{{RecordRef: ref, Label: "Current label"}}
 	after.Rules = []string{"citation-duplicate", "note-type-variant", "citation-locator-empty"}
 	after.Records = []audit.AuditFinding{
-		finding("changed", "note-type-variant", "new evidence", &audit.FindingAcceptance{Status: "reopened", Reason: "Reviewed source"}),
-		finding("new", "citation-duplicate", "found", nil),
+		finding("changed", "note-type-variant", "new evidence"),
+		finding("new", "citation-duplicate", "found"),
 	}
 	before.Records[1].Records = []audit.FindingRecord{}
 	after.Records[0].Records = []audit.FindingRecord{}
@@ -53,8 +53,23 @@ func TestAuditDiffComparesFindingsOffline(t *testing.T) {
 		t.Fatal(out, err)
 	}
 	if result.Rules["citation-duplicate"] != (audit.RuleDelta{Appeared: 1}) || result.Rules["citation-locator-empty"] != (audit.RuleDelta{Disappeared: 1}) ||
-		result.Rules["note-type-variant"] != (audit.RuleDelta{Changed: 1}) || !reflect.DeepEqual(result.Findings[2].Fields, []string{"details", "acceptance"}) {
+		result.Rules["note-type-variant"] != (audit.RuleDelta{Changed: 1}) || !reflect.DeepEqual(result.Findings[2].Fields, []string{"details"}) {
 		t.Fatal(result)
+	}
+	legacy, err := resource.ObjectOf(after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy["acceptance"] = resource.Object{"accepted": 1}
+	data, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(newPath, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := execute(t, "", args...); err == nil || !strings.Contains(err.Error(), "acceptance") {
+		t.Fatal("report that filtered findings was accepted", err)
 	}
 	after.Records = []audit.AuditFinding{}
 	after.Count, after.Total = 0, 0

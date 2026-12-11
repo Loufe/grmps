@@ -1,4 +1,4 @@
-// Package audit inspects evidence quality and retains content-bound review dispositions.
+// Package audit inspects evidence quality.
 package audit
 
 import (
@@ -26,16 +26,9 @@ type AuditOptions struct {
 	Limit    int
 	// Summary omits individual findings while retaining counts and coverage.
 	Summary bool
-	// Accepted hides reviewed findings whose recorded content is unchanged.
-	Accepted *AuditAcceptance
-	// ShowAccepted returns accepted findings, marked with their review.
-	ShowAccepted bool
 }
 
 func (o AuditOptions) Validate() error {
-	if o.ShowAccepted && o.Accepted == nil {
-		return fault.InvalidInput(fmt.Errorf("--show-accepted requires --accepted FILE"))
-	}
 	if o.All == (len(o.Subjects)+len(o.Sources) > 0) {
 		return fault.InvalidInput(fmt.Errorf("choose --all or one or more --subject/--source scopes"))
 	}
@@ -190,11 +183,10 @@ type RecheckResult struct {
 	Transaction string
 }
 
-// Recheck audits scope afresh, without acceptance filtering, truncation or
-// summary, and looks up the findings named by ids. Request order is kept
+// Recheck audits scope afresh, without truncation or summary, and looks up the findings named by ids. Request order is kept
 // because callers persist it.
 func (r *Reader) Recheck(ctx context.Context, scope AuditOptions, ids []string) (RecheckResult, error) {
-	scope.Limit, scope.Summary, scope.Accepted, scope.ShowAccepted = 0, false, nil, false
+	scope.Limit, scope.Summary = 0, false
 	result, findings, _, err := r.evidence(ctx, scope)
 	if err != nil {
 		return RecheckResult{}, err
@@ -338,9 +330,11 @@ func (d *auditData) readImportDateOwners(ctx context.Context, lookup *resource.L
 		return err
 	}
 	missing := []resource.Reference{}
+	seen := map[resource.Reference]bool{}
 	for _, key := range slices.Sorted(maps.Keys(incoming)) {
 		for _, owner := range incoming[key] {
-			if d.get(owner.Type, owner.Handle) == nil {
+			if !seen[owner] && d.get(owner.Type, owner.Handle) == nil {
+				seen[owner] = true
 				missing = append(missing, owner)
 			}
 		}

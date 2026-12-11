@@ -16,7 +16,7 @@ func (a *app) auditDiffCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "diff --before REPORT --after REPORT",
 		Short:   "Compare findings from two saved audit runs",
-		Long:    "Compare complete audit run JSON reports from the same tree, scope, rules and acceptance display mode. List findings that appeared, disappeared, or changed in their details or recorded review. Include accepted findings in both reports to compare review changes alongside evidence changes. A hidden acceptance can remove a finding from the report. This comparison reads local files and needs no Gramps connection.",
+		Long:    "Compare complete audit run JSON reports from the same tree, scope and rules. List findings that appeared, disappeared or changed in their details. This comparison reads local files and needs no Gramps connection.",
 		Example: "  grmps audit diff --before earlier.json --after later.json",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -47,7 +47,7 @@ func readAuditReport(ctx context.Context, path string) (audit.Report, error) {
 	if err != nil {
 		return report, err
 	}
-	if err := jsoninput.Decode(data, &report); err != nil {
+	if err := jsoninput.DecodeStrict(data, &report); err != nil {
 		return report, fault.InvalidInput(fmt.Errorf("audit report %s: %w", path, err))
 	}
 	return report, nil

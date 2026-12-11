@@ -11,7 +11,7 @@ import (
 )
 
 func (a *app) auditPlanImportDatesCommand() *cobra.Command {
-	options := auditRunOptions{}
+	options := audit.AuditOptions{}
 	cmd := &cobra.Command{
 		Use:         "plan-import-dates",
 		Short:       "Plan bounded batches of redundant import-date notes",
@@ -20,16 +20,15 @@ func (a *app) auditPlanImportDatesCommand() *cobra.Command {
 		Annotations: map[string]string{"limits": "true"},
 		Args:        cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := options.expand(cmd); err != nil {
+			if err := readAuditScope(cmd, &options); err != nil {
 				return err
 			}
 			limit := a.limits.Tighten(planmodel.PlanLimits{MaxRecordChanges: audit.MaxImportDateBatchChanges}).MaxRecordChanges
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
-				return audit.NewReader(client).PlanImportDates(ctx, options.AuditOptions, limit)
+				return audit.NewReader(client).PlanImportDates(ctx, options, limit)
 			})
 		},
 	}
-	auditSelectionFlags(cmd, &options.AuditOptions)
-	fileFlag(cmd, &options.AcceptedFile, "accepted", "Hide findings recorded in this audit accept file while their records are unchanged")
+	auditSelectionFlags(cmd, &options)
 	return cmd
 }

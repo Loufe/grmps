@@ -150,20 +150,19 @@ func TestAuditMediaMetadataScopeExcludesImplicitSourceImagesAndKeepsContextHashe
 	if len(refs) != 4 || strings.Contains(string(mustEncode(t, refs)), `"handle":"other"`) {
 		t.Fatal("exact media/citation/note/source context hashes missing or unrelated image borrowed", findings)
 	}
-	accepted, _, err := AcceptAuditFindings(AuditAcceptance{}, auditRecheck(t, d, options, findings[0].Str("id")), "Provenance remains unknown")
-	if err != nil {
-		t.Fatal(err)
-	}
+
+	before := typed.Records[0]
 	noteText := d.get(resource.Notes, "n").Obj("text")
-	noteText["string"] = noteText.Str("string") + "; import identifier corrected"
-	options.Accepted = &accepted
-	typedReopened, _, err := d.report(options)
-	if err != nil {
-		t.Fatal(err)
+	noteText["string"] = noteText.Str("string") + " (corrected)"
+	rechecked, _, err := d.report(options)
+	if err != nil || len(rechecked.Records) != 1 || rechecked.Records[0].ID != before.ID {
+		t.Fatal("editing context should preserve the evidence finding", rechecked, err)
 	}
-	reopened, _ := resource.ObjectOf(typedReopened)
-	if reopened.Obj("acceptance").Str("reopened") != "1" {
-		t.Fatal("changed context did not reopen accepted candidate", reopened)
+	for i, ref := range before.Records {
+		changed := rechecked.Records[0].Records[i].RecordHash != ref.RecordHash
+		if changed != (ref.Type == "note" && ref.Handle == "n") {
+			t.Fatal("content hash did not track the edited context record", ref, rechecked.Records[0].Records[i])
+		}
 	}
 }
 

@@ -148,66 +148,6 @@ func TestAuditTranscriptionAcceptsInspectionDeclarations(t *testing.T) {
 	}
 }
 
-func TestAuditAcceptanceHidesUnchangedAndReopensEditedFindings(t *testing.T) {
-	d := newAuditData()
-	auditSeed(t, d, resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Birth","citation_list":[]}`)
-	auditSeed(t, d, resource.Events, `{"handle":"e2","gramps_id":"E2","type":"Death","citation_list":[]}`)
-	result := auditReport(t, d, "event-uncited")
-	ids := []string{}
-	for _, finding := range resource.List(result["records"]) {
-		ids = append(ids, finding.Str("id"))
-	}
-	options := AuditOptions{All: true, Rules: []string{"event-uncited"}}
-	file, summary, err := AcceptAuditFindings(AuditAcceptance{}, auditRecheck(t, d, options, ids[0]), "Deliberately retained claim")
-	if err != nil || len(file.Accepted) != 1 || len(summary.Added) != 1 {
-		t.Fatal(file, summary, err)
-	}
-	if _, _, err := AcceptAuditFindings(file, auditRecheck(t, d, options, "sha256:"+strings.Repeat("0", 64)), "x"); err == nil {
-		t.Fatal("accepted a finding absent from the fresh result")
-	}
-	if _, _, err := AcceptAuditFindings(file, auditRecheck(t, d, options, ids[0]), " "); err == nil {
-		t.Fatal("accepted without a reason")
-	}
-	data, err := file.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	parsed, err := ParseAuditAcceptance(data)
-	if err != nil || len(parsed.Accepted) != 1 || parsed.Accepted[0].Records[0].RecordHash == "" {
-		t.Fatal(string(data), err)
-	}
-	report := func(show bool) resource.Object {
-		typed, _, err := d.report(AuditOptions{All: true, Rules: []string{"event-uncited"}, Accepted: &parsed, ShowAccepted: show})
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, err := resource.ObjectOf(typed)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return out
-	}
-	hidden := report(false)
-	if hidden.Str("total") != "1" || hidden.Obj("acceptance").Str("accepted") != "1" || hidden.Obj("acceptance").Obj("accepted_rule_counts").Str("event-uncited") != "1" {
-		t.Fatal(hidden)
-	}
-	shown := report(true)
-	if shown.Str("total") != "2" || !strings.Contains(string(mustEncode(t, shown)), `"status":"accepted"`) {
-		t.Fatal(shown)
-	}
-	acceptedHandle := parsed.Accepted[0].Records[0].Handle
-	d.get(resource.Events, acceptedHandle)["description"] = "edited"
-	reopened := report(false)
-	if reopened.Str("total") != "2" || reopened.Obj("acceptance").Str("reopened") != "1" || !strings.Contains(string(mustEncode(t, reopened)), `"status":"reopened"`) {
-		t.Fatal("an edited record stayed accepted", reopened)
-	}
-	for _, bad := range []string{`{"accepted":[{"id":"x","rule":"r","records":[],"reason":"y"}]}`, `{"accepted":[],"extra":1}`, `{"accepted":[{"id":"` + ids[0] + `","rule":"r","records":[],"reason":""}]}`} {
-		if _, err := ParseAuditAcceptance([]byte(bad)); err == nil {
-			t.Fatal("accepted invalid file", bad)
-		}
-	}
-}
-
 func mustEncode(t *testing.T, value any) []byte {
 	t.Helper()
 	data, err := resource.Encode(value)

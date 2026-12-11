@@ -132,7 +132,7 @@ grmps audit run --source S0011 --rule citation-locator-generic
 grmps audit run --all --summary
 ```
 
-To compare findings offline, save a complete JSON report before and after the work. Keep the tree, scope, rules and acceptance display the same in both runs.
+To compare findings offline, save a complete JSON report before and after the work. Keep the tree, scope and rules the same in both runs.
 
 ```sh
 grmps audit run --subject person:I0030 --format json --save before.json

@@ -26,6 +26,8 @@ func seedPersonConsolidation(t *testing.T, fake *grampsfake.Server) {
 }
 
 const personConsolidation = `{"operations":[
+	{"type":"person","key":"kept","ref":"I1"},
+	{"type":"person","key":"removed","ref":"I2"},
 	{"type":"event","ref":"E1","transfer":{"from":"person:I2","to":"person:I1","primary":"birth","clear_primary":true}},
 	{"type":"person","merge":{"survivor":"I1","other":"I2"%s}}
 ]}`
@@ -39,8 +41,7 @@ func TestReconciliationTransfersEventReferenceThenMergesPerson(t *testing.T) {
 	if _, _, err := execute(t, fmt.Sprintf(personConsolidation, ""), append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...); err == nil || !strings.Contains(err.Error(), "--accept-discard future") {
 		t.Fatal("unreviewed discard was accepted", err)
 	}
-	withKeys := strings.Replace(personConsolidation, `"operations":[`, `"operations":[{"type":"person","key":"kept","ref":"I1"},{"type":"person","key":"removed","ref":"I2"},`, 1)
-	out, _, err := execute(t, fmt.Sprintf(withKeys, `,"accept_discard":["future"]`), append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...)
+	out, _, err := execute(t, fmt.Sprintf(personConsolidation, `,"accept_discard":["future"]`), append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...)
 	if err != nil || !strings.Contains(out, `"merge":1,"type":"person","survivor":"I1","survivor_handle":"p1","other":"I2","other_handle":"p2","accepted_discards":["future"]`) || !strings.Contains(out, `"record_changes":5`) {
 		t.Fatal("merge review missing from preview", out, err)
 	}

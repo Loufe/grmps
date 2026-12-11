@@ -161,12 +161,14 @@ func Status(plan planmodel.Reconciliation) SavedStatus {
 		status.NextRecord = &NextRecord{Step: plan.Completed + 1, Type: step.Type.Singular, Handle: step.After.Str("handle")}
 	}
 	if status.Complete {
-		status.Results = maps.Clone(plan.Results)
-		for key, target := range status.Results {
-			if slices.ContainsFunc(plan.Merges, func(merge planmodel.SavedMerge) bool {
-				return target.Type == merge.Type.Singular && target.Handle == merge.Other
-			}) {
-				delete(status.Results, key)
+		removed := make(map[string]bool, len(plan.Merges))
+		for _, merge := range plan.Merges {
+			removed[merge.Type.Singular+"/"+merge.Other] = true
+		}
+		status.Results = make(map[string]planmodel.ResultReference, len(plan.Results))
+		for key, result := range plan.Results {
+			if !removed[result.Type+"/"+result.Handle] {
+				status.Results[key] = result
 			}
 		}
 	}

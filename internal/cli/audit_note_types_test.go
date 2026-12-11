@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -9,36 +8,33 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func TestAuditAcceptedNoteTypeVariantsReturnWhenTheirSpellingsChange(t *testing.T) {
+func TestAuditNoteTypeVariantIdentityTracksSpellings(t *testing.T) {
 	t.Parallel()
 	fake, base := auditServer(t, false)
 	fake.SeedJSON(t, "notes", `{"handle":"n1","gramps_id":"N1","type":"Source text","text":{"string":"Register entry","tags":[]}}`)
 	fake.SeedJSON(t, "notes", `{"handle":"n2","gramps_id":"N2","type":"source text","text":{"string":"Census row","tags":[]}}`)
-	file := filepath.Join(t.TempDir(), "accepted.json")
-	run := func(args ...string) resource.Object {
+	run := func() []resource.Object {
 		t.Helper()
-		out, _, err := execute(t, "", append(append(slices.Clone(base), args...), "--all", "--rule", "note-type-variant")...)
+		out, _, err := execute(t, "", append(slices.Clone(base), "audit", "run", "--all", "--rule", "note-type-variant")...)
 		var result resource.Object
 		if err != nil || jsoninput.Decode([]byte(out), &result) != nil {
 			t.Fatal(out, err)
 		}
-		return result
+		return resource.List(result["records"])
 	}
-	findings := resource.List(run("audit", "run")["records"])
+	findings := run()
 	if len(findings) != 1 {
 		t.Fatal("variant spellings not reported", findings)
 	}
 	id := findings[0].Str("id")
-	run("audit", "accept", "--file", file, "--reason", "Spellings reviewed", id)
 	fake.SeedJSON(t, "notes", `{"handle":"n3","gramps_id":"N3","type":"Source text","text":{"string":"Parish entry","tags":[]}}`)
-	if result := run("audit", "run", "--accepted", file); result.Str("total") != "0" || result.Obj("acceptance").Str("accepted") != "1" {
-		t.Fatal("another note of a reviewed spelling reopened the finding", result)
+	if result := run(); len(result) != 1 || result[0].Str("id") != id {
+		t.Fatal("another note of the same spelling changed the finding's identity", result)
 	}
 	fake.SeedJSON(t, "notes", `{"handle":"n4","gramps_id":"N4","type":"Source  Text","text":{"string":"Burial entry","tags":[]}}`)
-	result := run("audit", "run", "--accepted", file)
-	stale := resource.List(result.Obj("acceptance")["stale"])
-	if result.Str("total") != "1" || result.Obj("acceptance").Str("accepted") != "0" || len(stale) != 1 || stale[0].Str("id") != id {
-		t.Fatal("a new spelling stayed accepted", result)
+
+	if result := run(); len(result) != 1 || result[0].Str("id") == id {
+		t.Fatal("a new spelling did not change the finding's identity", result)
 	}
 }
 

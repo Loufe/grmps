@@ -47,7 +47,7 @@ func (r auditLocatorPlanResult) RenderText(p *output.Layout) {
 const auditPlanLocatorsHelp = `Choose --all, --subject or --source. Copy locators for supported FamilySearch records, Find a Grave memorials and Geneanet tree profiles from linked source text. Save up to 25 blank-page edits from the first eligible source in one guarded plan. The command reports exceptions and eligible citations outside the batch. It never visits evidence URLs and makes no Gramps changes. Review proposals and run reconcile check on the saved plan. With no eligible proposals, no file is created.`
 
 func (a *app) auditPlanLocatorsCommand() *cobra.Command {
-	var options auditRunOptions
+	var options audit.AuditOptions
 	var path string
 	var size int
 	cmd := &cobra.Command{
@@ -57,21 +57,11 @@ func (a *app) auditPlanLocatorsCommand() *cobra.Command {
 		Example: "  grmps audit plan-locators --source S0001 --output locator-plan.json",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := expandAuditScope(cmd, &options.AuditOptions); err != nil {
-				return err
-			}
-			if options.AcceptedFile != "" {
-				file, err := readAuditAcceptance(cmd.Context(), options.AcceptedFile, false)
-				if err != nil {
-					return err
-				}
-				options.Accepted = &file
-			}
-			if err := options.Validate(); err != nil {
+			if err := readAuditScope(cmd, &options); err != nil {
 				return err
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
-				batch, plan, err := repair.PlanLocators(ctx, client, options.AuditOptions, size, a.limits)
+				batch, plan, err := repair.PlanLocators(ctx, client, options, size, a.limits)
 				if err != nil {
 					return nil, err
 				}
@@ -86,8 +76,7 @@ func (a *app) auditPlanLocatorsCommand() *cobra.Command {
 			})
 		},
 	}
-	auditSelectionFlags(cmd, &options.AuditOptions)
-	fileFlag(cmd, &options.AcceptedFile, "accepted", "Hide unchanged findings recorded in this audit accept file")
+	auditSelectionFlags(cmd, &options)
 	savedFileFlag(cmd, &path, "output", "New private plan file (refuse overwrites)")
 	intRangeFlag(cmd.Flags(), &size, "batch-size", audit.MaxLocatorBatch, 1, audit.MaxLocatorBatch, "must be between 1 and 25", "Maximum planned citation edits (1–25)")
 	requireFlags(cmd, "output")

@@ -61,8 +61,7 @@ func (d ReportDiff) RenderText(p *output.Layout) {
 	})
 }
 
-// CompareReports measures changes in what the reports list. Findings hidden
-// by an acceptance file can disappear without a corresponding record edit.
+// CompareReports measures findings and evidence changes across complete audit runs.
 func CompareReports(before, after Report) (ReportDiff, error) {
 	old, err := reportFindingIndex(before)
 	if err != nil {
@@ -82,15 +81,8 @@ func CompareReports(before, after Report) (ReportDiff, error) {
 			diff.add(next, "appeared", nil)
 			continue
 		}
-		fields := []string{}
 		if !reflect.DeepEqual(previous.Details, next.Details) {
-			fields = append(fields, "details")
-		}
-		if !reflect.DeepEqual(previous.Acceptance, next.Acceptance) {
-			fields = append(fields, "acceptance")
-		}
-		if len(fields) != 0 {
-			diff.add(next, "changed", fields)
+			diff.add(next, "changed", []string{"details"})
 		}
 	}
 	for id, previous := range old {
@@ -135,8 +127,6 @@ func comparableReports(before, after Report) error {
 		return errors.New("audit reports have different scopes")
 	case !slices.Equal(slices.Sorted(slices.Values(before.Rules)), slices.Sorted(slices.Values(after.Rules))):
 		return errors.New("audit reports use different rules")
-	case acceptanceMode(before.Acceptance) != acceptanceMode(after.Acceptance):
-		return errors.New("audit reports use different acceptance display modes")
 	default:
 		return nil
 	}
@@ -149,17 +139,6 @@ func scopeRootKeys(scope ReportScope) []string {
 	}
 	slices.Sort(keys)
 	return keys
-}
-
-func acceptanceMode(summary *AcceptanceSummary) string {
-	switch {
-	case summary == nil:
-		return "none"
-	case summary.AcceptedShown:
-		return "shown"
-	default:
-		return "hidden"
-	}
 }
 
 func (d *ReportDiff) add(finding AuditFinding, change string, fields []string) {

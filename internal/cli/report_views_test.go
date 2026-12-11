@@ -144,10 +144,6 @@ func TestAuditReportViews(t *testing.T) {
 	if strings.Contains(view, "internal-event") {
 		t.Fatalf("audit view exposed a native handle: %s", view)
 	}
-	acceptance := filepath.Join(t.TempDir(), "accept.json")
-	commandText(t, base, []string{"audit", "accept", "--subject", "event:E1", "--rule", "event-uncited", "--reason", "Checked against example register", "--file", acceptance, id},
-		"Acceptance file", acceptance, "Added (1)", id)
-	commandText(t, base, append(slices.Clone(run), "--accepted", acceptance, "--show-accepted"), "Show accepted findings", "Disposition", "Checked against example register")
 	fake.SeedJSON(t, "notes", `{"handle":"variant-note-a","gramps_id":"N1","type":"Research Note","text":{"string":"Example entry A","tags":[]}}`)
 	fake.SeedJSON(t, "notes", `{"handle":"variant-note-b","gramps_id":"N2","type":"research note","text":{"string":"Example entry B","tags":[]}}`)
 	commandText(t, base, []string{"audit", "run", "--all", "--rule", "note-type-variant"}, "Spellings (2)", "Research Note", "research note", "N1", "N2")

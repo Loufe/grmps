@@ -8,7 +8,7 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-func auditSeed(t *testing.T, d *auditData, kind resource.Type, body string) {
+func auditSeed(t testing.TB, d *auditData, kind resource.Type, body string) {
 	t.Helper()
 	var record resource.Object
 	if err := jsoninput.Decode([]byte(body), &record); err != nil {
@@ -31,16 +31,6 @@ func auditReport(t *testing.T, d *auditData, rules ...string) resource.Object {
 		t.Fatal(err)
 	}
 	return result
-}
-
-// auditRecheck looks up ids in a fresh report of d, like Reader.Recheck.
-func auditRecheck(t testing.TB, d *auditData, options AuditOptions, ids ...string) RecheckResult {
-	t.Helper()
-	_, findings, err := d.report(options)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return requestedFindings(findings, ids)
 }
 
 func TestAuditMissingEventPlacesRemainIndependentReviewCandidates(t *testing.T) {
