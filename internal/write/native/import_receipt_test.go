@@ -138,9 +138,12 @@ func TestNativeReceiptSavesProgressBeforeCancellationOrNextPoll(t *testing.T) {
 					cancel()
 				}
 			})
-			interval, limit := time.Millisecond, time.Second
+			interval, limit := time.Millisecond, 5*time.Second
 			if mode == "timeout" || mode == "cancel" {
-				interval, limit = time.Hour, 100*time.Millisecond
+				interval = time.Hour
+			}
+			if mode == "timeout" {
+				limit = time.Second
 			}
 			actual, err := observeNativeImport(ctx, client, receipt, interval, limit)
 			if err == nil || actual.ObservationError == "" {

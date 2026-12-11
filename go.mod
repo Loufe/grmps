@@ -1,6 +1,6 @@
 module github.com/Loufe/grmps
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/gen2brain/gav1d v0.2.10
