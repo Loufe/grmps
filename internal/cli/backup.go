@@ -37,13 +37,13 @@ func (a *app) backupCommand() *cobra.Command {
 
 const backupMediaExample = "  grmps backup media ~/gramps-media\n  grmps backup media ~/gramps-media --prune --progress"
 
-const backupMediaHelp = "Downloads each file that is missing locally or whose MD5 differs from the media record's checksum, replacing the local file only once the bytes match. Each original keeps its server path inside DIR; a path that is absolute, leaves DIR or collides with another original, including by case or Unicode normalization, is saved as " + backup.HandleDirectory + "/HANDLE.EXT instead. --prune removes every other file and empty directory in DIR, so use a dedicated directory. For versioned backups point restic, borg or a similar tool at DIR; the plain backup command saves the tree itself."
+const backupMediaHelp = "Downloads missing or changed files and verifies MD5 before replacement. Originals without checksums download separately on every run and appear under unverified. Each keeps its server path inside DIR. Absolute paths, paths outside DIR and collisions, including by case or Unicode normalization, use " + backup.HandleDirectory + "/HANDLE.EXT. --prune removes every other file and empty directory in DIR, so use a dedicated directory. For versioned backups point restic, borg or a similar tool at DIR. The plain backup command saves the tree itself."
 
 func (a *app) backupMediaCommand() *cobra.Command {
 	var options backup.MirrorOptions
 	cmd := savedArgument(&cobra.Command{
 		Use:     "media DIR",
-		Short:   "Mirror every media original into a plain directory, downloading only new or changed files",
+		Short:   "Mirror media originals into a directory, skipping verified unchanged files",
 		Long:    backupMediaHelp,
 		Example: backupMediaExample,
 		Args:    cobra.ExactArgs(1),

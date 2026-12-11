@@ -262,3 +262,46 @@ func TestMirrorLayoutKeepsSafeDistinctPaths(t *testing.T) {
 		t.Fatal("layout is not sorted by local name")
 	}
 }
+
+func TestMirrorMediaDoesNotShareUnverifiedOriginals(t *testing.T) {
+	t.Parallel()
+	server := grampsfake.New(t)
+	for handle, name := range map[string]string{"m1": "scans/photo.jpg", "m2": `scans\photo.jpg`, "m3": "solo.jpg"} {
+		server.Seed(t, "media", resource.Object{"handle": handle, "gramps_id": "O-" + handle, "path": name, "mime": "image/jpeg"})
+		server.SeedFile(t, handle, []byte(handle))
+	}
+	directory := t.TempDir()
+	result, err := MirrorMedia(t.Context(), server.Client(), MirrorOptions{Directory: directory})
+	want := []string{HandleDirectory + "/m1.jpg", HandleDirectory + "/m2.jpg", "solo.jpg"}
+	if err != nil || !result.Complete || !slices.Equal(result.Unverified, want) {
+		t.Fatalf("expected three unverified originals, got %#v, %v", result, err)
+	}
+	for i, handle := range []string{"m1", "m2", "m3"} {
+		if got := readMirror(t, directory, want[i]); got != handle {
+			t.Errorf("%s holds %q, want %q", want[i], got, handle)
+		}
+	}
+}
+
+func TestMirrorMediaPrunesDistinctSpellingsOnly(t *testing.T) {
+	t.Parallel()
+	for _, old := range []string{"Café.jpg", "cafe\u0301.jpg"} {
+		t.Run(old, func(t *testing.T) {
+			server := grampsfake.New(t)
+			directory := t.TempDir()
+			if err := os.WriteFile(filepath.Join(directory, old), []byte("portrait"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			const current = "café.jpg"
+			seedOriginal(t, server, "m1", current, "portrait")
+			result, err := MirrorMedia(t.Context(), server.Client(), MirrorOptions{Directory: directory, Prune: true})
+			if err != nil || !result.Complete || readMirror(t, directory, current) != "portrait" {
+				t.Fatalf("lost the current original: %#v, %v", result, err)
+			}
+			entries, err := os.ReadDir(directory)
+			if err != nil || len(entries) != 1 {
+				t.Fatalf("expected one local file after pruning, got %v, %v", entries, err)
+			}
+		})
+	}
+}

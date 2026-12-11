@@ -13,29 +13,34 @@ func ApplyLinkOperations(ctx context.Context, lookup *Lookup, record Object, ope
 	resolved := slices.Clone(operations)
 	for i := range resolved {
 		var err error
-		resolved[i].Match, err = Clone(operations[i].Match)
+		resolved[i].Match, err = ResolvedCopy(ctx, lookup, operations[i].Match, operations[i].Target)
 		if err != nil {
 			return err
 		}
-		resolved[i].Value, err = Clone(operations[i].Value)
+		resolved[i].Value, err = ResolvedCopy(ctx, lookup, operations[i].Value, operations[i].Target)
 		if err != nil {
 			return err
 		}
 	}
-	operations = resolved
-	for _, op := range operations {
-		for _, object := range []Object{op.Match, op.Value} {
-			if err := ResolveReferences(ctx, lookup, object, op.Target); err != nil {
-				return err
-			}
-		}
-	}
-	for _, op := range operations {
+	for _, op := range resolved {
 		if err := EditLink(record, op); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// ResolvedCopy resolves references on an owned copy so a prepared input
+// can be reused with a different lookup.
+func ResolvedCopy(ctx context.Context, lookup *Lookup, input Object, refType Type) (Object, error) {
+	owned, err := Clone(input)
+	if err != nil {
+		return nil, err
+	}
+	if err := ResolveReferences(ctx, lookup, owned, refType); err != nil {
+		return nil, err
+	}
+	return owned, nil
 }
 
 func ResolveReferences(ctx context.Context, lookup *Lookup, after Object, refType Type) error {

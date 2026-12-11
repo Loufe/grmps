@@ -264,13 +264,10 @@ func PlanPrepared(ctx context.Context, lookup *resource.Lookup, options Mutation
 	return plan, nil
 }
 
-// ApplyResolvedPatch keeps unresolved IDs in the reusable patch.
-func ApplyResolvedPatch(ctx context.Context, lookup *resource.Lookup, kind resource.Type, record, patch resource.Object) (resource.Object, error) {
-	owned, err := resource.Clone(patch)
+// applyResolvedPatch keeps unresolved IDs in the reusable patch.
+func applyResolvedPatch(ctx context.Context, lookup *resource.Lookup, kind resource.Type, record, patch resource.Object) (resource.Object, error) {
+	owned, err := resource.ResolvedCopy(ctx, lookup, patch, resource.Type{})
 	if err != nil {
-		return nil, err
-	}
-	if err := resource.ResolveReferences(ctx, lookup, owned, resource.Type{}); err != nil {
 		return nil, err
 	}
 	return resource.ApplyPatch(kind, record, owned)
@@ -278,7 +275,7 @@ func ApplyResolvedPatch(ctx context.Context, lookup *resource.Lookup, kind resou
 
 // ApplyRecordPatch applies the supplied record fields to a composed edit.
 func (m PreparedMutation) ApplyRecordPatch(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
-	return ApplyResolvedPatch(ctx, lookup, m.kind, record, m.patch)
+	return applyResolvedPatch(ctx, lookup, m.kind, record, m.patch)
 }
 
 func (m PreparedMutation) apply(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {

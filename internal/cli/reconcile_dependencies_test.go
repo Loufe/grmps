@@ -129,3 +129,36 @@ func TestReconciliationAppliesPatchAndSavedListsTogether(t *testing.T) {
 		}
 	}
 }
+
+func TestReconciliationCombinesOnlyOrderPreservingInsertions(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Example"},"urls":[]}`)
+	const a = `{"path":"https://example.org/a"}`
+	const b = `{"path":"https://example.org/b"}`
+	const c = `{"path":"https://example.org/c"}`
+	edit := func(urls ...string) string {
+		return `{"type":"person","ref":"I1","input":{"urls":[` + strings.Join(urls, ",") + `]}}`
+	}
+	for _, tc := range []struct {
+		name, next string
+		conflict   bool
+	}{
+		{"insert", edit(a, c, b, a), false},
+		{"drop duplicate", edit(a, b, c), true},
+		{"reorder", edit(b, a, a), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "plan.json")
+			input := `{"operations":[` + edit(a, b, a) + "," + tc.next + `]}`
+			_, _, err := execute(t, input, append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...)
+			if tc.conflict {
+				if err == nil || !strings.Contains(err.Error(), "incompatible planned changes") {
+					t.Fatalf("expected list conflict, got %v", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

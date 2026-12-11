@@ -147,7 +147,7 @@ func planOperationMutation(ctx context.Context, lookup *resource.Lookup, plan *p
 	case len(prepared.lists.names)+len(prepared.lists.urls)+len(prepared.lists.links) > 0:
 		return prepared.planSavedLists(ctx, lookup, kind, op.Ref)
 	case op.Upload != nil || kind == resource.Media && (len(op.To) > 0 || len(op.MediaLinks) > 0):
-		mutation, upload, err := media.PlanSaved(ctx, lookup, op, prepared.mutation)
+		mutation, upload, err := media.PlanSaved(ctx, lookup, op, prepared.mutation, prepared.uploadPatch)
 		if upload != nil {
 			plan.Uploads = append(plan.Uploads, *upload)
 		}

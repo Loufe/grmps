@@ -58,7 +58,7 @@ type MirrorResult struct {
 }
 
 // mirrorFile is one local original. Records that share a server path and
-// checksum share one file, downloaded through the first handle.
+// known checksum share one file, downloaded through the first handle.
 type mirrorFile struct {
 	Name, Handle, GrampsID, Checksum string
 	Problem                          string
@@ -87,13 +87,13 @@ func MirrorMedia(ctx context.Context, client *gramps.Client, options MirrorOptio
 		return result, err
 	}
 	defer func() { _ = root.Close() }()
-	keep := map[string]bool{}
+	keep := map[string]string{}
 	for i, file := range files {
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
 		observe.Emit(ctx, observe.Event{Kind: "progress", Phase: "backup_media", Current: i + 1, Total: len(files), Message: fmt.Sprintf("Mirror media original %d/%d", i+1, len(files))})
-		keep[foldName(file.Name)] = true
+		keep[foldName(file.Name)] = file.Name
 		if file.ByHandle {
 			result.NamedByHandle = append(result.NamedByHandle, file.Name)
 		}
@@ -237,11 +237,15 @@ func keptName(original string) (string, bool) {
 }
 
 // sharesOriginal reports whether records naming one folded path all use the
-// identical path and checksum, so one local file serves them all.
+// identical path and known checksum, so one local file serves them all.
 func sharesOriginal(records []resource.Object) bool {
+	checksum := records[0].Str("checksum")
+	if len(records) > 1 && checksum == "" {
+		return false
+	}
 	first, _ := keptName(records[0].Str("path"))
 	for _, record := range records[1:] {
-		if name, _ := keptName(record.Str("path")); name != first || record.Str("checksum") != records[0].Str("checksum") {
+		if name, _ := keptName(record.Str("path")); name != first || record.Str("checksum") != checksum {
 			return false
 		}
 	}
@@ -269,9 +273,25 @@ var fold = cases.Fold()
 // foldName compares names as case-insensitive or normalizing filesystems do.
 func foldName(name string) string { return fold.String(norm.NFC.String(name)) }
 
-// pruneMirror removes files whose folded names are not kept, then directories
-// left empty.
-func pruneMirror(ctx context.Context, root *os.Root, keep map[string]bool) ([]string, error) {
+// A filesystem may preserve a different case or Unicode spelling for the
+// current original. A matching folded name alone can also be a stale copy.
+func keptMirrorEntry(root *os.Root, entry fs.DirEntry, name, want string) (bool, error) {
+	if want == "" || want == name {
+		return want == name, nil
+	}
+	current, err := root.Lstat(filepath.FromSlash(want))
+	if err != nil {
+		return false, err
+	}
+	found, err := entry.Info()
+	if err != nil {
+		return false, err
+	}
+	return os.SameFile(current, found), nil
+}
+
+// pruneMirror removes files outside the mirror layout, then directories left empty.
+func pruneMirror(ctx context.Context, root *os.Root, keep map[string]string) ([]string, error) {
 	removed, directories := []string{}, []string{}
 	err := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -287,8 +307,8 @@ func pruneMirror(ctx context.Context, root *os.Root, keep map[string]bool) ([]st
 			directories = append(directories, name)
 			return nil
 		}
-		if keep[foldName(name)] {
-			return nil
+		if kept, err := keptMirrorEntry(root, entry, name, keep[foldName(name)]); err != nil || kept {
+			return err
 		}
 		if err := atomicfile.RemoveInRoot(root, filepath.FromSlash(name)); err != nil {
 			return err
