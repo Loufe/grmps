@@ -15,6 +15,7 @@ If `AGENTS.local.md` exists, follow it as well. Git ignores it; it holds machine
 ```sh
 make hooks                                 # once per clone; the pre-commit hook then runs make check-fast (lint and short tests, offline)
 make build                                 # writes bin/grmps
+make review-duplication                    # optional, more sensitive clone detection for review
 go test ./internal/cli -run '^TestName$'   # focused tests while working
 make check                                 # before submitting a change
 make notices                               # after changing dependencies; make check fails while THIRD_PARTY_NOTICES is stale
@@ -47,9 +48,17 @@ Never use `git stash`: the stash is shared by every worktree, so a pop after a s
 - Add an import to `TestModulePackageLayers` in `internal/cli/package_dependencies_test.go` only when the dependency belongs there; otherwise move the code.
 - Keep server documents as `resource.Object`, preserving unknown JSON fields and exact numbers. Give a document grmps authors a named struct beside its builder, using the shared types in [output](docs/architecture.md#output).
 - Declare a flag or argument that names a local path with `fileFlag`, `directoryFlag`, `savedFileFlag`, `outputFlag`, `pathFlag`, `pathArgument` or `savedArgument`: the declaration is what confines the path to the folder of an assistant connected through `grmps mcp`, and says whether the command reads or saves it. A new top-level command is unreachable there until it is added to `mcpCommands` in `internal/cli/mcp.go`.
-- A behaviour-neutral commit must not increase production lines unless it names the duplicated rule that now has one home.
 - **Never add lint exemptions**, in any code, including tests and fixtures. Do not add suppression directives, configuration exclusions, ignored rules, or weaker limits to bypass a finding; fix the code instead. A test that enforces a rule by listing the functions excused from it is an exemption too; change the structure so nothing needs excusing.
 - Before reopening a design, read [Decided against](docs/architecture.md#decided-against).
+
+## Reuse and review
+
+- Before adding a workflow, find the closest existing command and trace its callers through preparation and execution. Search for the operation and the record types it touches, even when other commands use different names.
+- Give each rule one owner. If a change to selection, reference resolution, ordering or recovery would require matching edits in two paths, share that decision and keep the differences with the callers. Let the owning type interpret its indexes and sentinel values. Prefer straightforward Go to abstractions that only share error handling or boilerplate.
+- Prepare unchanged input once per workflow. Pass parsed operations and validated patches forward instead of discarding them or converting them back to flag strings or JSON. Keep mutable inputs independently owned and repeat checks that depend on fresh server state or the write lock.
+- Before parallel work, assign each shared operation to one agent and tell dependent agents which API to use. Flag overlapping work before adding a helper. The coordinator reviews the combined diff for competing implementations.
+- Review the complete diff and affected callers. Remove superseded paths and redundant copies. For substantial changes, say in the handoff or commit what was reused, what was consolidated and why similar paths still need to differ. The optional duplication scan finds similar syntax within packages. Review the underlying rules across packages too.
+- Check the net production line count across all affected packages. For features, explain substantial growth beyond the distinct new behaviour. A behaviour-neutral commit must not increase production lines unless it names the duplicated rule that now has one home.
 
 ## Server first
 

@@ -4,6 +4,7 @@ linters:
   default: standard
   enable:
     - copyloopvar
+    - dupl
     - durationcheck
     - errorlint
     - funlen
@@ -19,6 +20,8 @@ linters:
     - unparam
     - wastedassign
   settings:
+    dupl:
+      threshold: 150
     funlen:
       lines: 100
       statements: 60
