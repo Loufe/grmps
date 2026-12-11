@@ -3,12 +3,14 @@ package resource_test
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
+	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
 func TestLookupReadsEachRecordOnce(t *testing.T) {
@@ -88,6 +90,31 @@ func TestLookupSeparatesIDsHandlesAndAliasesInEitherOrder(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestBorrowByHandleRejectsInvalidHandlesAndResponses(t *testing.T) {
+	server := grampsfake.New(t)
+	kind := resource.Sources
+	lookup := resource.NewPlanningLookup(server.Client())
+	if _, err := lookup.BorrowByHandle(t.Context(), kind, "one,two"); err == nil || !strings.Contains(err.Error(), "invalid source handle") || len(server.Requests()) != 0 {
+		t.Fatal("invalid handle reached the server", err)
+	}
+	for _, test := range []struct{ body, message string }{
+		{"null", "expected a JSON record"},
+		{`{"handle":"other"}`, "native source returned a different handle"},
+	} {
+		server.Override("GET /api/sources/expected", func(w http.ResponseWriter, _ *http.Request, _ http.HandlerFunc) {
+			testcheck.Check(t).Result(fmt.Fprint(w, test.body))
+		})
+		record, err := lookup.BorrowByHandle(t.Context(), kind, "expected")
+		if record != nil || err == nil || !strings.Contains(err.Error(), test.message) {
+			t.Fatal("invalid native response was accepted", record, err)
+		}
+	}
+	originals, err := lookup.Originals()
+	if err != nil || len(originals) != 0 {
+		t.Fatal("invalid native response was recorded", originals, err)
 	}
 }
 

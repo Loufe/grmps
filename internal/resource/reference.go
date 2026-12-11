@@ -54,7 +54,7 @@ func ResolveReferences(ctx context.Context, lookup *Lookup, after Object, refTyp
 	return referenceWalk{
 		strict: true,
 		list: func(object Object, field string, target Type, refs []string) error {
-			handles, err := lookup.Handles(ctx, target, refs)
+			handles, err := lookup.resolvedHandles(ctx, target, refs)
 			if err != nil {
 				return err
 			}
@@ -62,7 +62,7 @@ func ResolveReferences(ctx context.Context, lookup *Lookup, after Object, refTyp
 			return nil
 		},
 		scalar: func(object Object, field string, target Type, ref string) error {
-			record, err := lookup.Find(ctx, target, ref)
+			record, err := lookup.borrow(ctx, target, ref)
 			if err != nil {
 				return err
 			}
