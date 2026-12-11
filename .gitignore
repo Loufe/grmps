@@ -2,6 +2,7 @@
 /bin/
 /grmps
 /dist/
+__pycache__/
 # Generated from command help by make docs and the release build.
 /docs/cli.md
 /AGENTS.local.md
