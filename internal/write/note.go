@@ -3,6 +3,7 @@ package write
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -19,12 +20,12 @@ type NoteCreate struct {
 	Preformatted *bool
 }
 
-// Mutation returns the validated creation, without contacting the server.
-func (o NoteCreate) Mutation() (MutationInput, error) {
+// Prepare validates the creation and returns the write without contacting the server.
+func (o NoteCreate) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
 	notes := resource.Notes
 	fields, err := resource.Clone(o.Fields)
 	if err != nil {
-		return MutationInput{}, err
+		return nil, err
 	}
 	if fields == nil {
 		fields = resource.Object{}
@@ -47,44 +48,40 @@ func (o NoteCreate) Mutation() (MutationInput, error) {
 	}
 	patch, err := resource.MutationPatch(notes, o.Input, fields, o.Sets)
 	if err != nil {
-		return MutationInput{}, err
+		return nil, err
 	}
 	styled := patch.Obj("text")
 	if strings.TrimSpace(styled.Str("string")) == "" {
-		return MutationInput{}, errors.New("note text is empty; supply --text, --input or --set text.string=TEXT")
+		return nil, errors.New("note text is empty; supply --text, --input or --set text.string=TEXT")
 	}
 	if err := resource.AppendTextStyles(styled, o.Styles); err != nil {
-		return MutationInput{}, err
+		return nil, err
 	}
 	if styled["tags"] == nil {
 		styled["tags"] = []any{}
 	}
 	patch, err = resource.Clone(patch)
 	if err != nil {
-		return MutationInput{}, err
+		return nil, err
 	}
 	mutation := o.MutationInput
 	mutation.Kind, mutation.Input, mutation.Fields, mutation.Sets = notes, patch, nil, nil
 	for _, subject := range o.To {
 		if _, _, err := resource.EvidenceSubject(notes, subject); err != nil {
-			return mutation, err
+			return nil, err
 		}
 	}
-	_, err = mutation.Patch()
-	return mutation, err
-}
-
-// CreateNote creates the note and its attachments, or previews them with DryRun.
-func (runtime Runtime) CreateNote(ctx context.Context, options NoteCreate) (MutationResult, error) {
-	mutation, err := options.Mutation()
-	if err != nil {
-		return MutationResult{}, err
+	if _, err := mutation.Patch(); err != nil {
+		return nil, err
 	}
-	plan, err := PlanEvidence(ctx, resource.NewLookup(runtime.Client()), mutation, options.To)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	return runtime.ApplyMutationPlan(ctx, plan, mutation.DryRun)
+	to := slices.Clone(o.To)
+	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
+		plan, err := PlanEvidence(ctx, resource.NewLookup(runtime.Client()), mutation, to)
+		if err != nil {
+			return MutationResult{}, err
+		}
+		return runtime.ApplyMutationPlan(ctx, plan, mutation.DryRun)
+	}, nil
 }
 
 // NoteEdit changes a note's text, type or format over a generic edit. Styles
@@ -97,8 +94,8 @@ type NoteEdit struct {
 	Styles       []string
 }
 
-// prepared returns the generic edit and its patch, without contacting the server.
-func (o NoteEdit) prepared() (MutationInput, resource.Object, error) {
+// Prepare validates the edit and returns the write without contacting the server.
+func (o NoteEdit) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
 	mutation := o.MutationInput
 	mutation.Kind = resource.Notes
 	mutation.Fields = resource.Object{}
@@ -112,37 +109,27 @@ func (o NoteEdit) prepared() (MutationInput, resource.Object, error) {
 		mutation.Fields["format"] = resource.NoteFormat(*o.Preformatted)
 	}
 	if !mutation.HasChanges() && len(o.Styles) == 0 {
-		return mutation, nil, fault.InvalidInput(errors.New("supply --text, --type, --style, --input, --set or a list edit"))
+		return nil, fault.InvalidInput(errors.New("supply --text, --type, --style, --input, --set or a list edit"))
 	}
 	patch := resource.Object{}
 	if mutation.HasChanges() {
 		var err error
 		if patch, err = mutation.Patch(); err != nil {
-			return mutation, nil, err
+			return nil, err
 		}
 	}
 	for _, assignment := range o.Styles {
 		if err := resource.ValidateTextStyle(assignment); err != nil {
-			return mutation, nil, err
+			return nil, err
 		}
 	}
-	return mutation, patch, nil
-}
-
-// Validate checks the edit without contacting the server.
-func (o NoteEdit) Validate() error {
-	_, _, err := o.prepared()
-	return err
-}
-
-// EditNote applies the edit to the stored note, or previews it with DryRun.
-func (runtime Runtime) EditNote(ctx context.Context, options NoteEdit) (MutationResult, error) {
-	mutation, patch, err := options.prepared()
-	if err != nil {
-		return MutationResult{}, err
-	}
-	return runtime.MutatePrepared(ctx, mutation, func(ctx context.Context, lookup *resource.Lookup, before resource.Object) (resource.Object, error) {
-		after, err := PrepareGenericMutation(ctx, lookup, mutation, before, patch)
+	styles := slices.Clone(o.Styles)
+	prepare := func(ctx context.Context, lookup *resource.Lookup, before resource.Object) (resource.Object, error) {
+		owned, err := resource.Clone(patch)
+		if err != nil {
+			return nil, err
+		}
+		after, err := PrepareGenericMutation(ctx, lookup, mutation, before, owned)
 		if err != nil {
 			return nil, err
 		}
@@ -153,9 +140,12 @@ func (runtime Runtime) EditNote(ctx context.Context, options NoteEdit) (Mutation
 		if !found {
 			return nil, errors.New("note has no styled text")
 		}
-		if err := resource.AppendTextStyles(styled, options.Styles); err != nil {
+		if err := resource.AppendTextStyles(styled, styles); err != nil {
 			return nil, err
 		}
 		return after, nil
-	})
+	}
+	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
+		return runtime.MutatePrepared(ctx, mutation, prepare)
+	}, nil
 }

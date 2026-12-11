@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"context"
-
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -28,21 +26,15 @@ func (a *app) noteCreateCommand() *cobra.Command {
 		if options.MutationInput, err = flags.resolve(cmd, args); err != nil {
 			return err
 		}
-		if cmd.Flags().Changed("text") {
-			body, err := readInput(cmd, text)
-			if err != nil {
-				return err
-			}
-			value := string(body)
-			options.Text = &value
+		if options.Text, err = readNoteText(cmd, text); err != nil {
+			return err
 		}
 		options.Type, options.Preformatted = changedFlag(cmd, "type", kind), changedFlag(cmd, "preformatted", preformatted)
-		if _, err := options.Mutation(); err != nil {
+		run, err := options.Prepare()
+		if err != nil {
 			return fault.InvalidInput(err)
 		}
-		return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-			return runtime.CreateNote(ctx, options)
-		}, linkedSummary)
+		return a.runMutationAs(cmd, run, linkedSummary)
 	}
 	cmd.Flags().StringArrayVar(&options.To, "to", nil, "Optional subject as TYPE:ID or TYPE:HANDLE (repeatable)")
 	cmd.Flags().StringVar(&kind, "type", "Research", "Note type; defaults to Research unless supplied in input")
@@ -50,4 +42,15 @@ func (a *app) noteCreateCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&preformatted, "preformatted", false, "Display preformatted text; explicit false overrides input")
 	cmd.Flags().StringArrayVar(&options.Styles, "style", nil, "Append TYPE=START:END[=VALUE] using Unicode character offsets (repeatable)")
 	return cmd
+}
+
+func readNoteText(cmd *cobra.Command, text string) (*string, error) {
+	if !cmd.Flags().Changed("text") {
+		return nil, nil
+	}
+	body, err := readInput(cmd, text)
+	if err != nil {
+		return nil, err
+	}
+	return new(string(body)), nil
 }

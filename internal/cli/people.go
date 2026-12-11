@@ -30,11 +30,12 @@ func (a *app) peopleCreateCommand() *cobra.Command {
 		if options.MutationInput, err = flags.resolve(cmd, args); err != nil {
 			return err
 		}
-		if _, err := options.Mutation(); err != nil {
+		mutation, err := options.Mutation()
+		if err != nil {
 			return fault.InvalidInput(err)
 		}
 		return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-			return runtime.CreatePerson(ctx, options)
+			return runtime.Mutate(ctx, mutation)
 		}, personCreateSummary)
 	}
 	cmd.Flags().StringVar(&given, "given", "", "Given names")
