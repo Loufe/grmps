@@ -183,7 +183,7 @@ func (o PersonEdit) fields() (fields personEditFields, err error) {
 
 // Prepare validates the edit without contacting the server. The input patch
 // applies before typed person flags, while assignments apply after them.
-func (o PersonEdit) Prepare() (_ func(context.Context, Runtime) (MutationResult, error), err error) {
+func (o PersonEdit) Prepare() (_ MutationRunner, err error) {
 	defer func() { err = fault.InvalidInput(err) }()
 	mutation := o.Generic
 	mutation.Kind = resource.People

@@ -21,7 +21,7 @@ type NoteCreate struct {
 }
 
 // Prepare validates the creation and returns the write without contacting the server.
-func (o NoteCreate) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
+func (o NoteCreate) Prepare() (MutationRunner, error) {
 	notes := resource.Notes
 	fields, err := resource.Clone(o.Fields)
 	if err != nil {
@@ -85,7 +85,7 @@ type NoteEdit struct {
 }
 
 // Prepare validates the edit and returns the write without contacting the server.
-func (o NoteEdit) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
+func (o NoteEdit) Prepare() (MutationRunner, error) {
 	mutation := o.MutationInput
 	mutation.Kind = resource.Notes
 	mutation.Fields = resource.Object{}

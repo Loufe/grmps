@@ -115,7 +115,7 @@ type CitationCreate struct {
 }
 
 // Prepare validates the creation without contacting the server.
-func (o CitationCreate) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
+func (o CitationCreate) Prepare() (MutationRunner, error) {
 	if o.Kind != resource.Citations || o.Ref != "" {
 		return nil, fault.InvalidInput(errors.New("citation creation requires citation mutation options without a record reference"))
 	}
@@ -131,7 +131,7 @@ func (o CitationCreate) Prepare() (func(context.Context, Runtime) (MutationResul
 	return mutation.evidenceWrite(o.To), nil
 }
 
-func (m PreparedMutation) evidenceWrite(to []string) func(context.Context, Runtime) (MutationResult, error) {
+func (m PreparedMutation) evidenceWrite(to []string) MutationRunner {
 	to = slices.Clone(to)
 	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
 		plan, err := m.PlanEvidence(ctx, resource.NewLookup(runtime.Client()), to)
