@@ -11,7 +11,7 @@ GOLANGCI_LINT ?= $(GO) tool -modfile=tools/go.mod golangci-lint
 # Each native contract owns API containers; budget tests independently of CPU count.
 CONTRACT_PARALLEL ?= 2
 
-.PHONY: build dist bundle test test-race test-contract test-contract-queued schemas docs notices check-notices check-vuln lint check-repo check check-fast hooks
+.PHONY: build dist bundle test test-race test-contract test-contract-queued schemas docs notices check-notices check-vuln lint review-duplication check-repo check check-fast hooks
 
 build:
 	mkdir -p bin
@@ -58,6 +58,10 @@ check-vuln:
 lint:
 	$(GOLANGCI_LINT) fmt --diff
 	$(GOLANGCI_LINT) run ./...
+
+# Findings are advisory. Configuration and execution errors still fail the target.
+review-duplication:
+	$(GOLANGCI_LINT) run --config .golangci-dupl.yml --issues-exit-code 0 ./...
 
 check-repo: lint
 	$(GO) mod tidy -diff
