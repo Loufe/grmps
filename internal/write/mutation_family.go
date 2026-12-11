@@ -114,78 +114,68 @@ func planFamilyCreate(ctx context.Context, lookup *resource.Lookup, options Muta
 	return plan, nil
 }
 
-func (o FamilyChildInput) Validate() error {
-	if o.Ref == "" || o.Child == "" {
-		return fault.InvalidInput(errors.New("supply a family and child"))
-	}
-	if o.Action != "add" && o.Action != "remove" && o.Action != "replace" {
-		return fault.InvalidInput(fmt.Errorf("invalid child action %s", o.Action))
-	}
-	if _, exists := o.Match["ref"]; exists {
-		return fault.InvalidInput(errors.New("--match ref is supplied by the child argument"))
-	}
-	if o.Action == "replace" && len(o.Input) == 0 {
-		return fault.InvalidInput(errors.New("replace-child requires --input"))
-	}
-	if o.Action != "replace" && o.Input["ref"] != nil {
-		return fault.InvalidInput(errors.New("only replace-child may change ref in --input"))
-	}
-	for _, patch := range []resource.Object{o.Input, o.Match} {
-		if _, err := resource.ChildPatch(patch); err != nil {
-			return fault.InvalidInput(err)
-		}
-	}
-	return nil
+// FamilyChildEdit holds validated child link patches.
+type FamilyChildEdit struct {
+	ref, child, action string
+	match, value       resource.Object
+	dryRun             bool
 }
 
-func planFamilyChild(ctx context.Context, lookup *resource.Lookup, options FamilyChildInput) (MutationPlan, error) {
-	if err := options.Validate(); err != nil {
-		return MutationPlan{}, err
+// Prepare validates the child edit without contacting the server.
+func (o FamilyChildInput) Prepare() (FamilyChildEdit, error) {
+	if o.Ref == "" || o.Child == "" {
+		return FamilyChildEdit{}, fault.InvalidInput(errors.New("supply a family and child"))
 	}
-	var reciprocal []Step
-	plan, err := PlanPrepared(ctx, lookup, MutationInput{Kind: resource.Families, Ref: options.Ref}, func(ctx context.Context, lookup *resource.Lookup, family resource.Object) (resource.Object, error) {
-		before, err := resource.Clone(family)
+	if o.Action != "add" && o.Action != "remove" && o.Action != "replace" {
+		return FamilyChildEdit{}, fault.InvalidInput(fmt.Errorf("invalid child action %s", o.Action))
+	}
+	if _, exists := o.Match["ref"]; exists {
+		return FamilyChildEdit{}, fault.InvalidInput(errors.New("--match ref is supplied by the child argument"))
+	}
+	if o.Action == "replace" && len(o.Input) == 0 {
+		return FamilyChildEdit{}, fault.InvalidInput(errors.New("replace-child requires --input"))
+	}
+	if o.Action != "replace" && o.Input["ref"] != nil {
+		return FamilyChildEdit{}, fault.InvalidInput(errors.New("only replace-child may change ref in --input"))
+	}
+	value, err := resource.ChildPatch(o.Input)
+	if err != nil {
+		return FamilyChildEdit{}, fault.InvalidInput(err)
+	}
+	match, err := resource.ChildPatch(o.Match)
+	if err != nil {
+		return FamilyChildEdit{}, fault.InvalidInput(err)
+	}
+	return FamilyChildEdit{ref: o.Ref, child: o.Child, action: o.Action, match: match, value: value, dryRun: o.DryRun}, nil
+}
+
+func (edit FamilyChildEdit) plan(ctx context.Context, lookup *resource.Lookup) (MutationPlan, error) {
+	return planFamilyMembership(ctx, lookup, edit.ref, "parent_family_list", func(ctx context.Context, lookup *resource.Lookup, family resource.Object) error {
+		child, err := lookup.Find(ctx, resource.People, edit.child)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		child, err := lookup.Find(ctx, resource.People, options.Child)
+		match, err := resource.Clone(edit.match)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		match, err := resource.ChildPatch(options.Match)
+		value, err := resource.Clone(edit.value)
 		if err != nil {
-			return nil, err
-		}
-		value, err := resource.ChildPatch(options.Input)
-		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, patch := range []resource.Object{match, value} {
 			if err := resource.ResolveReferences(ctx, lookup, patch, resource.People); err != nil {
-				return nil, err
+				return err
 			}
 		}
 		// Only caller-provided references need resolution. A derived native
 		// handle may also be another person's ID, so assign it afterward.
 		match["ref"] = child.Str("handle")
-		if options.Action == "add" {
+		if edit.action == "add" {
 			value["ref"] = child.Str("handle")
 		}
-		if err := resource.EditChild(family, options.Action, match, value); err != nil {
-			return nil, err
-		}
-		reciprocal, err = familyMembershipSteps(ctx, lookup, before, family, "parent_family_list")
-		return family, err
+		return resource.EditChild(family, edit.action, match, value)
 	})
-	if err != nil {
-		return MutationPlan{}, err
-	}
-	// A family write updates its members' links on the server; only an
-	// unchanged family needs separate person writes to repair them.
-	if len(plan.Steps) == 0 {
-		plan.Steps = reciprocal
-	}
-	return plan, nil
 }
 
 func (o FamilyParentInput) Validate() error {
@@ -259,27 +249,34 @@ func planFamilyParents(ctx context.Context, lookup *resource.Lookup, options Fam
 	if err := options.Validate(); err != nil {
 		return MutationPlan{}, err
 	}
-	var reciprocal []Step
-	plan, err := PlanPrepared(ctx, lookup, MutationInput{Kind: resource.Families, Ref: options.Ref}, func(ctx context.Context, lookup *resource.Lookup, family resource.Object) (resource.Object, error) {
-		before, err := resource.Clone(family)
-		if err != nil {
-			return nil, err
-		}
+	return planFamilyMembership(ctx, lookup, options.Ref, "family_list", func(ctx context.Context, lookup *resource.Lookup, family resource.Object) error {
 		if err := assignFamilyParents(ctx, lookup, family, options.Father, options.Mother); err != nil {
-			return nil, err
+			return err
 		}
-		if err := resource.ValidateFamilyParents(family); err != nil {
-			return nil, err
-		}
-		reciprocal, err = familyMembershipSteps(ctx, lookup, before, family, "family_list")
-		return family, err
+		return resource.ValidateFamilyParents(family)
 	})
+}
+
+func planFamilyMembership(ctx context.Context, lookup *resource.Lookup, ref, list string, edit func(context.Context, *resource.Lookup, resource.Object) error) (MutationPlan, error) {
+	plan, err := PlanPrepared(ctx, lookup, MutationInput{Kind: resource.Families, Ref: ref}, func(ctx context.Context, lookup *resource.Lookup, family resource.Object) (resource.Object, error) {
+		return family, edit(ctx, lookup, family)
+	})
+	if err != nil {
+		return MutationPlan{}, err
+	}
+	before, after := plan.Result.Record, plan.Result.Record
+	if plan.RecordStep >= 0 {
+		after = plan.Steps[plan.RecordStep].After
+	}
+	members := planmodel.FamilyMembershipTargets(before, after)
+	members = slices.DeleteFunc(members, func(member planmodel.FamilyPerson) bool { return member.List != list })
+	reciprocal, err := familyPersonSteps(ctx, lookup, after.Str("handle"), members)
 	if err != nil {
 		return MutationPlan{}, err
 	}
 	// A family write updates its members' links on the server; only an
 	// unchanged family needs separate person writes to repair them.
-	if len(plan.Steps) == 0 {
+	if plan.RecordStep < 0 {
 		plan.Steps = reciprocal
 	}
 	return plan, nil
@@ -362,15 +359,6 @@ func PlanSavedFamilies(ctx context.Context, lookup *resource.Lookup, ops []planm
 	return kept, nil
 }
 
-// familyMembershipSteps uses the same membership targets as saved family plans.
-func familyMembershipSteps(ctx context.Context, lookup *resource.Lookup, before, after resource.Object, list string) ([]Step, error) {
-	members := planmodel.FamilyMembershipTargets(before, after)
-	if list != "" {
-		members = slices.DeleteFunc(members, func(member planmodel.FamilyPerson) bool { return member.List != list })
-	}
-	return familyPersonSteps(ctx, lookup, after.Str("handle"), members)
-}
-
 // CreateFamily creates the family and its members' links, or previews them
 // with DryRun.
 func (runtime Runtime) CreateFamily(ctx context.Context, options FamilyCreate) (MutationResult, error) {
@@ -381,14 +369,13 @@ func (runtime Runtime) CreateFamily(ctx context.Context, options FamilyCreate) (
 	return runtime.ApplyMutationPlan(ctx, plan, options.DryRun)
 }
 
-// EditFamilyChild changes the child link and its reciprocal, or previews them
-// with DryRun.
-func (runtime Runtime) EditFamilyChild(ctx context.Context, options FamilyChildInput) (MutationResult, error) {
-	plan, err := planFamilyChild(ctx, resource.NewLookup(runtime.Client()), options)
+// Run changes the child link and its reciprocal, or previews them.
+func (edit FamilyChildEdit) Run(ctx context.Context, runtime Runtime) (MutationResult, error) {
+	plan, err := edit.plan(ctx, resource.NewLookup(runtime.Client()))
 	if err != nil {
 		return MutationResult{}, err
 	}
-	return runtime.ApplyMutationPlan(ctx, plan, options.DryRun)
+	return runtime.ApplyMutationPlan(ctx, plan, edit.dryRun)
 }
 
 // ReorderFamilyChildren changes only the order of complete child references.
