@@ -40,6 +40,11 @@ func Get(ctx context.Context, client *gramps.Client, t Type, ref string, query u
 	if key.mode == referenceAlias {
 		return nil, fmt.Errorf("unresolved planned %s reference %s", t.Singular, ref)
 	}
+	return getByKey(ctx, client, key, query)
+}
+
+func getByKey(ctx context.Context, client *gramps.Client, key lookupKey, query url.Values) (json.RawMessage, error) {
+	t := key.kind
 	if key.mode == referenceHandle {
 		resp, err := client.Get(ctx, t.Name+"/"+url.PathEscape(key.value), query)
 		if IsNotFound(err) {
@@ -50,7 +55,7 @@ func Get(ctx context.Context, client *gramps.Client, t Type, ref string, query u
 		}
 		return resp.Body, nil
 	}
-	ref = key.value
+	ref := key.value
 	if t.HasIDs() {
 		byID := maps.Clone(query)
 		if byID == nil {
@@ -247,7 +252,8 @@ func NewPlanningLookup(client *gramps.Client) *Lookup {
 	return lookup
 }
 
-func (l *Lookup) rememberRead(kind Type, ref string, record Object) error {
+func (l *Lookup) rememberRead(key lookupKey, record Object) error {
+	kind := key.kind
 	if l.backlinks {
 		if _, err := backlinkReferences(kind, record); err != nil {
 			return err
@@ -264,10 +270,6 @@ func (l *Lookup) rememberRead(kind Type, ref string, record Object) error {
 		}
 	}
 	// The decoder owns read records; callers receive clones from Find.
-	key, err := referenceKey(kind, ref)
-	if err != nil {
-		return err
-	}
 	l.store(key, record)
 	l.store(lookupKey{kind, referenceHandle, record.Str("handle")}, record)
 	if id := record.Str("gramps_id"); id != "" {
@@ -420,38 +422,50 @@ func (l *Lookup) borrow(ctx context.Context, t Type, ref string) (Object, error)
 		}
 		return record, nil
 	}
-	record := l.cached(key)
-	ok := record != nil
-	activity := "cache_hit"
-	if !ok {
-		if key.mode == referenceAlias {
-			return nil, fmt.Errorf("unresolved planned %s reference %s", t.Singular, ref)
-		}
-		activity = "cache_miss"
+	return l.borrowKey(ctx, key, ref, false)
+}
+
+func (l *Lookup) borrowKey(ctx context.Context, key lookupKey, ref string, strictHandle bool) (Object, error) {
+	kind := key.kind
+	if record := l.cached(key); record != nil {
+		observe.Emit(ctx, observe.Event{Kind: "cache_hit", Message: "cache_hit " + kind.Name})
+		return record, nil
 	}
-	observe.Emit(ctx, observe.Event{Kind: activity, Message: activity + " " + t.Name})
-	if !ok {
-		requested := ref
-		cachedHandle := l.found[lookupKey{t, referenceHandle, key.value}]
-		if key.mode == referenceAutomatic && cachedHandle != nil {
-			// A known handle does not establish that the same string is not
-			// another record's ID. Check ID first, then reuse the handle read.
-			requested = "id:" + key.value
+	if key.mode == referenceAlias {
+		return nil, fmt.Errorf("unresolved planned %s reference %s", kind.Singular, ref)
+	}
+	observe.Emit(ctx, observe.Event{Kind: "cache_miss", Message: "cache_miss " + kind.Name})
+	requested := key
+	var cachedHandle Object
+	if key.mode == referenceAutomatic {
+		cachedHandle = l.found[lookupKey{kind, referenceHandle, key.value}]
+		if cachedHandle != nil {
+			// A cached handle can still be another record's ID. Check the ID first.
+			requested.mode = referenceID
 		}
-		raw, err := Get(ctx, l.client, t, requested, l.readQuery())
-		if key.mode == referenceAutomatic && cachedHandle != nil && IsNotFound(err) {
-			l.store(key, cachedHandle)
-			return cachedHandle, nil
+	}
+	raw, err := getByKey(ctx, l.client, requested, l.readQuery())
+	if cachedHandle != nil && IsNotFound(err) {
+		l.store(key, cachedHandle)
+		return cachedHandle, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var record Object
+	decoded := jsoninput.Decode(raw, &record) == nil && record != nil
+	if strictHandle {
+		if !decoded {
+			return nil, errors.New("expected a JSON record")
 		}
-		if err != nil {
-			return nil, err
+		if record.Str("handle") != key.value {
+			return nil, fmt.Errorf("native %s returned a different handle", kind.Singular)
 		}
-		if err := jsoninput.Decode(raw, &record); err != nil || record.Str("handle") == "" {
-			return nil, fmt.Errorf("unexpected %s record for %s", t.Singular, ref)
-		}
-		if err := l.rememberRead(t, ref, record); err != nil {
-			return nil, err
-		}
+	} else if !decoded || record.Str("handle") == "" {
+		return nil, fmt.Errorf("unexpected %s record for %s", kind.Singular, ref)
+	}
+	if err := l.rememberRead(key, record); err != nil {
+		return nil, err
 	}
 	return record, nil
 }
@@ -487,6 +501,10 @@ func (l *Lookup) Handles(ctx context.Context, t Type, refs []string) ([]string, 
 	if err := l.Resolve(ctx, t, refs); err != nil {
 		return nil, err
 	}
+	return l.resolvedHandles(ctx, t, refs)
+}
+
+func (l *Lookup) resolvedHandles(ctx context.Context, t Type, refs []string) ([]string, error) {
 	handles := []string{}
 	seen := map[string]bool{}
 	for _, ref := range refs {
@@ -573,7 +591,7 @@ func (l *Lookup) Batch(ctx context.Context, kind Type, handles []string) error {
 			if record == nil {
 				return fmt.Errorf("batch omitted %s %s; it may be missing or private", kind.Singular, handle)
 			}
-			if err := l.rememberRead(kind, "handle:"+handle, record); err != nil {
+			if err := l.rememberRead(lookupKey{kind, referenceHandle, handle}, record); err != nil {
 				return err
 			}
 		}
@@ -612,9 +630,13 @@ func (l *Lookup) borrowTagByName(ctx context.Context, name string) (Object, erro
 	if len(items) == 0 {
 		return nil, nil
 	}
+	key, err := referenceKey(Tags, "handle:"+items[0].Str("handle"))
+	if err != nil {
+		return nil, err
+	}
 	// A planned tag is not a native read and must not become an original.
-	if !l.overlays[lookupKey{Tags, referenceHandle, items[0].Str("handle")}] {
-		if err := l.rememberRead(Tags, "handle:"+items[0].Str("handle"), items[0]); err != nil {
+	if !l.overlays[key] {
+		if err := l.rememberRead(key, items[0]); err != nil {
 			return nil, err
 		}
 	}
@@ -643,26 +665,7 @@ func (l *Lookup) BorrowByHandle(ctx context.Context, kind Type, handle string) (
 	if !PathSegment(handle, ",") {
 		return nil, fmt.Errorf("invalid %s handle %q", kind.Singular, handle)
 	}
-	if record := l.found[lookupKey{kind, referenceHandle, handle}]; record != nil {
-		observe.Emit(ctx, observe.Event{Kind: "cache_hit", Message: "cache_hit " + kind.Name})
-		return record, nil
-	}
-	observe.Emit(ctx, observe.Event{Kind: "cache_miss", Message: "cache_miss " + kind.Name})
-	raw, err := Get(ctx, l.client, kind, "handle:"+handle, l.readQuery())
-	if err != nil {
-		return nil, err
-	}
-	var record Object
-	if err := jsoninput.Decode(raw, &record); err != nil || record == nil {
-		return nil, errors.New("expected a JSON record")
-	}
-	if record.Str("handle") != handle {
-		return nil, fmt.Errorf("native %s returned a different handle", kind.Singular)
-	}
-	if err := l.rememberRead(kind, "handle:"+handle, record); err != nil {
-		return nil, err
-	}
-	return record, nil
+	return l.borrowKey(ctx, lookupKey{kind, referenceHandle, handle}, handle, true)
 }
 
 // Resolve groups handle reads and larger exact ID selections. Query projections

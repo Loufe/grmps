@@ -130,13 +130,14 @@ func (l *Lookup) ReadIncoming(ctx context.Context, refs []Reference, incoming ma
 					return err
 				}
 				incoming[kind.Name+"/"+handle] = owners
-				if l.found[lookupKey{kind, referenceHandle, handle}] != nil {
+				key := lookupKey{kind, referenceHandle, handle}
+				if l.found[key] != nil {
 					continue
 				}
 				if !l.backlinks {
 					delete(record, "backlinks")
 				}
-				if err := l.rememberRead(kind, "handle:"+handle, record); err != nil {
+				if err := l.rememberRead(key, record); err != nil {
 					return err
 				}
 			}
