@@ -35,6 +35,8 @@ type SavedStatus struct {
 	PendingNative     *planmodel.Outcome       `json:"pending_native,omitempty"`
 	PendingTarget     *planmodel.PendingTarget `json:"pending_target,omitempty"`
 	NextRecord        *NextRecord              `json:"next_record,omitempty"`
+
+	Results map[string]planmodel.ResultReference `json:"results,omitempty"`
 }
 
 func (r SavedStatus) RenderText(p *output.Layout) {
@@ -55,6 +57,7 @@ func (r SavedStatus) RenderText(p *output.Layout) {
 			}
 		})
 	}
+	renderResults(p, r.Results)
 	renderWork(p, r.Work, r.Limits)
 }
 
@@ -156,6 +159,16 @@ func Status(plan planmodel.Reconciliation) SavedStatus {
 	if plan.Completed < len(plan.Steps) {
 		step := plan.Steps[plan.Completed]
 		status.NextRecord = &NextRecord{Step: plan.Completed + 1, Type: step.Type.Singular, Handle: step.After.Str("handle")}
+	}
+	if status.Complete {
+		status.Results = maps.Clone(plan.Results)
+		for key, target := range status.Results {
+			if slices.ContainsFunc(plan.Merges, func(merge planmodel.SavedMerge) bool {
+				return target.Type == merge.Type.Singular && target.Handle == merge.Other
+			}) {
+				delete(status.Results, key)
+			}
+		}
 	}
 	return status
 }
