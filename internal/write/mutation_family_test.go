@@ -37,7 +37,11 @@ func TestFamilyChildKeepsResolvedHandleNamespace(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			plan, err := planFamilyChild(context.Background(), resource.NewPlanningLookup(fake.Client()), FamilyChildInput{Ref: "id:F1", Child: "handle:shared", Action: tc.action, Input: input})
+			edit, err := (FamilyChildInput{Ref: "id:F1", Child: "handle:shared", Action: tc.action, Input: input}).Prepare()
+			if err != nil {
+				t.Fatal(err)
+			}
+			plan, err := edit.plan(context.Background(), resource.NewPlanningLookup(fake.Client()))
 			if err != nil {
 				t.Fatal(err)
 			}

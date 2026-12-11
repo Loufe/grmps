@@ -46,12 +46,11 @@ func (a *app) familyChildCommand(action string) *cobra.Command {
 			if options.Match, err = objectFlag(cmd, "match", match); err != nil {
 				return err
 			}
-			if err := options.Validate(); err != nil {
+			edit, err := options.Prepare()
+			if err != nil {
 				return err
 			}
-			return a.runMutation(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-				return runtime.EditFamilyChild(ctx, options)
-			})
+			return a.runMutation(cmd, edit.Run)
 		},
 	}
 	if action != "remove" {
