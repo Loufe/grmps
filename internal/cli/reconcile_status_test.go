@@ -17,23 +17,48 @@ func TestSavedStatusRequiresNoSessionRequestOrPlanMutation(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)
 	path := filepath.Join(t.TempDir(), "plan.json")
-	input := `{"operations":[{"type":"source","key":"s","input":{"title":"PRIVATE TITLE"}},{"type":"citation","input":{"source_handle":"$s"}}]}`
+	input := `{"operations":[{"type":"person","key":"first","input":{"primary_name":{"first_name":"Private Anna"}}},{"type":"person","key":"second","input":{"primary_name":{"first_name":"Private Jamie"}}}]}`
 	if _, _, err := execute(t, input, append(base, "reconcile", "prepare", "--input", "@-", "--output", path)...); err != nil {
 		t.Fatal(err)
 	}
-	before, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
+	readStatus := func() resource.Object {
+		t.Helper()
+		before, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		start := len(fake.Requests())
+		out, diagnostic, err := execute(t, "", "--config", filepath.Join(t.TempDir(), "no-session.json"), "--url", "invalid", "reconcile", "status", path)
+		var status resource.Object
+		if err != nil || diagnostic != "" || jsoninput.Decode([]byte(out), &status) != nil || status["live_checked"] != false {
+			t.Fatal("offline status was inaccurate or required a login", out, diagnostic, err)
+		}
+		after, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(before, after) || len(fake.Requests()) != start || strings.Contains(out, "Private Anna") || strings.Contains(out, "Private Jamie") || strings.Contains(out, `"records":`) {
+			t.Fatal("status exposed records, changed progress or contacted the server", out, err)
+		}
+		return status
 	}
-	start := len(fake.Requests())
-	out, diagnostic, err := execute(t, "", "--config", filepath.Join(t.TempDir(), "no-session.json"), "--url", "invalid", "reconcile", "status", path)
-	var status resource.Object
-	if err != nil || diagnostic != "" || jsoninput.Decode([]byte(out), &status) != nil || status.Str("next_phase") != "records" || status.Str("remaining") != "2" || status["live_checked"] != false || status["complete"] != false || status.Obj("remaining_by_type").Str("sources") != "1" || status.Obj("next_record").Str("step") != "1" {
-		t.Fatal("offline status was inaccurate or required a login", out, diagnostic, err)
+	status := readStatus()
+	if status.Str("next_phase") != "records" || status.Str("remaining") != "2" || status["complete"] != false ||
+		status.Obj("remaining_by_type").Str("people") != "2" || status.Obj("next_record").Str("step") != "1" || status["results"] != nil {
+		t.Fatal("status exposed planned IDs or reported inaccurate progress", status)
 	}
-	after, err := os.ReadFile(path)
-	if err != nil || !bytes.Equal(before, after) || len(fake.Requests()) != start || strings.Contains(out, "PRIVATE TITLE") || strings.Contains(out, `"records":`) {
-		t.Fatal("status exposed records, changed progress or contacted the server", out, err)
+	applied := executeImport(t, base, "reconcile", "apply", path, "--batch-size", "1")
+	status = readStatus()
+	results := status.Obj("results")
+	if status["complete"] != true || len(results) != 2 {
+		t.Fatal("completed status lost keyed results", status)
+	}
+	for _, key := range []string{"first", "second"} {
+		stored := applied.Obj("result").Obj("results").Obj(key)
+		result := results.Obj(key)
+		if result.Str("type") != "person" || result.Str("gramps_id") == "" || result.Str("gramps_id") != stored.Str("gramps_id") || result.Str("handle") != stored.Str("handle") {
+			t.Fatal("status returned a different result from verified apply", key, result, stored)
+		}
+	}
+	if results.Obj("first").Str("handle") == results.Obj("second").Str("handle") {
+		t.Fatal("keys did not distinguish the two people", results)
 	}
 }
 

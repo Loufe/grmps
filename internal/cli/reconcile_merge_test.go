@@ -39,7 +39,8 @@ func TestReconciliationTransfersEventReferenceThenMergesPerson(t *testing.T) {
 	if _, _, err := execute(t, fmt.Sprintf(personConsolidation, ""), append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...); err == nil || !strings.Contains(err.Error(), "--accept-discard future") {
 		t.Fatal("unreviewed discard was accepted", err)
 	}
-	out, _, err := execute(t, fmt.Sprintf(personConsolidation, `,"accept_discard":["future"]`), append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...)
+	withKeys := strings.Replace(personConsolidation, `"operations":[`, `"operations":[{"type":"person","key":"kept","ref":"I1"},{"type":"person","key":"removed","ref":"I2"},`, 1)
+	out, _, err := execute(t, fmt.Sprintf(withKeys, `,"accept_discard":["future"]`), append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...)
 	if err != nil || !strings.Contains(out, `"merge":1,"type":"person","survivor":"I1","survivor_handle":"p1","other":"I2","other_handle":"p2","accepted_discards":["future"]`) || !strings.Contains(out, `"record_changes":5`) {
 		t.Fatal("merge review missing from preview", out, err)
 	}
@@ -62,6 +63,9 @@ func TestReconciliationTransfersEventReferenceThenMergesPerson(t *testing.T) {
 	status := executeImport(t, base, "reconcile", "status", file)
 	if status["complete"] != true || status.Str("merges_completed") != "1" {
 		t.Fatal("merge progress was not saved", status)
+	}
+	if results := status.Obj("results"); results.Obj("kept").Str("gramps_id") != "I1" || results["removed"] != nil {
+		t.Fatal("status should report the kept person and omit the removed person", results)
 	}
 	check := executeImport(t, base, "reconcile", "check", file)
 	if check["ready"] != true || resource.List(check["merges"])[0].Str("state") != "completed" {

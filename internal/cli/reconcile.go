@@ -89,9 +89,9 @@ func (a *app) reconcilePrepareCommand() *cobra.Command {
 	return prepare
 }
 
-const reconcileStatusHelp = "Reads the saved plan only: finished and remaining work, the next phase, uploads needing recovery and who holds the write lock. Saved progress can lag behind the tree; reconcile check compares the plan with live records."
+const reconcileStatusHelp = "Reads saved progress, the next phase, uploads needing recovery and who holds the write lock. Completed plans show result IDs by operation key for records the plan kept. Saved progress can lag behind the tree. Use reconcile check to compare the plan with live records."
 
-const reconcileStatusExample = "  grmps reconcile status plan.json"
+const reconcileStatusExample = "  grmps reconcile status plan.json\n  grmps reconcile status plan.json --jq '.results.parent.gramps_id' -r"
 
 func (a *app) reconcileStatusCommand() *cobra.Command {
 	return pathArgument(&cobra.Command{
