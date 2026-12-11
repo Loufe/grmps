@@ -161,19 +161,34 @@ type sourceComparison struct {
 // structural candidates. Structural alignment never approves Gramps identity
 // reuse: changed events remain explicit possible replacements for review.
 func CompareImports(ctx context.Context, client *gramps.Client, b collection.Bundle, previous PreviousImport, matches []Match) (*Comparison, error) {
-	p, err := newSourceComparison(b, previous, matches)
+	if err := b.ValidateVersion(); err != nil {
+		return nil, err
+	}
+	old, err := previous.comparisonSnapshot()
+	if err != nil {
+		return nil, err
+	}
+	current, err := b.Snapshot()
+	if err != nil {
+		return nil, err
+	}
+	return compareImports(ctx, client, b, old, current, previous.Targets, matches)
+}
+
+func compareImports(ctx context.Context, client *gramps.Client, b collection.Bundle, old, current *collection.Snapshot, previousTargets []PreviousTarget, matches []Match) (*Comparison, error) {
+	p, err := newSourceComparison(old, current, previousTargets, matches)
 	if err != nil {
 		return nil, err
 	}
 	if err := p.align(ctx); err != nil {
 		return nil, err
 	}
-	live, err := readLiveTargets(ctx, client, previous.Targets, matches)
+	live, err := readLiveTargets(ctx, client, previousTargets, matches)
 	if err != nil {
 		return nil, err
 	}
 	targets := &comparisonTargets{previous: p.oldTargets, live: live, guards: []resource.RecordSnapshot{}, guarded: map[string]bool{}}
-	report := &Comparison{PreviousSHA256: p.old.Origin.SHA256, SourceSHA256: p.current.Origin.SHA256, Complete: b.Complete && previous.Bundle.Complete, Counts: map[string]int{}, Changes: []SourceChange{}}
+	report := &Comparison{PreviousSHA256: p.old.Origin.SHA256, SourceSHA256: p.current.Origin.SHA256, Complete: p.current.Complete && p.old.Complete, Counts: map[string]int{}, Changes: []SourceChange{}}
 	ambiguousOld := map[string]bool{}
 	selected := map[string]bool{}
 	for _, ref := range b.Selected {
@@ -219,10 +234,7 @@ func CompareImports(ctx context.Context, client *gramps.Client, b collection.Bun
 	return report, nil
 }
 
-func newSourceComparison(b collection.Bundle, previous PreviousImport, matches []Match) (*sourceComparison, error) {
-	if err := b.ValidateVersion(); err != nil {
-		return nil, err
-	}
+func (previous PreviousImport) comparisonSnapshot() (*collection.Snapshot, error) {
 	if previous.Bundle.Version != collection.BundleVersion {
 		return nil, fmt.Errorf("source comparison baseline version %d lacks current association semantics; re-extract the retained original and establish a reviewed baseline; preserve any execution/recovery state", previous.Bundle.Version)
 	}
@@ -233,19 +245,15 @@ func newSourceComparison(b collection.Bundle, previous PreviousImport, matches [
 	if previous.BundleSHA256 != previousHash || len(previous.Bundle.Selected) == 0 {
 		return nil, fmt.Errorf("invalid source comparison baseline; regenerate the mapping from its fully applied import plan")
 	}
-	old, err := previous.Bundle.Snapshot()
-	if err != nil {
-		return nil, err
-	}
-	current, err := b.Snapshot()
-	if err != nil {
-		return nil, err
-	}
+	return previous.Bundle.Snapshot()
+}
+
+func newSourceComparison(old, current *collection.Snapshot, previousTargets []PreviousTarget, matches []Match) (*sourceComparison, error) {
 	p, err := comparisonOf(old, current)
 	if err != nil {
 		return nil, err
 	}
-	for _, target := range previous.Targets {
+	for _, target := range previousTargets {
 		record, recordErr := old.Get(target.Source)
 		validKind := target.Kind.Valid()
 		if recordErr != nil || !validKind || record.Kind != string(target.Kind) || target.Handle == "" || target.Snapshot == nil || target.Snapshot.Str("handle") != target.Handle || p.oldTargets[target.Source].Handle != "" {
