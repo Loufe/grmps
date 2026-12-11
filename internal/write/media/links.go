@@ -118,10 +118,7 @@ func PlanSaved(ctx context.Context, lookup *resource.Lookup, op planmodel.Operat
 	if err != nil {
 		return mutation, nil, err
 	}
-	record := mutation.Result.Record
-	if len(mutation.Steps) > 0 {
-		record = mutation.Steps[mutation.RecordStep].After
-	}
+	record := mutation.PlannedRecord()
 	links, err := prepareMediaLinks(ctx, lookup, op.To, op.MediaLinks)
 	if err != nil {
 		return mutation, nil, err

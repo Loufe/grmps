@@ -64,10 +64,7 @@ func PlanEvidence(ctx context.Context, lookup *resource.Lookup, options Mutation
 	if err != nil {
 		return MutationPlan{}, err
 	}
-	record := plan.Result.Record
-	if plan.RecordStep >= 0 {
-		record = plan.Steps[plan.RecordStep].After
-	}
+	record := plan.PlannedRecord()
 	switch options.Kind {
 	case resource.Citations:
 		links, linked, err := citationLinkSteps(ctx, lookup, record.Str("handle"), to, false)

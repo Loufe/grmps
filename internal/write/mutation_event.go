@@ -116,11 +116,7 @@ func planEvent(ctx context.Context, lookup *resource.Lookup, options MutationInp
 	if err != nil {
 		return MutationPlan{}, err
 	}
-	event := plan.Result.Record
-	if plan.RecordStep >= 0 {
-		event = plan.Steps[plan.RecordStep].After
-	}
-	steps, linked, err := eventLinkSteps(ctx, lookup, event, links)
+	steps, linked, err := eventLinkSteps(ctx, lookup, plan.PlannedRecord(), links)
 	if err != nil {
 		return MutationPlan{}, err
 	}

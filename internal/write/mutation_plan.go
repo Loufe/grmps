@@ -73,6 +73,15 @@ type MutationPlan struct {
 	RecordStep int // -1 when the result record itself is unchanged.
 }
 
+// PlannedRecord returns the result record after its planned edit, or the
+// current record when the plan only changes related records.
+func (plan MutationPlan) PlannedRecord() resource.Object {
+	if i := plan.RecordStep; i >= 0 && i < len(plan.Steps) {
+		return plan.Steps[i].After
+	}
+	return plan.Result.Record
+}
+
 // Complete reports an execution with the stored result record.
 func (plan MutationPlan) Complete(execution Execution) MutationResult {
 	result := plan.Result

@@ -10,6 +10,24 @@ import (
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
 )
 
+func TestMutationPlanPlannedRecordUsesResultStep(t *testing.T) {
+	current := resource.Object{"handle": "result", "title": "current"}
+	edited := resource.Object{"handle": "result", "title": "edited"}
+	related := Step{After: resource.Object{"handle": "related"}}
+	plan := MutationPlan{
+		Result:     MutationResult{Record: current},
+		Steps:      []Step{related, {After: edited}},
+		RecordStep: 1,
+	}
+	if record := plan.PlannedRecord(); !reflect.DeepEqual(record, edited) {
+		t.Fatal("planned record lost its edit", record)
+	}
+	plan.Steps, plan.RecordStep = []Step{related}, -1
+	if record := plan.PlannedRecord(); !reflect.DeepEqual(record, current) {
+		t.Fatal("related step replaced the unchanged result record", record)
+	}
+}
+
 func TestMutationPlannerOwnsRecordsAndRetainsOriginalGuards(t *testing.T) {
 	fake := grampsfake.New(t)
 	fake.SeedJSON(t, "sources", `{"handle":"s","gramps_id":"S1","title":"Old","future":{"number":9007199254740993,"text":"keep"}}`)

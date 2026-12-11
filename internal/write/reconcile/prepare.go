@@ -101,10 +101,7 @@ func planReconciliationOperation(ctx context.Context, lookup *resource.Lookup, p
 	if err != nil {
 		return err
 	}
-	record := mutation.Result.Record
-	if mutation.RecordStep >= 0 && mutation.RecordStep < len(mutation.Steps) {
-		record = mutation.Steps[mutation.RecordStep].After
-	}
+	record := mutation.PlannedRecord()
 	for _, step := range mutation.Steps {
 		if step.Before != nil && len(resource.Changes(step.Before, step.After)) == 0 {
 			continue

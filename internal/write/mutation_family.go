@@ -264,10 +264,7 @@ func planFamilyMembership(ctx context.Context, lookup *resource.Lookup, ref, lis
 	if err != nil {
 		return MutationPlan{}, err
 	}
-	before, after := plan.Result.Record, plan.Result.Record
-	if plan.RecordStep >= 0 {
-		after = plan.Steps[plan.RecordStep].After
-	}
+	before, after := plan.Result.Record, plan.PlannedRecord()
 	members := planmodel.FamilyMembershipTargets(before, after)
 	members = slices.DeleteFunc(members, func(member planmodel.FamilyPerson) bool { return member.List != list })
 	reciprocal, err := familyPersonSteps(ctx, lookup, after.Str("handle"), members)
