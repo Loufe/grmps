@@ -409,11 +409,11 @@ func (a *app) outputReceipt(cmd *cobra.Command, value output.Text, outcome *plan
 			err = moreText(cmd, value)
 		}
 	}
+	if len(unfiltered) != 0 && (err == nil || output.IsPredicateStatus(err)) {
+		a.incompleteNotice(cmd, unfiltered)
+	}
 	if err != nil {
 		return &outputError{Err: err, Result: outcome}
-	}
-	if len(unfiltered) != 0 {
-		a.incompleteNotice(cmd, unfiltered)
 	}
 	return nil
 }
