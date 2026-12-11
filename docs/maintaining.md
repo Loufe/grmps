@@ -56,7 +56,7 @@ Run `make check` and build on native Linux, macOS and Windows before distributin
 
 ## GitHub releases
 
-1. Push a version tag on `main` such as `v0.1.0`. The release workflow runs the checks workflow, then a read-only job refuses a commit outside `main`, runs `make dist` for the tag without restored caches and verifies the assets with `scripts/check-dist.sh`.
+1. Push a version tag on `main` such as `v0.1.0`. The release workflow first checks that the tag is on `main` and that its version is available. It then runs the checks workflow and builds the tagged archives without restored caches. `scripts/check-dist.sh` verifies the assets.
 2. A separate publishing job downloads the assets, attests them when the repository is public, and publishes a GitHub release with the assets, checksums and generated notes. Tags containing a hyphen publish as prereleases.
 
 The release goes to the repository running the workflow; no owner name is configured in it.

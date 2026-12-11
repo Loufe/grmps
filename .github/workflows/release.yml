@@ -12,7 +12,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  preflight:
+    name: Check release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          existing_tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq -- "$RELEASE_TAG" <<< "$existing_tags"; then
+            printf 'Release %s already exists. Use a new version tag.\n' "$RELEASE_TAG"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A full-depth checkout fetches every branch, including origin/main.
+      - name: Require the tagged commit on main
+        run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
+
   checks:
+    needs: preflight
     uses: ./.github/workflows/checks.yml
     with:
       full: true
@@ -28,9 +52,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      # A full-depth checkout fetches every branch, including origin/main.
-      - name: Require the tagged commit on main
-        run: git merge-base --is-ancestor HEAD refs/remotes/origin/main
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
