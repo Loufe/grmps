@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"context"
-
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
@@ -27,21 +25,15 @@ func (a *app) noteEditCommand() *cobra.Command {
 		if options.MutationInput, err = flags.resolve(cmd, args); err != nil {
 			return err
 		}
-		if cmd.Flags().Changed("text") {
-			body, err := readInput(cmd, text)
-			if err != nil {
-				return err
-			}
-			value := string(body)
-			options.Text = &value
-		}
-		options.Type, options.Preformatted = changedFlag(cmd, "type", kind), changedFlag(cmd, "preformatted", preformatted)
-		if err := options.Validate(); err != nil {
+		if options.Text, err = readNoteText(cmd, text); err != nil {
 			return err
 		}
-		return a.runMutation(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-			return runtime.EditNote(ctx, options)
-		})
+		options.Type, options.Preformatted = changedFlag(cmd, "type", kind), changedFlag(cmd, "preformatted", preformatted)
+		run, err := options.Prepare()
+		if err != nil {
+			return err
+		}
+		return a.runMutation(cmd, run)
 	}
 	inputFlag(cmd, &text, "text", "Text, @FILE or @-; preserves whitespace")
 	cmd.Flags().StringVar(&kind, "type", "", "Note type, e.g. Research or Transcript")

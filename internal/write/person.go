@@ -127,15 +127,6 @@ func appendSurname(name resource.Object, surname string) error {
 	return appendList(name, "surname_list", []any{map[string]any{"_class": "Surname", "surname": surname, "primary": primary}})
 }
 
-// CreatePerson creates the person, or previews it with DryRun.
-func (runtime Runtime) CreatePerson(ctx context.Context, options PersonCreate) (MutationResult, error) {
-	mutation, err := options.Mutation()
-	if err != nil {
-		return MutationResult{}, err
-	}
-	return runtime.Mutate(ctx, mutation)
-}
-
 // PersonEdit changes selected person fields over a generic edit. Names and
 // citations are added unless a removal field names them.
 type PersonEdit struct {

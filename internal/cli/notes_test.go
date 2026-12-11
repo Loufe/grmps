@@ -91,7 +91,11 @@ func TestNoteCreateRunnerWithoutCobra(t *testing.T) {
 	server, _ := recordServer(t)
 	options := write.NoteCreate{Text: new(" transcript\n"), Preformatted: new(true)}
 	runtime := write.NewRuntime(server.Writer(), filepath.Join(t.TempDir(), "write.lock"))
-	result, err := runtime.CreateNote(context.Background(), options)
+	run, err := options.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := run(context.Background(), runtime)
 	if err != nil || !result.Outcome.Verified || result.Record.Str("type") != "Research" {
 		t.Fatalf("note runner: %v, %v", result, err)
 	}
