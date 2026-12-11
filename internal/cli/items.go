@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 
-	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
@@ -61,7 +60,7 @@ func (a *app) itemsCommand(kind resource.Type, help itemTypeHelp) *cobra.Command
 		Example: itemsExample(kind, help),
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if _, err := resource.ItemPatch(kind, list, nil, nil); err != nil {
+			if _, err := resource.PrepareItemPatch(kind, list, nil, nil); err != nil {
 				return err
 			}
 			return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
@@ -131,12 +130,11 @@ func (a *app) editItemCommand(kind resource.Type, help itemTypeHelp) *cobra.Comm
 			if options.Input, err = objectFlag(cmd, "input", input); err != nil {
 				return err
 			}
-			if err := options.Validate(); err != nil {
-				return fault.InvalidInput(err)
+			run, err := options.Prepare()
+			if err != nil {
+				return err
 			}
-			return a.runMutation(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-				return runtime.EditItem(ctx, options)
-			})
+			return a.runMutation(cmd, run)
 		},
 	}
 	cmd.Flags().StringVar(&options.List, "list", "", "Object-list path from TYPE items")

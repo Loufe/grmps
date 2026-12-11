@@ -142,12 +142,8 @@ func (o MutationInput) Patch() (resource.Object, error) {
 	if o.Kind == resource.Families && o.Ref == "" && patch["type"] == nil {
 		patch["type"] = "Unknown"
 	}
-	for _, assignments := range [][]string{o.Adds, o.Removes} {
-		for _, assignment := range assignments {
-			if _, err := resource.ParseHandleListOperation(o.Kind, assignment); err != nil {
-				return nil, err
-			}
-		}
+	if _, err := resource.ParseHandleListOperations(o.Kind, o.Adds, o.Removes); err != nil {
+		return nil, err
 	}
 	ops, err := parseLinkOperations(o)
 	if err != nil {
@@ -246,7 +242,11 @@ func PrepareGenericMutation(ctx context.Context, lookup *resource.Lookup, option
 	if err != nil {
 		return nil, err
 	}
-	if err := resource.ApplyHandleListOperations(ctx, lookup, options.Kind, after, options.Adds, options.Removes); err != nil {
+	handles, err := resource.ParseHandleListOperations(options.Kind, options.Adds, options.Removes)
+	if err != nil {
+		return nil, err
+	}
+	if err := handles.Apply(ctx, lookup, after); err != nil {
 		return nil, err
 	}
 	ops, err := parseLinkOperations(options)
