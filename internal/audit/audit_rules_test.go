@@ -120,13 +120,6 @@ func TestAuditRejectsUnregisteredRuleIDs(t *testing.T) {
 	if err := (AuditOptions{All: true, Rules: []string{"made-up"}}).Validate(); err == nil || !strings.Contains(err.Error(), "unknown audit rule") {
 		t.Fatal("unregistered rule selected", err)
 	}
-	entry := `{"accepted":[{"id":"sha256:` + strings.Repeat("a", 64) + `","rule":"made-up","reason":"Reviewed","records":[]}]}`
-	if _, err := ParseAuditAcceptance([]byte(entry)); err == nil || !strings.Contains(err.Error(), "unknown audit rule") {
-		t.Fatal("acceptance entry for an unregistered rule accepted", err)
-	}
-	if _, err := ParseAuditAcceptance([]byte(strings.Replace(entry, "made-up", string(RuleEventUncited), 1))); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestAuditDefaultSelectsEveryRule(t *testing.T) {
@@ -166,31 +159,5 @@ func TestAuditSkipsDuplicateIdentitiesWithoutDuplicateRules(t *testing.T) {
 	}
 	if _, _, err := d.report(AuditOptions{All: true, Rules: []string{string(RuleSourceDuplicate)}}); err == nil {
 		t.Fatal("source-duplicate did not compare the source")
-	}
-}
-
-func TestAuditReportsStaleAcceptanceOnlyForWholeTreeRules(t *testing.T) {
-	d := newAuditData()
-	auditSeed(t, d, resource.Events, `{"handle":"e1","gramps_id":"E1","type":"Birth","place":"pl","citation_list":[]}`)
-	if err := d.indexOwners(); err != nil {
-		t.Fatal(err)
-	}
-	stale := AuditAcceptedFinding{ID: "sha256:" + strings.Repeat("b", 64), Rule: RuleEventUncited, Reason: "Resolved since", Records: []AuditAcceptedRecord{}}
-	other := AuditAcceptedFinding{ID: "sha256:" + strings.Repeat("c", 64), Rule: RuleMediaTitleEmpty, Reason: "Not run", Records: []AuditAcceptedRecord{}}
-	accepted := &AuditAcceptance{Accepted: []AuditAcceptedFinding{other, stale}}
-	for _, options := range []AuditOptions{{All: true, Rules: []string{string(RuleEventUncited)}, Accepted: accepted}, {Subjects: []string{"event:E1"}, Rules: []string{string(RuleEventUncited)}, Accepted: accepted}} {
-		typed, _, err := d.report(options)
-		if err != nil {
-			t.Fatal(err)
-		}
-		result, _ := resource.ObjectOf(typed)
-		acceptance := result.Obj("acceptance")
-		entries := resource.List(acceptance["stale"])
-		if options.All && (len(entries) != 1 || entries[0].Str("id") != stale.ID || entries[0].Str("rule") != string(RuleEventUncited)) {
-			t.Fatal("whole-tree audit missed or overreported stale entries", acceptance)
-		}
-		if !options.All && acceptance["stale"] != nil {
-			t.Fatal("scoped audit claimed stale entries", acceptance)
-		}
 	}
 }

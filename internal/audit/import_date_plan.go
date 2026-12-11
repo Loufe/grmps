@@ -2,8 +2,10 @@ package audit
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
+	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
 )
@@ -45,7 +47,11 @@ func (p ImportDatePlan) RenderText(layout *output.Layout) {
 // PlanImportDates proposes deletion batches from a complete read of the chosen
 // audit scope. Each owner counts once per batch, even if several notes refer to it.
 func (r *Reader) PlanImportDates(ctx context.Context, options AuditOptions, limit int) (ImportDatePlan, error) {
+	if limit < 1 || limit > MaxImportDateBatchChanges {
+		return ImportDatePlan{}, fault.InvalidInput(fmt.Errorf("import-date batch limit must be between 1 and %d record changes", MaxImportDateBatchChanges))
+	}
 	options.Rules = []string{string(RuleNoteImportDate)}
+	options.Limit, options.Summary = 0, false
 	report, _, _, err := r.evidence(ctx, options)
 	if err != nil {
 		return ImportDatePlan{}, err

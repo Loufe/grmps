@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -17,30 +18,22 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
-// AuditFinding is one finding in audit run output: its identity and rule, which of the rule's cases it is when the rule distinguishes them, how it was reviewed, the records it names, the rule's evidence and the suggested next step. Acceptance is present only for accepted findings shown with an acceptance file, and reopened ones. Details stay an Object: each rule reports its own evidence, task annotations extend it, and saved runs decode it.
+// AuditFinding is one finding in audit run output: its identity and rule, which of the rule's cases it is when the rule distinguishes them, the records it names, the rule's evidence and the suggested next step. Details stay an Object: each rule reports its own evidence, task annotations extend it, and saved runs decode it.
 type AuditFinding struct {
-	ID         string             `json:"id"`
-	Rule       RuleID             `json:"rule"`
-	Kind       string             `json:"kind"`
-	Class      string             `json:"class,omitempty"`
-	Acceptance *FindingAcceptance `json:"acceptance,omitempty"`
-	Records    []FindingRecord    `json:"records"`
-	Details    resource.Object    `json:"details"`
-	Suggestion string             `json:"suggestion"`
+	ID         string          `json:"id"`
+	Rule       RuleID          `json:"rule"`
+	Kind       string          `json:"kind"`
+	Class      string          `json:"class,omitempty"`
+	Records    []FindingRecord `json:"records"`
+	Details    resource.Object `json:"details"`
+	Suggestion string          `json:"suggestion"`
 }
 
-// FindingRecord is a record a finding names, with the content hash an acceptance binds and the field path the finding concerns.
+// FindingRecord is a record a finding names, with a content hash for reviewed repairs and the field path the finding concerns.
 type FindingRecord struct {
 	RecordLabel
 	RecordHash string `json:"record_hash"`
 	Path       string `json:"path"`
-}
-
-// FindingAcceptance is a finding's recorded review: accepted, or reopened with the records changed since.
-type FindingAcceptance struct {
-	Status  string   `json:"status"`
-	Reason  string   `json:"reason"`
-	Changed []string `json:"changed,omitzero"`
 }
 
 // DecodeRunFindings returns the findings of audit run JSON in output order,
@@ -73,10 +66,6 @@ type auditReporter struct {
 	mediaMetadataScope map[string]bool
 	transcriptions     map[string]transcriptionCoverage
 	hashes             map[string]string
-}
-
-func (r *auditReporter) enabled(id RuleID) bool {
-	return slices.ContainsFunc(r.rules, func(rule auditRule) bool { return rule.ID == id })
 }
 
 func (r *auditReporter) add(rule auditRule, records []resource.RecordSnapshot, path string, details resource.Object) error {
@@ -122,37 +111,26 @@ func memo(cache *map[string]string, key string, compute func() (string, error)) 
 	return value, nil
 }
 
-// Report is an audit run: its findings with their count and total, the transaction and tree read, the scope and rules, counts of the records inspected, read as context and found by rule and by each rule's classes, the coverage of text-bearing media, and the use of an acceptance file. A summary omits the findings and keeps the rest.
+// Report holds the scope, findings, evidence counts and transcription coverage of an audit run. A summary omits individual findings.
 type Report struct {
-	Records               []AuditFinding     `json:"records,omitzero"`
-	Count                 int                `json:"count"`
-	Total                 int                `json:"total"`
-	Complete              bool               `json:"complete"`
-	ScopeComplete         bool               `json:"scope_complete"`
-	Transaction           string             `json:"transaction"`
-	Tree                  resource.Object    `json:"tree"`
-	Scope                 ReportScope        `json:"scope"`
-	Rules                 []string           `json:"rules"`
-	RuleCounts            map[RuleID]int     `json:"rule_counts"`
-	ClassCounts           ClassCounts        `json:"class_counts"`
-	Inspected             map[string]int     `json:"inspected"`
-	Context               map[string]int     `json:"context"`
-	TranscriptionCoverage map[string]int     `json:"transcription_coverage"`
-	Acceptance            *AcceptanceSummary `json:"acceptance,omitempty"`
+	Records               []AuditFinding  `json:"records,omitzero"`
+	Count                 int             `json:"count"`
+	Total                 int             `json:"total"`
+	Complete              bool            `json:"complete"`
+	ScopeComplete         bool            `json:"scope_complete"`
+	Transaction           string          `json:"transaction"`
+	Tree                  resource.Object `json:"tree"`
+	Scope                 ReportScope     `json:"scope"`
+	Rules                 []string        `json:"rules"`
+	RuleCounts            map[RuleID]int  `json:"rule_counts"`
+	ClassCounts           ClassCounts     `json:"class_counts"`
+	Inspected             map[string]int  `json:"inspected"`
+	Context               map[string]int  `json:"context"`
+	TranscriptionCoverage map[string]int  `json:"transcription_coverage"`
 }
 
 // ClassCounts counts the findings of each rule that distinguishes classes, by class.
 type ClassCounts map[RuleID]map[string]int
-
-// AcceptanceSummary is how an audit used an acceptance file: its entries, the findings it accepted (by rule) and reopened, whether accepted findings are shown, and for a whole-tree audit the entries no finding matches any more.
-type AcceptanceSummary struct {
-	Entries            int               `json:"entries"`
-	Accepted           int               `json:"accepted"`
-	Reopened           int               `json:"reopened"`
-	AcceptedRuleCounts map[RuleID]int    `json:"accepted_rule_counts"`
-	AcceptedShown      bool              `json:"accepted_shown"`
-	Stale              []StaleAcceptance `json:"stale,omitzero"`
-}
 
 // report returns the audit result and its listed findings.
 func (d *auditData) report(options AuditOptions) (Report, []AuditFinding, error) {
@@ -176,29 +154,7 @@ func (d *auditData) report(options AuditOptions) (Report, []AuditFinding, error)
 		return strings.Compare(a.ID, b.ID)
 	})
 	byRule, byClass := map[RuleID]int{}, ClassCounts{}
-	findings := []AuditFinding{}
-	var acceptance *AcceptanceSummary
-	var index auditAcceptanceIndex
-	if options.Accepted != nil {
-		acceptance = &AcceptanceSummary{Entries: len(options.Accepted.Accepted), AcceptedRuleCounts: map[RuleID]int{}, AcceptedShown: options.ShowAccepted}
-		index = options.Accepted.index()
-	}
 	for _, finding := range r.findings {
-		if acceptance != nil {
-			status, entry, changed := index.acceptanceStatus(finding)
-			switch status {
-			case "accepted":
-				acceptance.Accepted++
-				acceptance.AcceptedRuleCounts[finding.Rule]++
-				if !options.ShowAccepted {
-					continue
-				}
-				finding.Acceptance = &FindingAcceptance{Status: status, Reason: entry.Reason}
-			case "reopened":
-				acceptance.Reopened++
-				finding.Acceptance = &FindingAcceptance{Status: status, Reason: entry.Reason, Changed: changed}
-			}
-		}
 		byRule[finding.Rule]++
 		if finding.Class != "" {
 			if byClass[finding.Rule] == nil {
@@ -206,18 +162,15 @@ func (d *auditData) report(options AuditOptions) (Report, []AuditFinding, error)
 			}
 			byClass[finding.Rule][finding.Class]++
 		}
-		findings = append(findings, finding)
 	}
-	if acceptance != nil && options.All {
-		acceptance.Stale = options.Accepted.staleEntries(r)
-	}
+	findings := r.findings
 	total := len(findings)
 	if options.Limit > 0 && total > options.Limit {
 		findings = findings[:options.Limit]
 	}
 	report := Report{
 		Records: findings, Count: len(findings), Total: total, Complete: len(findings) == total, ScopeComplete: true,
-		Rules: r.ruleIDs(), RuleCounts: byRule, ClassCounts: byClass, Inspected: counts, Context: context, TranscriptionCoverage: coverage, Acceptance: acceptance,
+		Rules: r.ruleIDs(), RuleCounts: byRule, ClassCounts: byClass, Inspected: counts, Context: context, TranscriptionCoverage: coverage,
 	}
 	return report, findings, nil
 }
@@ -619,25 +572,33 @@ func (d *auditData) importDate(note resource.Object) resource.Object {
 	}
 	handle := note.Str("handle")
 	owners := []dateOwner{}
-	relation := duplicateOwnerDate
 	for _, owner := range d.owners[auditKey(resource.Notes, handle)] {
-		entry := d.importDateOwner(owner, handle, original)
-		if relation == duplicateOwnerDate && entry.Issue != "" {
-			relation = entry.Issue
-		}
-		owners = append(owners, entry)
+		owners = append(owners, d.importDateOwner(owner, handle, original))
 	}
-	if len(owners) == 0 {
-		relation = "no_dated_owner"
-	} else if relation == duplicateOwnerDate && !plainImportDateNote(note) {
-		relation = "note_metadata"
-	}
-	details["relation"] = relation
+	slices.SortFunc(owners, func(a, b dateOwner) int {
+		return cmp.Or(strings.Compare(a.Type, b.Type), strings.Compare(a.Handle, b.Handle))
+	})
+	details["relation"] = importDateRelation(note, owners)
 	details["owners"] = owners
 	return details
 }
 
 const duplicateOwnerDate = "duplicates_owner_date"
+
+func importDateRelation(note resource.Object, owners []dateOwner) string {
+	if len(owners) == 0 {
+		return "no_dated_owner"
+	}
+	for _, owner := range owners {
+		if owner.Issue != "" {
+			return owner.Issue
+		}
+	}
+	if !plainImportDateNote(note) {
+		return "note_metadata"
+	}
+	return duplicateOwnerDate
+}
 
 func (d *auditData) importDateOwner(owner resource.Reference, handle string, original resource.Object) dateOwner {
 	record := d.get(owner.Type, owner.Handle)
@@ -700,8 +661,7 @@ func scanNoteTypeVariants(r *auditReporter, _ auditRule, add findingAdder) error
 	return nil
 }
 
-// noteTypeVariantIdentity binds a finding to its set of spellings, so a new or
-// retired spelling is reviewed afresh rather than staying accepted.
+// noteTypeVariantIdentity binds a finding to its spellings, regardless of how many notes use each one.
 func noteTypeVariantIdentity(details resource.Object) string {
 	return fmt.Sprintf("%q", slices.Sorted(maps.Keys(details.Obj("counts"))))
 }

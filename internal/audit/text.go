@@ -55,9 +55,6 @@ func (r Report) RenderText(p *output.Layout) {
 	if r.Records != nil && r.Count < r.Total {
 		p.Linef("Showing %d of %d findings.", r.Count, r.Total)
 	}
-	if r.Acceptance != nil {
-		r.Acceptance.renderText(p)
-	}
 }
 
 func (s ReportScope) renderText(p *output.Layout) {
@@ -76,18 +73,6 @@ func (s ReportScope) renderText(p *output.Layout) {
 	}
 }
 
-func (a AcceptanceSummary) renderText(p *output.Layout) {
-	p.Fields(output.Field("Acceptance entries", a.Entries), output.Field("Accepted findings", a.Accepted),
-		output.Field("Reopened findings", a.Reopened), output.Field("Show accepted findings", a.AcceptedShown))
-	if len(a.Stale) > 0 {
-		p.Section("Stale acceptances", len(a.Stale), func(p *output.Layout) {
-			for _, entry := range a.Stale {
-				p.Line(entry.ID, string(entry.Rule), entry.Reason)
-			}
-		})
-	}
-}
-
 func (f AuditFinding) RenderText(p *output.Layout) {
 	p.Line(string(f.Rule), f.ID)
 	p.Indent(func(p *output.Layout) {
@@ -97,9 +82,6 @@ func (f AuditFinding) RenderText(p *output.Layout) {
 			}
 		})
 		f.renderDetails(p)
-		if f.Acceptance != nil {
-			p.Fields(output.Field("Disposition", f.Acceptance.Status), output.Field("Reason", f.Acceptance.Reason))
-		}
 		p.Fields(output.Field("Next step", f.Suggestion))
 	})
 }
@@ -182,7 +164,7 @@ func renderDateOwners(p *output.Layout, details resource.Object) {
 			if owner.Date != nil {
 				date = *owner.Date
 			}
-			p.Line(owner.TextLabel(), date)
+			p.Line(owner.TextLabel(), date, strings.ReplaceAll(owner.Issue, "_", " "))
 		}
 	})
 }
@@ -220,10 +202,4 @@ func renderVitalClaims(p *output.Layout, details resource.Object) {
 		}
 		p.Table([]string{"ID", "Date", "Description", "Selection"}, rows)
 	})
-}
-
-func (r AcceptResult) RenderText(p *output.Layout) {
-	p.Fields(output.Field("Acceptance file", r.File), output.Field("Entries", r.Entries), output.Field("Transaction", r.Transaction))
-	p.Lines("Added", r.Added)
-	p.Lines("Updated", r.Updated)
 }

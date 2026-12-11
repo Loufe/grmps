@@ -67,7 +67,7 @@ func (r *Reader) LocatorCandidates(ctx context.Context, options AuditOptions, li
 		return LocatorBatch{}, fault.InvalidInput(errors.New("locator batch size must be between 1 and 25"))
 	}
 	options.Rules = []string{string(RuleCitationLocatorEmpty)}
-	options.Limit, options.Summary, options.ShowAccepted = 0, false, false
+	options.Limit, options.Summary = 0, false
 	report, findings, data, err := r.evidence(ctx, options)
 	if err != nil {
 		return LocatorBatch{}, err
