@@ -136,7 +136,7 @@ type EventCreate struct {
 }
 
 // Prepare validates the creation and its links without contacting the server.
-func (o EventCreate) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
+func (o EventCreate) Prepare() (MutationRunner, error) {
 	if o.Kind != resource.Events || o.Ref != "" {
 		return nil, fault.InvalidInput(errors.New("event creation requires event mutation options without a record reference"))
 	}

@@ -19,7 +19,7 @@ type ItemEdit struct {
 }
 
 // Prepare validates the edit and returns the write without contacting the server.
-func (o ItemEdit) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
+func (o ItemEdit) Prepare() (MutationRunner, error) {
 	if err := resource.ValidateItemSelector(o.Selector); err != nil {
 		return nil, err
 	}

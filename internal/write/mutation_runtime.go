@@ -9,6 +9,9 @@ import (
 	"github.com/Loufe/grmps/internal/resource/endpoint"
 )
 
+// MutationRunner runs a prepared mutation against a write runtime.
+type MutationRunner = func(context.Context, Runtime) (MutationResult, error)
+
 func (runtime Runtime) Mutate(ctx context.Context, mutation PreparedMutation) (MutationResult, error) {
 	plan, err := mutation.Plan(ctx, resource.NewLookup(runtime.Client()))
 	if err != nil {

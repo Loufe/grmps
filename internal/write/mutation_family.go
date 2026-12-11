@@ -351,7 +351,7 @@ func PlanSavedFamilies(ctx context.Context, lookup *resource.Lookup, ops []planm
 }
 
 // Prepare validates the creation and its members without contacting the server.
-func (o FamilyCreate) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
+func (o FamilyCreate) Prepare() (MutationRunner, error) {
 	if o.Kind != resource.Families || o.Ref != "" {
 		return nil, fault.InvalidInput(errors.New("family creation requires family mutation options without a record reference"))
 	}
