@@ -71,44 +71,22 @@ type ItemOrder struct {
 	Move, DryRun        bool
 }
 
-// Validate checks the order without contacting the server.
-func (o ItemOrder) Validate() error {
-	_, err := o.insertion()
-	return err
-}
-
-// insertion validates the order and returns the item to insert, or nil for a
-// move.
-func (o ItemOrder) insertion() (resource.Object, error) {
+// Prepare validates the order and returns the write without contacting the server.
+func (o ItemOrder) Prepare() (MutationRunner, error) {
+	var apply resource.ItemOrderFunc
+	var err error
 	if o.Move {
-		return nil, fault.InvalidInput(resource.ValidateItemMove(o.Kind, o.List, o.Selector, o.Position))
+		apply, err = resource.PrepareItemMove(o.Kind, o.List, o.Selector, o.Position)
+	} else {
+		apply, err = resource.PrepareItemInsertion(o.Kind, o.List, o.Input, o.Sets, o.Position)
 	}
-	item, err := resource.ItemInsertion(o.Kind, o.List, o.Input, o.Sets)
 	if err != nil {
-		return nil, fault.InvalidInput(err)
+		return nil, err
 	}
-	return item, fault.InvalidInput(o.Position.Validate())
-}
-
-// OrderItem inserts or moves the item, or previews it with DryRun.
-func (runtime Runtime) OrderItem(ctx context.Context, options ItemOrder) (MutationResult, error) {
-	item, err := options.insertion()
-	if err != nil {
-		return MutationResult{}, err
-	}
-	mutation := MutationInput{Kind: options.Kind, Ref: options.Ref, DryRun: options.DryRun}
-	return runtime.MutatePrepared(ctx, mutation, func(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
-		if options.Move {
-			return record, resource.MoveItem(options.Kind, record, options.List, options.Selector, options.Position)
-		}
-		// Each invocation owns the resolved item; options and caller inputs stay reusable.
-		value, err := resource.Clone(item)
-		if err != nil {
-			return nil, err
-		}
-		if err := resource.ResolveReferences(ctx, lookup, value, resource.Type{}); err != nil {
-			return nil, err
-		}
-		return record, resource.InsertItem(options.Kind, record, options.List, value, options.Position)
-	})
+	mutation := MutationInput{Kind: o.Kind, Ref: o.Ref, DryRun: o.DryRun}
+	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
+		return runtime.MutatePrepared(ctx, mutation, func(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
+			return record, apply(ctx, lookup, record)
+		})
+	}, nil
 }

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/resource"
@@ -46,12 +45,11 @@ func (a *app) itemOrderCommand(kind resource.Type, help itemTypeHelp, move bool)
 			if options.Input, err = objectFlag(cmd, "input", input); err != nil {
 				return err
 			}
-			if err := options.Validate(); err != nil {
+			run, err := options.Prepare()
+			if err != nil {
 				return err
 			}
-			return a.runMutation(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-				return runtime.OrderItem(ctx, options)
-			})
+			return a.runMutation(cmd, run)
 		},
 	}
 	cmd.Flags().StringVar(&options.List, "list", "", "Object-list path from TYPE items")
