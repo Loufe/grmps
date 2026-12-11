@@ -218,7 +218,7 @@ func (o PersonEdit) Prepare() (_ MutationRunner, err error) {
 	}
 	citations := o.citationEdits()
 	prepare := func(ctx context.Context, lookup *resource.Lookup, person resource.Object) (resource.Object, error) {
-		person, err := applyResolvedPatch(ctx, lookup, mutation.Kind, person, input)
+		person, err := ApplyResolvedPatch(ctx, lookup, mutation.Kind, person, input)
 		if err != nil {
 			return nil, err
 		}

@@ -18,7 +18,7 @@ func TestReconciliationSpecialOperationsRejectMixedFields(t *testing.T) {
 	} {
 		t.Run(base.name, func(t *testing.T) {
 			kind, _ := resource.Find(base.op.Type)
-			if err := validateOperation(0, base.op, kind); err != nil {
+			if err := (&orderedOperation{}).prepareOperation(0, base.op, kind); err != nil {
 				t.Fatal("standalone operation rejected", err)
 			}
 			for _, field := range []struct {
@@ -43,7 +43,7 @@ func TestReconciliationSpecialOperationsRejectMixedFields(t *testing.T) {
 				t.Run(field.name, func(t *testing.T) {
 					op := base.op
 					field.add(&op)
-					if err := validateOperation(0, op, kind); err == nil {
+					if err := (&orderedOperation{}).prepareOperation(0, op, kind); err == nil {
 						t.Fatal("mixed operation fields were accepted", op)
 					}
 				})
@@ -56,7 +56,7 @@ func TestReconciliationSpecialOperationsRejectMixedFields(t *testing.T) {
 		{Type: "source", Ref: "S1", Task: &planmodel.TaskInput{}, Transfer: &planmodel.TransferInput{From: "person:I1", To: "person:I2"}},
 	} {
 		kind, _ := resource.Find(pair.Type)
-		if err := validateOperation(0, pair, kind); err == nil {
+		if err := (&orderedOperation{}).prepareOperation(0, pair, kind); err == nil {
 			t.Fatal("two special operations were combined", pair)
 		}
 	}

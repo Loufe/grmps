@@ -158,9 +158,7 @@ func (o MutationInput) preparePatch(patch resource.Object, otherChanges bool) (m
 	if o.Kind == resource.Events && o.Ref == "" && strings.TrimSpace(patch.Str("type")) == "" {
 		return m, errors.New("event creation requires --type or type in --input/--set")
 	}
-	if o.Kind == resource.Families && o.Ref == "" && patch["type"] == nil {
-		patch["type"] = "Unknown"
-	}
+	familyCreate := o.Kind == resource.Families && o.Ref == ""
 	m.handles, err = resource.ParseHandleListOperations(o.Kind, o.Adds, o.Removes)
 	if err != nil {
 		return m, err
@@ -169,7 +167,7 @@ func (o MutationInput) preparePatch(patch resource.Object, otherChanges bool) (m
 	if err != nil {
 		return m, err
 	}
-	if !otherChanges && len(patch)+len(m.handles.Entries)+len(m.links)+len(o.Attributes.Set)+len(o.Attributes.Remove) == 0 && o.OriginalURL == nil {
+	if !otherChanges && !familyCreate && len(patch)+len(m.handles.Entries)+len(m.links)+len(o.Attributes.Set)+len(o.Attributes.Remove) == 0 && o.OriginalURL == nil {
 		return m, errors.New("supply --input, --set, --add/--remove or a link operation")
 	}
 	if o.Ref == "" && !schema.CanCreateJSON(o.Kind.Kind()) {
@@ -266,8 +264,8 @@ func PlanPrepared(ctx context.Context, lookup *resource.Lookup, options Mutation
 	return plan, nil
 }
 
-// applyResolvedPatch keeps unresolved IDs in the reusable patch.
-func applyResolvedPatch(ctx context.Context, lookup *resource.Lookup, kind resource.Type, record, patch resource.Object) (resource.Object, error) {
+// ApplyResolvedPatch keeps unresolved IDs in the reusable patch.
+func ApplyResolvedPatch(ctx context.Context, lookup *resource.Lookup, kind resource.Type, record, patch resource.Object) (resource.Object, error) {
 	owned, err := resource.Clone(patch)
 	if err != nil {
 		return nil, err
@@ -278,10 +276,18 @@ func applyResolvedPatch(ctx context.Context, lookup *resource.Lookup, kind resou
 	return resource.ApplyPatch(kind, record, owned)
 }
 
+// ApplyRecordPatch applies the supplied record fields to a composed edit.
+func (m PreparedMutation) ApplyRecordPatch(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
+	return ApplyResolvedPatch(ctx, lookup, m.kind, record, m.patch)
+}
+
 func (m PreparedMutation) apply(ctx context.Context, lookup *resource.Lookup, record resource.Object) (resource.Object, error) {
-	after, err := applyResolvedPatch(ctx, lookup, m.kind, record, m.patch)
+	after, err := m.ApplyRecordPatch(ctx, lookup, record)
 	if err != nil {
 		return nil, err
+	}
+	if m.kind == resource.Families && m.ref == "" && after["type"] == nil {
+		after["type"] = "Unknown"
 	}
 	if err := m.handles.Apply(ctx, lookup, after); err != nil {
 		return nil, err

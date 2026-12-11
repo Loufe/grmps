@@ -2,6 +2,7 @@ package reconcile
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
 	"github.com/Loufe/grmps/internal/planmodel"
@@ -9,36 +10,79 @@ import (
 	"github.com/Loufe/grmps/internal/write"
 )
 
-func planSavedLists(ctx context.Context, lookup *resource.Lookup, op planmodel.Operation) (write.MutationPlan, error) {
-	kind, _ := resource.Find(op.Type)
-	return write.PlanPrepared(ctx, lookup, write.MutationInput{Kind: kind, Ref: op.Ref}, func(ctx context.Context, _ *resource.Lookup, base resource.Object) (resource.Object, error) {
-		patch, err := resource.MutationPatch(kind, op.Input, nil, nil)
+type savedLists struct {
+	names []planmodel.NameInput
+	urls  []resource.Object
+	links []resource.LinkOperation
+}
+
+func (lists *savedLists) prepare(op planmodel.Operation, kind resource.Type) error {
+	if len(op.Names) > 0 && kind != resource.People {
+		return fmt.Errorf("names require type person")
+	}
+	for _, name := range op.Names {
+		patch, err := resource.MutationPatch(kind, resource.Object{"primary_name": name.Input}, nil, nil)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if err := resource.ResolveReferences(ctx, lookup, patch, resource.Type{}); err != nil {
-			return nil, err
-		}
-		base, err = resource.ApplyPatch(kind, base, patch)
-		if err != nil {
-			return nil, err
-		}
-		names := slices.Clone(op.Names)
-		slices.SortStableFunc(names, func(a, b planmodel.NameInput) int {
-			if a.Primary && !b.Primary {
-				return -1
-			}
-			if b.Primary && !a.Primary {
-				return 1
-			}
+		lists.names = append(lists.names, planmodel.NameInput{Primary: name.Primary, Input: patch.Obj("primary_name")})
+	}
+	slices.SortStableFunc(lists.names, func(a, b planmodel.NameInput) int {
+		if a.Primary == b.Primary {
 			return 0
-		})
-		for _, name := range names {
-			validated, err := resource.MutationPatch(kind, resource.Object{"primary_name": name.Input}, nil, nil)
+		}
+		if a.Primary {
+			return -1
+		}
+		return 1
+	})
+	if len(op.URLs) > 0 {
+		patch, err := resource.MutationPatch(kind, resource.Object{"urls": op.URLs}, nil, nil)
+		if err != nil {
+			return err
+		}
+		lists.urls, _, err = patch.ObjectsField("urls")
+		if err != nil {
+			return err
+		}
+	}
+	if len(op.RepositoryRefs) > 0 && kind != resource.Sources {
+		return fmt.Errorf("repository_refs requires type source")
+	}
+	if len(op.PersonRefs) > 0 && kind != resource.People {
+		return fmt.Errorf("person_refs requires type person")
+	}
+	for _, group := range []struct {
+		path   string
+		inputs []resource.Object
+	}{{"reporef_list", op.RepositoryRefs}, {"person_ref_list", op.PersonRefs}} {
+		for _, input := range group.inputs {
+			link, err := resource.NewLinkOperation(kind, "add", group.path, input)
+			if err != nil {
+				return err
+			}
+			lists.links = append(lists.links, link)
+		}
+	}
+	return nil
+}
+
+func (o orderedOperation) planSavedLists(ctx context.Context, lookup *resource.Lookup, kind resource.Type, ref string) (write.MutationPlan, error) {
+	return write.PlanPrepared(ctx, lookup, write.MutationInput{Kind: kind, Ref: ref}, func(ctx context.Context, lookup *resource.Lookup, base resource.Object) (resource.Object, error) {
+		var err error
+		if o.uploadPatch != nil {
+			base, err = write.ApplyResolvedPatch(ctx, lookup, kind, base, o.uploadPatch)
+		} else {
+			base, err = o.mutation.ApplyRecordPatch(ctx, lookup, base)
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, name := range o.lists.names {
+			input, err := resource.Clone(name.Input)
 			if err != nil {
 				return nil, err
 			}
-			input := validated.Obj("primary_name")
 			if err := resource.ResolveReferences(ctx, lookup, input, resource.Type{}); err != nil {
 				return nil, err
 			}
@@ -46,41 +90,16 @@ func planSavedLists(ctx context.Context, lookup *resource.Lookup, op planmodel.O
 				return nil, err
 			}
 		}
-		for _, input := range op.URLs {
-			validated, err := resource.MutationPatch(kind, resource.Object{"urls": []any{input}}, nil, nil)
-			if err != nil {
-				return nil, err
-			}
-			if err := resource.AppendURL(base, resource.List(validated["urls"])[0]); err != nil {
+		for _, url := range o.lists.urls {
+			if err := resource.AppendURL(base, url); err != nil {
 				return nil, err
 			}
 		}
-		for _, ref := range listRefs(op) {
-			link, err := resource.NewLinkOperation(kind, "add", ref.list, ref.input)
-			if err != nil {
-				return nil, err
-			}
-			if err := resource.ApplyLinkOperations(ctx, lookup, base, []resource.LinkOperation{link}); err != nil {
+		for i := range o.lists.links {
+			if err := resource.ApplyLinkOperations(ctx, lookup, base, o.lists.links[i:i+1]); err != nil {
 				return nil, err
 			}
 		}
 		return base, nil
 	})
-}
-
-type listRef struct {
-	list  string
-	input resource.Object
-}
-
-// listRefs are the native references an operation appends to its record.
-func listRefs(op planmodel.Operation) []listRef {
-	refs := []listRef{}
-	for _, input := range op.RepositoryRefs {
-		refs = append(refs, listRef{"reporef_list", input})
-	}
-	for _, input := range op.PersonRefs {
-		refs = append(refs, listRef{"person_ref_list", input})
-	}
-	return refs
 }

@@ -38,13 +38,22 @@ func PrepareOperations(operations []planmodel.Operation) (func(context.Context, 
 	}, nil
 }
 
-// validateOperation checks the supported field combinations before dependency resolution.
-func validateOperation(i int, op planmodel.Operation, kind resource.Type) error {
+// prepareOperation checks field combinations and retains validated list additions.
+func (o *orderedOperation) prepareOperation(i int, op planmodel.Operation, kind resource.Type) error {
 	if err := validateTaskOperation(op, kind); err != nil {
 		return err
 	}
-	if err := validateRecordAdditions(op, kind); err != nil {
+	if err := o.lists.prepare(op, kind); err != nil {
 		return err
+	}
+	if op.Family != nil && (kind != resource.Families || op.Ref == "" && op.Key == "") {
+		return fmt.Errorf("family memberships require type family and ref or key")
+	}
+	if op.Upload != nil && (kind != resource.Media || op.Ref != "" || op.Upload.File == "") {
+		return fmt.Errorf("upload requires type media, a file, and no existing ref")
+	}
+	if len(op.MediaLinks) > 0 && kind != resource.Media {
+		return fmt.Errorf("media_links requires type media")
 	}
 	if err := validateExclusiveOperations(i, op); err != nil {
 		return err
@@ -67,47 +76,6 @@ func hasRecordMutationFields(op planmodel.Operation) bool {
 func validateTaskOperation(op planmodel.Operation, kind resource.Type) error {
 	if op.Task != nil && (kind != resource.Sources || hasRecordMutationFields(op)) {
 		return fmt.Errorf("task requires type source and cannot combine generic mutation fields")
-	}
-	return nil
-}
-
-func validateRecordAdditions(op planmodel.Operation, kind resource.Type) error {
-	if len(op.Names) > 0 && kind != resource.People {
-		return fmt.Errorf("names require type person")
-	}
-	for _, name := range op.Names {
-		if _, err := resource.MutationPatch(kind, resource.Object{"primary_name": name.Input}, nil, nil); err != nil {
-			return err
-		}
-	}
-	if len(op.URLs) > 0 {
-		values := []any{}
-		for _, u := range op.URLs {
-			values = append(values, u)
-		}
-		if _, err := resource.MutationPatch(kind, resource.Object{"urls": values}, nil, nil); err != nil {
-			return err
-		}
-	}
-	if len(op.RepositoryRefs) > 0 && kind != resource.Sources {
-		return fmt.Errorf("repository_refs requires type source")
-	}
-	if len(op.PersonRefs) > 0 && kind != resource.People {
-		return fmt.Errorf("person_refs requires type person")
-	}
-	for _, ref := range listRefs(op) {
-		if _, err := resource.NewLinkOperation(kind, "add", ref.list, ref.input); err != nil {
-			return err
-		}
-	}
-	if op.Family != nil && (kind != resource.Families || op.Ref == "" && op.Key == "") {
-		return fmt.Errorf("family memberships require type family and ref or key")
-	}
-	if op.Upload != nil && (kind != resource.Media || op.Ref != "" || op.Upload.File == "") {
-		return fmt.Errorf("upload requires type media, a file, and no existing ref")
-	}
-	if len(op.MediaLinks) > 0 && kind != resource.Media {
-		return fmt.Errorf("media_links requires type media")
 	}
 	return nil
 }
