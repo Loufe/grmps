@@ -26,6 +26,31 @@ func TestReconciliationDiffDistinguishesKnownDeletionFromNotStartedUpdate(t *tes
 	}
 }
 
+func TestReconciliationDiffUsesFirstPriorEffectForEachRecord(t *testing.T) {
+	person := resource.Object{"handle": "shared", "gramps_id": "I1", "gender": 1}
+	sourceBefore := resource.Object{"handle": "shared", "gramps_id": "S1", "title": "Original"}
+	sourceAfter := resource.Object{"handle": "shared", "gramps_id": "S1", "title": "Updated"}
+	note := resource.Object{"handle": "unchanged", "gramps_id": "N1"}
+	before := planmodel.Reconciliation{NativeEffects: []planmodel.RecordEffect{
+		{Type: resource.Sources, Handle: "shared", After: sourceBefore},
+		{Type: resource.People, Handle: "shared", Before: person},
+		{Type: resource.People, Handle: "shared", After: person},
+	}}
+	after := planmodel.Reconciliation{NativeEffects: []planmodel.RecordEffect{
+		{Type: resource.People, Handle: "shared", Before: person, After: person, Unknown: true},
+		{Type: resource.Sources, Handle: "shared", Before: sourceAfter, After: sourceAfter},
+		{Type: resource.Notes, Handle: "unchanged", Before: note, After: note},
+	}}
+	want := []planmodel.RecordDiff{
+		write.Diff(resource.People, nil, person),
+		write.Diff(resource.Sources, sourceBefore, sourceAfter),
+	}
+	want[0].Uncertain = true
+	if got := reconciliationDiffs(before, after); !reflect.DeepEqual(got, want) {
+		t.Fatalf("reconciliationDiffs = %+v, want %+v", got, want)
+	}
+}
+
 func TestReconciliationStatusReportsPendingNativeVerificationOffline(t *testing.T) {
 	pending := planmodel.Outcome{Outcome: "uncertain", Affected: []planmodel.Record{{Type: "person", Handle: "p", Outcome: "uncertain"}}, Recovery: []string{"Inspect native transaction history"}}
 	target := planmodel.PendingTarget{Phase: planmodel.PendingRecords, Type: resource.People, Handle: "p"}

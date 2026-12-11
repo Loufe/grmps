@@ -222,6 +222,11 @@ func reconciliationDiffs(before, after planmodel.Reconciliation) []planmodel.Rec
 			remember(resource.Media, upload.Original, finals)
 		}
 	}
+	priorFinals := make(map[resource.Reference]resource.Object, len(before.NativeEffects))
+	// Visit in reverse so the first effect for each record supplies its prior state.
+	for _, prior := range slices.Backward(before.NativeEffects) {
+		priorFinals[resource.Reference{Type: prior.Type, Handle: prior.Handle}] = prior.After
+	}
 	unknown := map[string]bool{}
 	// Native transactions include effects outside the original submitted records.
 	for _, effect := range after.NativeEffects {
@@ -229,11 +234,8 @@ func reconciliationDiffs(before, after planmodel.Reconciliation) []planmodel.Rec
 			continue
 		}
 		original := effect.Before
-		for _, prior := range before.NativeEffects {
-			if prior.Type == effect.Type && prior.Handle == effect.Handle {
-				original = prior.After
-				break
-			}
+		if prior, exists := priorFinals[resource.Reference{Type: effect.Type, Handle: effect.Handle}]; exists {
+			original = prior
 		}
 		key := effect.Type.Name + "/" + effect.Handle
 		if _, exists := kinds[key]; !exists {
@@ -245,8 +247,11 @@ func reconciliationDiffs(before, after planmodel.Reconciliation) []planmodel.Rec
 	}
 	out := []planmodel.RecordDiff{}
 	for _, key := range order {
-		if final, known := finals[key]; known && (final != nil || originals[key] != nil) && len(resource.Changes(originals[key], final)) > 0 {
-			diff := write.Diff(kinds[key], originals[key], final)
+		final, known := finals[key]
+		if !known || final == nil && originals[key] == nil {
+			continue
+		}
+		if diff := write.Diff(kinds[key], originals[key], final); len(diff.Changes) > 0 {
 			diff.Uncertain = unknown[key]
 			out = append(out, diff)
 		}
