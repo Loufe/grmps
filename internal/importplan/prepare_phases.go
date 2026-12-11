@@ -56,7 +56,7 @@ func Prepare(ctx context.Context, client *gramps.Client, b collection.Bundle, m 
 	if resolveErr != nil {
 		return result, resolveErr
 	}
-	if err := result.compare(ctx, client, b, m); err != nil {
+	if err := p.compare(ctx, m, &result); err != nil {
 		return result, err
 	}
 	m.Comparison = result.Comparison
@@ -284,29 +284,23 @@ func (p *planner) resolveMatch(ctx context.Context, r *Match) error {
 }
 
 func (p *planner) loadBaseline(m Mapping) error {
-	var err error
-	p.previousSnapshots = map[string]resource.Object{}
-	p.previousSources = map[string]string{}
-	p.retainedUnset = map[string]map[string]bool{}
 	if m.Previous == nil {
 		return nil
 	}
-	p.previousCollection, err = m.Previous.Bundle.Snapshot()
-	if err != nil {
-		return err
-	}
-	byHandle := map[string]resource.Object{}
-	sources := map[string]string{}
+	p.previousSnapshots = map[string]resource.Object{}
+	p.previousSources = map[string]string{}
+	p.retainedUnset = map[string]map[string]bool{}
+	byHandle := map[string]PreviousTarget{}
 	for _, target := range m.Previous.Targets {
-		byHandle[string(target.Kind)+"/"+target.Handle] = target.Snapshot
-		sources[string(target.Kind)+"/"+target.Handle] = target.Source
+		byHandle[string(target.Kind)+"/"+target.Handle] = target
 	}
 	peopleByHandle := map[string]*Match{}
 	previousCitations := previousCitationTargets(m)
 	for _, match := range p.matches {
 		if match.Action == ActionExisting {
-			p.previousSnapshots[match.Source] = byHandle[string(match.Kind)+"/"+match.Ref]
-			p.previousSources[match.Source] = sources[string(match.Kind)+"/"+match.Ref]
+			target := byHandle[string(match.Kind)+"/"+match.Ref]
+			p.previousSnapshots[match.Source] = target.Snapshot
+			p.previousSources[match.Source] = target.Source
 			if match.Kind == "citation" && previousCitations[match.Source] == match.Ref {
 				p.previousSources[match.Source] = match.Source
 			}
@@ -514,12 +508,16 @@ func noteInput(r collection.Record) resource.Object {
 	return resource.Object{"text": resource.Object{"string": r.Note.Text}, "type": kind, "private": r.Private}
 }
 
-func (p *Prepared) compare(ctx context.Context, client *gramps.Client, b collection.Bundle, m Mapping) error {
+func (p *planner) compare(ctx context.Context, m Mapping, result *Prepared) error {
 	if m.Previous == nil {
 		return nil
 	}
-	p.comparisonAttempted = true
-	var err error
-	p.Comparison, err = CompareImports(ctx, client, b, *m.Previous, m.Records)
+	result.comparisonAttempted = true
+	baseline, err := m.Previous.comparisonSnapshot()
+	if err != nil {
+		return err
+	}
+	p.previousCollection = baseline
+	result.Comparison, err = compareImports(ctx, p.client, p.b, baseline, p.s, m.Previous.Targets, m.Records)
 	return err
 }

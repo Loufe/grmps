@@ -125,6 +125,12 @@ func TestBaselineRebindsSourceIDsAndPreservesClearedPrimary(t *testing.T) {
 			}
 			person := Match{Source: "person:2", Kind: "person", Action: "existing", Ref: "p", Snapshot: resource.Object{"handle": "p", "birth_ref_index": json.Number("-1"), "death_ref_index": json.Number("-1")}}
 			p := planner{s: snapshot, matches: map[string]*Match{"person:2": &person}, aliases: map[string]string{"event:2": "birth", "event:3": "death"}}
+			if test.previous != nil {
+				p.previousCollection, err = test.previous.Bundle.Snapshot()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
 			if err := p.loadBaseline(Mapping{Previous: test.previous}); err != nil {
 				t.Fatal(err)
 			}

@@ -91,7 +91,9 @@ func (input CollectionPreparation) Review(ctx context.Context, client *gramps.Cl
 		report.Issues = []Issue{{Code: "preparation_failed", Source: "bundle", Message: err.Error()}}
 		if m.Previous != nil {
 			if !prepared.comparisonAttempted {
-				err = errors.Join(err, prepared.compare(ctx, client, b, m))
+				var comparisonErr error
+				prepared.Comparison, comparisonErr = CompareImports(ctx, client, b, *m.Previous, m.Records)
+				err = errors.Join(err, comparisonErr)
 			}
 			report.Comparison = prepared.Comparison
 		}
