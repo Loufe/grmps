@@ -174,13 +174,15 @@ func TestJobDownloadTimeoutAndFailureNeverRestartWork(t *testing.T) {
 
 func TestJobDownloadStreamsPastRequestTimeoutWithinMaxWait(t *testing.T) {
 	t.Parallel()
+	// The first stream lasts over a second. The second reaches max-wait before the one-second idle timeout.
 	for _, tc := range []struct {
-		name    string
-		maxWait string
-		chunks  int
+		name         string
+		maxWait      string
+		chunks       int
+		wantDeadline bool
 	}{
-		{name: "steady artifact outlasts --timeout", maxWait: "10s", chunks: 15},
-		{name: "--max-wait bounds the transfer", maxWait: "250ms", chunks: 1000},
+		{name: "steady artifact outlasts --timeout", maxWait: "10s", chunks: 28},
+		{name: "--max-wait bounds the transfer", maxWait: "750ms", chunks: 100, wantDeadline: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cleanEnvironment(t)
@@ -198,17 +200,17 @@ func TestJobDownloadStreamsPastRequestTimeoutWithinMaxWait(t *testing.T) {
 					select {
 					case <-r.Context().Done():
 						return
-					case <-time.After(20 * time.Millisecond):
+					case <-time.After(50 * time.Millisecond):
 					}
 				}
 			}))
 			defer server.Close()
 			destination := filepath.Join(t.TempDir(), "result.zip")
-			out, _, err := execute(t, "", "--url", server.URL, "--config", filepath.Join(t.TempDir(), "absent.json"), "--timeout", "100ms", "server-job", "download", "t1", "--output", destination, "--max-wait", tc.maxWait)
+			out, _, err := execute(t, "", "--url", server.URL, "--config", filepath.Join(t.TempDir(), "absent.json"), "--timeout", "1s", "server-job", "download", "t1", "--output", destination, "--max-wait", tc.maxWait)
 			if downloads.Load() != 1 {
 				t.Fatal("artifact download was retried", downloads.Load())
 			}
-			if tc.chunks == 1000 {
+			if tc.wantDeadline {
 				if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(out, `"downloaded":false`) {
 					t.Fatal("transfer ignored --max-wait", out, err)
 				}
