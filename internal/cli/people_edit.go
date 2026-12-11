@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"context"
-
 	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
@@ -28,12 +26,11 @@ func (a *app) peopleEditCommand() *cobra.Command {
 			return err
 		}
 		options.Given, options.Surname, options.Gender = changedFlag(cmd, "given", given), changedFlag(cmd, "surname", surname), changedFlag(cmd, "gender", gender)
-		if err := options.Validate(); err != nil {
+		run, err := options.Prepare()
+		if err != nil {
 			return err
 		}
-		return a.runMutation(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-			return runtime.EditPerson(ctx, options)
-		})
+		return a.runMutation(cmd, run)
 	}
 	cmd.Flags().StringVar(&given, "given", "", "Replace given names (empty clears them)")
 	cmd.Flags().StringVar(&surname, "surname", "", "Replace the primary surname component (empty clears it)")

@@ -89,7 +89,11 @@ func TestCitationAttachRunnerAndPartialFailure(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{}`))
 	})
 	runtime := write.NewRuntime(server.Writer(), filepath.Join(t.TempDir(), "write.lock"))
-	_, err := runtime.CreateCitation(context.Background(), write.CitationCreate{MutationInput: write.MutationInput{Kind: resource.Citations, Sets: []string{"source_handle=S1", "page=Page 12"}}, To: []string{"person:I1", "person:I2"}})
+	run, err := (write.CitationCreate{MutationInput: write.MutationInput{Kind: resource.Citations, Sets: []string{"source_handle=S1", "page=Page 12"}}, To: []string{"person:I1", "person:I2"}}).Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = run(context.Background(), runtime)
 	if err == nil || !strings.Contains(err.Error(), "Completed: create citation") || !strings.Contains(err.Error(), "Not started: update person:I2") || len(server.Records(resource.Citations)) != 1 || len(server.Record(resource.People, "p1")["citation_list"].([]any)) != 0 || len(server.Record(resource.People, "p2")["citation_list"].([]any)) != 0 {
 		t.Fatalf("partial failure lost recovery information or continued: %v", err)
 	}

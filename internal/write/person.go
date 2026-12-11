@@ -24,12 +24,12 @@ type PersonCreate struct {
 	AlternateNames, Citations, NameCitations []string
 }
 
-// Mutation returns the validated creation, without contacting the server.
-func (o PersonCreate) Mutation() (MutationInput, error) {
+// Prepare validates the creation without contacting the server.
+func (o PersonCreate) Prepare() (PreparedMutation, error) {
 	people := resource.People
 	patch, err := resource.Clone(o.Input)
 	if err != nil {
-		return MutationInput{}, err
+		return PreparedMutation{}, err
 	}
 	if patch == nil {
 		patch = resource.Object{}
@@ -48,53 +48,52 @@ func (o PersonCreate) Mutation() (MutationInput, error) {
 	if o.Given != nil {
 		name, err := primaryName()
 		if err != nil {
-			return MutationInput{}, err
+			return PreparedMutation{}, err
 		}
 		name["first_name"] = strings.TrimSpace(*o.Given)
 	}
 	if o.Surname != nil {
 		name, err := primaryName()
 		if err != nil {
-			return MutationInput{}, err
+			return PreparedMutation{}, err
 		}
 		if err := appendSurname(name, strings.TrimSpace(*o.Surname)); err != nil {
-			return MutationInput{}, err
+			return PreparedMutation{}, err
 		}
 	}
 	if o.Gender != nil {
 		code, err := resource.GenderCode(*o.Gender)
 		if err != nil {
-			return MutationInput{}, err
+			return PreparedMutation{}, err
 		}
 		patch["gender"] = json.Number(strconv.Itoa(code))
 	}
 	aliases, err := resource.ParsePersonAliases(o.AlternateNames)
 	if err != nil {
-		return MutationInput{}, err
+		return PreparedMutation{}, err
 	}
 	names := []any{}
 	for _, alias := range aliases {
 		names = append(names, map[string]any(resource.NewPersonName(alias.Given, alias.Surname, "Also Known As")))
 	}
 	if err := appendList(patch, "alternate_names", names); err != nil {
-		return MutationInput{}, err
+		return PreparedMutation{}, err
 	}
 	if err := appendList(patch, "citation_list", resource.StringArray(o.Citations)); err != nil {
-		return MutationInput{}, err
+		return PreparedMutation{}, err
 	}
 	if len(o.NameCitations) > 0 {
 		name, err := primaryName()
 		if err != nil {
-			return MutationInput{}, err
+			return PreparedMutation{}, err
 		}
 		if err := appendList(name, "citation_list", resource.StringArray(o.NameCitations)); err != nil {
-			return MutationInput{}, err
+			return PreparedMutation{}, err
 		}
 	}
 	options := o.MutationInput
 	options.Kind, options.Input = people, patch
-	_, err = options.Patch()
-	return options, err
+	return options.Prepare()
 }
 
 // appendList appends values to record's list at key, creating it when absent.
@@ -142,21 +141,7 @@ type personEditFields struct {
 	identities       []identity.ExternalIdentity
 }
 
-// Validate checks the edit without contacting the server.
-func (o PersonEdit) Validate() error {
-	_, err := o.fields()
-	return err
-}
-
 func (o PersonEdit) fields() (fields personEditFields, err error) {
-	defer func() { err = fault.InvalidInput(err) }()
-	if o.Generic.HasChanges() {
-		generic := o.Generic
-		generic.Kind = resource.People
-		if _, err := generic.Patch(); err != nil {
-			return fields, err
-		}
-	}
 	if o.Generic.Ref == "" {
 		return fields, errors.New("person reference is required")
 	}
@@ -196,31 +181,48 @@ func (o PersonEdit) fields() (fields personEditFields, err error) {
 	return fields, nil
 }
 
-// EditPerson applies the edit to the stored person, or previews it with DryRun.
-func (runtime Runtime) EditPerson(ctx context.Context, options PersonEdit) (MutationResult, error) {
-	fields, err := options.fields()
-	if err != nil {
-		return MutationResult{}, err
-	}
-	mutation := options.Generic
+// Prepare validates the edit without contacting the server. The input patch
+// applies before typed person flags, while assignments apply after them.
+func (o PersonEdit) Prepare() (_ func(context.Context, Runtime) (MutationResult, error), err error) {
+	defer func() { err = fault.InvalidInput(err) }()
+	mutation := o.Generic
 	mutation.Kind = resource.People
-	inputPatch, err := resource.MutationPatch(mutation.Kind, mutation.Input, nil, nil)
+	input, err := resource.MutationPatch(mutation.Kind, mutation.Input, nil, nil)
 	if err != nil {
-		return MutationResult{}, err
+		return nil, err
 	}
-	patch, err := resource.MutationPatch(mutation.Kind, nil, nil, mutation.Sets)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	return runtime.MutatePrepared(ctx, mutation, func(ctx context.Context, lookup *resource.Lookup, person resource.Object) (resource.Object, error) {
-		if err := resource.ResolveReferences(ctx, lookup, inputPatch, resource.Type{}); err != nil {
+	// Person flags edit the stored name structures themselves. Generic fields
+	// still receive local validation, as before.
+	if len(mutation.Fields) > 0 {
+		if _, err := resource.MutationPatch(mutation.Kind, nil, mutation.Fields, nil); err != nil {
 			return nil, err
 		}
-		person, err := resource.ApplyPatch(mutation.Kind, person, inputPatch)
+	}
+	assignments, err := resource.MutationPatch(mutation.Kind, nil, nil, mutation.Sets)
+	if err != nil {
+		return nil, err
+	}
+	prepared, err := mutation.preparePatch(assignments, len(input)+len(mutation.Fields) > 0 || !mutation.HasChanges())
+	if err != nil {
+		return nil, err
+	}
+	fields, err := o.fields()
+	if err != nil {
+		return nil, err
+	}
+	if o.Given != nil {
+		o.Given = new(*o.Given)
+	}
+	if o.Surname != nil {
+		o.Surname = new(*o.Surname)
+	}
+	citations := o.citationEdits()
+	prepare := func(ctx context.Context, lookup *resource.Lookup, person resource.Object) (resource.Object, error) {
+		person, err := applyResolvedPatch(ctx, lookup, mutation.Kind, person, input)
 		if err != nil {
 			return nil, err
 		}
-		if err := options.editPrimaryName(person); err != nil {
+		if err := o.editPrimaryName(person); err != nil {
 			return nil, err
 		}
 		for _, id := range fields.identities {
@@ -236,29 +238,36 @@ func (runtime Runtime) EditPerson(ctx context.Context, options PersonEdit) (Muta
 				return nil, err
 			}
 		}
-		if len(options.NameCitations)+len(options.RemoveNameCitations) > 0 && person.Obj("primary_name") == nil {
+		if len(o.NameCitations)+len(o.RemoveNameCitations) > 0 && person.Obj("primary_name") == nil {
 			return nil, errors.New("person has no primary name object")
-		}
-		var citations resource.HandleListOperations
-		for _, item := range []struct {
-			path   string
-			refs   []string
-			remove bool
-		}{
-			{"citation_list", options.Citations, false},
-			{"primary_name.citation_list", options.NameCitations, false},
-			{"citation_list", options.RemoveCitations, true},
-			{"primary_name.citation_list", options.RemoveNameCitations, true},
-		} {
-			for _, ref := range item.refs {
-				citations.Entries = append(citations.Entries, resource.HandleListOperation{Path: item.path, Target: resource.Citations, Ref: ref, Remove: item.remove})
-			}
 		}
 		if err := citations.Apply(ctx, lookup, person); err != nil {
 			return nil, err
 		}
-		return PrepareGenericMutation(ctx, lookup, mutation, person, patch)
-	})
+		return prepared.apply(ctx, lookup, person)
+	}
+	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
+		return runtime.MutatePrepared(ctx, mutation, prepare)
+	}, nil
+}
+
+func (o PersonEdit) citationEdits() resource.HandleListOperations {
+	var citations resource.HandleListOperations
+	for _, item := range []struct {
+		path   string
+		refs   []string
+		remove bool
+	}{
+		{"citation_list", o.Citations, false},
+		{"primary_name.citation_list", o.NameCitations, false},
+		{"citation_list", o.RemoveCitations, true},
+		{"primary_name.citation_list", o.RemoveNameCitations, true},
+	} {
+		for _, ref := range item.refs {
+			citations.Entries = append(citations.Entries, resource.HandleListOperation{Path: item.path, Target: resource.Citations, Ref: ref, Remove: item.remove})
+		}
+	}
+	return citations
 }
 
 // editPrimaryName replaces the given names and the primary surname component.

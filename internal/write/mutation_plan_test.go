@@ -3,6 +3,7 @@ package write
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
@@ -62,7 +63,8 @@ func TestMutationInputComposesNestedFieldsWithoutTakingOwnership(t *testing.T) {
 	}
 	fields := resource.Object{"primary_name": resource.Object{"first_name": "Typed"}, "gender": 0, "private": false}
 	options := MutationInput{Kind: resource.People, Ref: "I1", Input: input, Fields: fields, Sets: []string{"primary_name.first_name=Last"}}
-	patch, err := options.Patch()
+	prepared, err := options.Prepare()
+	patch := prepared.patch
 	if err != nil || patch.Obj("primary_name").Str("first_name") != "Last" || patch.Obj("primary_name").Str("suffix") != "Jr" || patch.Str("gender") != "0" || patch["private"] != false {
 		t.Fatal("mutation planner failed to compose nested layers", patch, err)
 	}
@@ -71,7 +73,8 @@ func TestMutationInputComposesNestedFieldsWithoutTakingOwnership(t *testing.T) {
 	if input.Obj("primary_name").Str("suffix") != "Jr" || fields["primary_name"].(resource.Object).Str("first_name") != "Typed" {
 		t.Fatal("mutation planner took ownership of caller layers", input, fields)
 	}
-	second, err := options.Patch()
+	prepared, err = options.Prepare()
+	second := prepared.patch
 	if err != nil || second.Obj("primary_name").Str("suffix") != "Jr" || second.Obj("primary_name").Str("first_name") != "Last" {
 		t.Fatal("reusing mutation input changed its meaning", second, err)
 	}
@@ -116,5 +119,46 @@ func TestMutationPlannerRetainsStructuralChanges(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPreparedMutationOwnsLocalEditsAndResolvesReferencesAgain(t *testing.T) {
+	options := MutationInput{
+		Kind: resource.Citations, Source: new("S1"),
+		Input:       resource.Object{"page": "Original page"},
+		Adds:        []string{"note_list=N1"},
+		LinkAdds:    []string{`media_list={"ref":"O1"}`},
+		OriginalURL: new("https://example.org/original"),
+		Attributes:  resource.AttributeEdits{Set: []string{"Record number=42"}},
+	}
+	prepared, err := options.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.Input["page"] = "Changed page"
+	*options.Source, *options.OriginalURL = "S404", "invalid URL"
+	options.Adds[0], options.LinkAdds[0], options.Attributes.Set[0] = "invalid list", "invalid link", "invalid attribute"
+
+	for _, prefix := range []string{"first-", "second-"} {
+		fake := grampsfake.New(t)
+		fake.Seed(t, "sources", resource.Object{"handle": prefix + "source", "gramps_id": "S1"})
+		fake.Seed(t, "notes", resource.Object{"handle": prefix + "note", "gramps_id": "N1"})
+		fake.Seed(t, "media", resource.Object{"handle": prefix + "media", "gramps_id": "O1"})
+		plan, err := prepared.Plan(t.Context(), resource.NewLookup(fake.Client()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		record := plan.PlannedRecord()
+		if record.Str("page") != "Original page" || record.Str("source_handle") != prefix+"source" ||
+			!slices.Equal(resource.HandleValues(record, "note_list"), []string{prefix + "note"}) ||
+			!slices.Equal(resource.OriginalURLs(record), []string{"https://example.org/original"}) ||
+			resource.AttributeValue(record, "Record number") != "42" {
+			t.Fatal("prepared mutation changed with its caller or kept stale handles", record)
+		}
+		links := resource.List(record["media_list"])
+		if len(links) != 1 || links[0].Str("ref") != prefix+"media" {
+			t.Fatal("prepared link kept a stale reference or changed with its caller", links)
+		}
+		links[0]["ref"] = "changed-by-plan-reader"
 	}
 }

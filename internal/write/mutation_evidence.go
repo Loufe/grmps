@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -57,15 +58,14 @@ func citationLinkSteps(ctx context.Context, lookup *resource.Lookup, handle stri
 	return edits.changed(), linked, nil
 }
 
-// PlanEvidence shares creation, patching and attachment planning
-// between standalone commands and saved reconciliation workflows.
-func PlanEvidence(ctx context.Context, lookup *resource.Lookup, options MutationInput, to []string) (MutationPlan, error) {
-	plan, err := PlanRecord(ctx, lookup, options)
+// PlanEvidence adds citation or note attachments to a planned mutation.
+func (m PreparedMutation) PlanEvidence(ctx context.Context, lookup *resource.Lookup, to []string) (MutationPlan, error) {
+	plan, err := m.Plan(ctx, lookup)
 	if err != nil {
 		return MutationPlan{}, err
 	}
 	record := plan.PlannedRecord()
-	switch options.Kind {
+	switch m.kind {
 	case resource.Citations:
 		links, linked, err := citationLinkSteps(ctx, lookup, record.Str("handle"), to, false)
 		if err != nil {
@@ -85,7 +85,7 @@ func PlanEvidence(ctx context.Context, lookup *resource.Lookup, options Mutation
 		plan.Steps = append(plan.Steps, links...)
 		plan.Result.Linked = targets
 	default:
-		return MutationPlan{}, fmt.Errorf("%s cannot use evidence attachment planning", options.Kind.Name)
+		return MutationPlan{}, fmt.Errorf("%s cannot use evidence attachment planning", m.kind.Name)
 	}
 	return plan, nil
 }
@@ -93,7 +93,7 @@ func PlanEvidence(ctx context.Context, lookup *resource.Lookup, options Mutation
 // planCitationDetach removes an existing citation from the named records or
 // evidence lists, keeping the citation itself.
 func planCitationDetach(ctx context.Context, lookup *resource.Lookup, ref string, from []string) (MutationPlan, error) {
-	plan, err := PlanRecord(ctx, lookup, MutationInput{Kind: resource.Citations, Ref: ref})
+	plan, err := (PreparedMutation{kind: resource.Citations, ref: ref}).Plan(ctx, lookup)
 	if err != nil {
 		return MutationPlan{}, err
 	}
@@ -114,28 +114,32 @@ type CitationCreate struct {
 	To []string
 }
 
-// Validate checks the creation without contacting the server.
-func (o CitationCreate) Validate() error {
+// Prepare validates the creation without contacting the server.
+func (o CitationCreate) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
 	if o.Kind != resource.Citations || o.Ref != "" {
-		return errors.New("citation creation requires citation mutation options without a record reference")
+		return nil, fault.InvalidInput(errors.New("citation creation requires citation mutation options without a record reference"))
 	}
 	if len(o.To) > 0 {
-		return validateCitationSubjects(o.To)
+		if err := validateCitationSubjects(o.To); err != nil {
+			return nil, err
+		}
 	}
-	return nil
+	mutation, err := o.MutationInput.Prepare()
+	if err != nil {
+		return nil, err
+	}
+	return mutation.evidenceWrite(o.To), nil
 }
 
-// CreateCitation creates the citation and its attachments, or previews them
-// with DryRun.
-func (runtime Runtime) CreateCitation(ctx context.Context, options CitationCreate) (MutationResult, error) {
-	if err := options.Validate(); err != nil {
-		return MutationResult{}, err
+func (m PreparedMutation) evidenceWrite(to []string) func(context.Context, Runtime) (MutationResult, error) {
+	to = slices.Clone(to)
+	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
+		plan, err := m.PlanEvidence(ctx, resource.NewLookup(runtime.Client()), to)
+		if err != nil {
+			return MutationResult{}, err
+		}
+		return runtime.ApplyMutationPlan(ctx, plan, m.dryRun)
 	}
-	plan, err := PlanEvidence(ctx, resource.NewLookup(runtime.Client()), options.MutationInput, options.To)
-	if err != nil {
-		return MutationResult{}, err
-	}
-	return runtime.ApplyMutationPlan(ctx, plan, options.DryRun)
 }
 
 // CitationAttach adds the existing citation Ref to the To subjects or, with
@@ -162,7 +166,7 @@ func (runtime Runtime) AttachCitation(ctx context.Context, options CitationAttac
 	if options.Detach {
 		plan, err = planCitationDetach(ctx, lookup, options.Ref, options.To)
 	} else {
-		plan, err = PlanEvidence(ctx, lookup, MutationInput{Kind: resource.Citations, Ref: options.Ref}, options.To)
+		plan, err = (PreparedMutation{kind: resource.Citations, ref: options.Ref}).PlanEvidence(ctx, lookup, options.To)
 	}
 	if err != nil {
 		return MutationResult{}, err

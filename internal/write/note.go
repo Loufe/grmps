@@ -60,28 +60,18 @@ func (o NoteCreate) Prepare() (func(context.Context, Runtime) (MutationResult, e
 	if styled["tags"] == nil {
 		styled["tags"] = []any{}
 	}
-	patch, err = resource.Clone(patch)
-	if err != nil {
-		return nil, err
-	}
 	mutation := o.MutationInput
-	mutation.Kind, mutation.Input, mutation.Fields, mutation.Sets = notes, patch, nil, nil
+	mutation.Kind = notes
 	for _, subject := range o.To {
 		if _, _, err := resource.EvidenceSubject(notes, subject); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := mutation.Patch(); err != nil {
+	prepared, err := mutation.preparePatch(patch, false)
+	if err != nil {
 		return nil, err
 	}
-	to := slices.Clone(o.To)
-	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
-		plan, err := PlanEvidence(ctx, resource.NewLookup(runtime.Client()), mutation, to)
-		if err != nil {
-			return MutationResult{}, err
-		}
-		return runtime.ApplyMutationPlan(ctx, plan, mutation.DryRun)
-	}, nil
+	return prepared.evidenceWrite(o.To), nil
 }
 
 // NoteEdit changes a note's text, type or format over a generic edit. Styles
@@ -111,12 +101,13 @@ func (o NoteEdit) Prepare() (func(context.Context, Runtime) (MutationResult, err
 	if !mutation.HasChanges() && len(o.Styles) == 0 {
 		return nil, fault.InvalidInput(errors.New("supply --text, --type, --style, --input, --set or a list edit"))
 	}
-	patch := resource.Object{}
-	if mutation.HasChanges() {
-		var err error
-		if patch, err = mutation.Patch(); err != nil {
-			return nil, err
-		}
+	patch, err := resource.MutationPatch(mutation.Kind, mutation.Input, mutation.Fields, mutation.Sets)
+	if err != nil {
+		return nil, err
+	}
+	prepared, err := mutation.preparePatch(patch, !mutation.HasChanges())
+	if err != nil {
+		return nil, err
 	}
 	for _, assignment := range o.Styles {
 		if err := resource.ValidateTextStyle(assignment); err != nil {
@@ -125,11 +116,7 @@ func (o NoteEdit) Prepare() (func(context.Context, Runtime) (MutationResult, err
 	}
 	styles := slices.Clone(o.Styles)
 	prepare := func(ctx context.Context, lookup *resource.Lookup, before resource.Object) (resource.Object, error) {
-		owned, err := resource.Clone(patch)
-		if err != nil {
-			return nil, err
-		}
-		after, err := PrepareGenericMutation(ctx, lookup, mutation, before, owned)
+		after, err := prepared.apply(ctx, lookup, before)
 		if err != nil {
 			return nil, err
 		}

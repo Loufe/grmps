@@ -5,7 +5,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/nativecode"
 	"github.com/Loufe/grmps/internal/output"
 	"github.com/Loufe/grmps/internal/resource"
@@ -100,12 +99,7 @@ func (a *app) mutationCommand(kind resource.Type, create bool) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		if err := checkMutation(options); err != nil {
-			return err
-		}
-		return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-			return runtime.Mutate(ctx, options)
-		}, recordSummary)
+		return a.runRecordMutation(cmd, options)
 	}
 	return cmd
 }
@@ -204,12 +198,15 @@ func (f *recordMutationFlags) resolve(cmd *cobra.Command, args []string) (write.
 	return options, nil
 }
 
-// checkMutation validates the complete mutation without contacting the server.
-func checkMutation(options write.MutationInput) error {
-	if _, err := options.Patch(); err != nil {
-		return fault.InvalidInput(err)
+// runRecordMutation prepares local edits before opening the write runtime.
+func (a *app) runRecordMutation(cmd *cobra.Command, options write.MutationInput) error {
+	mutation, err := options.Prepare()
+	if err != nil {
+		return err
 	}
-	return nil
+	return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
+		return runtime.Mutate(ctx, mutation)
+	}, recordSummary)
 }
 
 // recordSummary lists the changed fields and any subjects linked to the record.
@@ -237,21 +234,14 @@ func (a *app) citationMutationCommand(kind resource.Type, create bool) *cobra.Co
 			return err
 		}
 		options.OriginalURL, options.Source = changedFlag(cmd, "original-url", originalURL), changedFlag(cmd, "source", source)
-		citation := write.CitationCreate{MutationInput: options, To: subjects}
-		if create {
-			if err := citation.Validate(); err != nil {
-				return err
-			}
+		if !create {
+			return a.runRecordMutation(cmd, options)
 		}
-		if err := checkMutation(options); err != nil {
+		run, err := (write.CitationCreate{MutationInput: options, To: subjects}).Prepare()
+		if err != nil {
 			return err
 		}
-		return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-			if create {
-				return runtime.CreateCitation(ctx, citation)
-			}
-			return runtime.Mutate(ctx, options)
-		}, recordSummary)
+		return a.runMutationAs(cmd, run, recordSummary)
 	}
 	return cmd
 }
@@ -284,25 +274,18 @@ func (a *app) eventMutationCommand(kind resource.Type, create bool) *cobra.Comma
 				options.Fields[flag] = *value
 			}
 		}
-		var eventLinks write.EventLinks
-		if create {
-			eventLinks, err = links.resolve(cmd)
-			if err != nil {
-				return err
-			}
-			if err := eventLinks.Validate(); err != nil {
-				return err
-			}
+		if !create {
+			return a.runRecordMutation(cmd, options)
 		}
-		if err := checkMutation(options); err != nil {
+		eventLinks, err := links.resolve(cmd)
+		if err != nil {
 			return err
 		}
-		return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-			if create {
-				return runtime.CreateEvent(ctx, write.EventCreate{MutationInput: options, Links: eventLinks})
-			}
-			return runtime.Mutate(ctx, options)
-		}, recordSummary)
+		run, err := (write.EventCreate{MutationInput: options, Links: eventLinks}).Prepare()
+		if err != nil {
+			return err
+		}
+		return a.runMutationAs(cmd, run, recordSummary)
 	}
 	return cmd
 }
@@ -327,15 +310,11 @@ func (a *app) familyMutationCommand(kind resource.Type) *cobra.Command {
 			}
 			options.Fields["type"] = relationship
 		}
-		if err := members.Validate(); err != nil {
-			return fault.InvalidInput(err)
-		}
-		if err := checkMutation(options); err != nil {
+		run, err := (write.FamilyCreate{MutationInput: options, Members: members}).Prepare()
+		if err != nil {
 			return err
 		}
-		return a.runMutationAs(cmd, func(ctx context.Context, runtime write.Runtime) (write.MutationResult, error) {
-			return runtime.CreateFamily(ctx, write.FamilyCreate{MutationInput: options, Members: members})
-		}, recordSummary)
+		return a.runMutationAs(cmd, run, recordSummary)
 	}
 	return cmd
 }

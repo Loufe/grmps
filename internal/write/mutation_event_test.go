@@ -15,8 +15,11 @@ func TestEventPlannerPreservesAlternateRolesAndRejectsInvalidPrimary(t *testing.
 	fake := grampsfake.New(t)
 	fake.SeedJSON(t, "events", `{"handle":"e","gramps_id":"E1","type":"Birth"}`)
 	fake.SeedJSON(t, "people", `{"handle":"p","gramps_id":"I1","event_ref_list":[{"ref":"e","role":"Witness","future":"keep"}],"birth_ref_index":-1,"death_ref_index":-1}`)
-	options := MutationInput{Kind: resource.Events, Ref: "E1"}
-	plan, err := PlanEvent(context.Background(), resource.NewPlanningLookup(fake.Client()), options, []planmodel.EventLinkInput{{To: "person:I1", Input: resource.Object{"role": "Primary"}, Primary: "birth"}})
+	mutation, err := (MutationInput{Kind: resource.Events, Ref: "E1"}).PrepareRecord()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := mutation.PlanEvent(context.Background(), resource.NewPlanningLookup(fake.Client()), []planmodel.EventLinkInput{{To: "person:I1", Input: resource.Object{"role": "Primary"}, Primary: "birth"}})
 	if err != nil || plan.RecordStep != -1 || len(plan.Steps) != 1 {
 		t.Fatal(plan, err)
 	}
@@ -25,7 +28,7 @@ func TestEventPlannerPreservesAlternateRolesAndRejectsInvalidPrimary(t *testing.
 		t.Fatal("event selection lost metadata", plan)
 	}
 	start := len(fake.Requests())
-	if _, err := PlanEvent(context.Background(), resource.NewLookup(fake.Client()), options, []planmodel.EventLinkInput{{To: "family:F1", Input: resource.Object{"role": "Primary"}, Primary: "birth"}}); err == nil || len(fake.Requests()) != start {
+	if _, err := mutation.PlanEvent(context.Background(), resource.NewLookup(fake.Client()), []planmodel.EventLinkInput{{To: "family:F1", Input: resource.Object{"role": "Primary"}, Primary: "birth"}}); err == nil || len(fake.Requests()) != start {
 		t.Fatal("invalid primary subject read or wrote", err)
 	}
 }
@@ -37,7 +40,11 @@ func TestEventPlannerKeepsPerSubjectMetadataAndExactRoles(t *testing.T) {
 	fake.SeedJSON(t, "notes", `{"handle":"n","gramps_id":"N1","text":{"string":"Participation evidence"}}`)
 	input := resource.Object{"role": "primary", "private": true, "note_list": []any{"N1"}, "future": map[string]any{"number": json.Number("9007199254740993")}}
 	links := EventLinks{{To: "person:I1", Input: input}, {To: "person:I1", Input: resource.Object{"role": "Witness", "private": false}}}
-	plan, err := PlanEvent(t.Context(), resource.NewLookup(fake.Client()), MutationInput{Kind: resource.Events, Ref: "E1"}, links)
+	mutation, err := (MutationInput{Kind: resource.Events, Ref: "E1"}).PrepareRecord()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := mutation.PlanEvent(t.Context(), resource.NewLookup(fake.Client()), links)
 	if err != nil || len(plan.Steps) != 1 {
 		t.Fatal(plan, err)
 	}

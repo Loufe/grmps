@@ -147,7 +147,11 @@ func checkNativeLinkedEventIntent(t *testing.T, s, observed session, observer *n
 	before := []resource.Object{s.stored(t, resource.People, first.Str("handle")), s.stored(t, resource.People, second.Str("handle"))}
 	want := map[string]string{"event/" + event.Str("handle"): "updated", "person/" + first.Str("handle"): "updated", "person/" + second.Str("handle"): "updated"}
 	// Typed PUT cannot preserve these pre-event person snapshots; refuse the combined plan before changing the event.
-	plan, err := write.PlanEvent(t.Context(), resource.NewLookup(s.client), write.MutationInput{Kind: resource.Events, Ref: event.Str("handle"), Input: resource.Object{"type": "Residence"}}, []planmodel.EventLinkInput{{To: "person:" + first.Str("handle"), Input: resource.Object{"role": "Witness"}}, {To: "person:" + second.Str("handle"), Input: resource.Object{"role": "Witness"}}})
+	mutation, err := (write.MutationInput{Kind: resource.Events, Ref: event.Str("handle"), Input: resource.Object{"type": "Residence"}}).Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := mutation.PlanEvent(t.Context(), resource.NewLookup(s.client), []planmodel.EventLinkInput{{To: "person:" + first.Str("handle"), Input: resource.Object{"role": "Witness"}}, {To: "person:" + second.Str("handle"), Input: resource.Object{"role": "Witness"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +454,11 @@ func applyNativeLinkedEventMutation(t *testing.T, s session, handle, eventType s
 	t.Helper()
 	writer := s.connect(t, s.base[1], 5*time.Second)
 	client := writer.Client()
-	plan, err := write.PlanEvent(t.Context(), resource.NewLookup(client), write.MutationInput{Kind: resource.Events, Ref: handle, Input: resource.Object{"type": eventType}}, links)
+	mutation, err := (write.MutationInput{Kind: resource.Events, Ref: handle, Input: resource.Object{"type": eventType}}).Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := mutation.PlanEvent(t.Context(), resource.NewLookup(client), links)
 	if err != nil {
 		t.Fatal(err)
 	}

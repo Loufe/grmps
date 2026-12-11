@@ -83,12 +83,20 @@ func TestHandleListOnlyMutationsWithoutCobra(t *testing.T) {
 	server := grampsfake.New(t)
 	seedListTargets(t, server)
 	runtime := write.NewRuntime(server.Writer(), filepath.Join(t.TempDir(), "write.lock"))
-	result, err := runtime.Mutate(context.Background(), write.MutationInput{Kind: resource.Sources, Adds: []string{"note_list=N2", "note_list=n2", "tag_list=t2"}})
+	mutation, err := (write.MutationInput{Kind: resource.Sources, Adds: []string{"note_list=N2", "note_list=n2", "tag_list=t2"}}).Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := runtime.Mutate(context.Background(), mutation)
 	if err != nil || !reflect.DeepEqual(result.Record["note_list"], []any{"n2"}) || !reflect.DeepEqual(result.Record["tag_list"], []any{"t2"}) {
 		t.Fatalf("list-only creation failed: %v, %v", result, err)
 	}
 	start := len(server.Requests())
-	result, err = runtime.Mutate(context.Background(), write.MutationInput{Kind: resource.Sources, Ref: result.Record.Str("handle"), Removes: []string{"note_list=N1"}})
+	mutation, err = (write.MutationInput{Kind: resource.Sources, Ref: result.Record.Str("handle"), Removes: []string{"note_list=N1"}}).Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err = runtime.Mutate(context.Background(), mutation)
 	if err != nil || len(mutations(server.Requests()[start:])) != 0 || len(result.Changes) != 0 {
 		t.Fatalf("absent removal was not idempotent: %v, %v", result, err)
 	}

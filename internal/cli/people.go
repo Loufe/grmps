@@ -30,7 +30,7 @@ func (a *app) peopleCreateCommand() *cobra.Command {
 		if options.MutationInput, err = flags.resolve(cmd, args); err != nil {
 			return err
 		}
-		mutation, err := options.Mutation()
+		mutation, err := options.Prepare()
 		if err != nil {
 			return fault.InvalidInput(err)
 		}

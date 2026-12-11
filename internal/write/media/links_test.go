@@ -9,6 +9,7 @@ import (
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
+	"github.com/Loufe/grmps/internal/write"
 )
 
 func TestMediaPlannersCombineAttachmentsAndRetainSnapshots(t *testing.T) {
@@ -26,7 +27,11 @@ func TestMediaPlannersCombineAttachmentsAndRetainSnapshots(t *testing.T) {
 	if err != nil || len(direct) != 1 {
 		t.Fatal(direct, err)
 	}
-	saved, _, err := PlanSaved(ctx, resource.NewPlanningLookup(fake.Client()), planmodel.Operation{Type: "media", Ref: "O1", To: refs, MediaLinks: native})
+	mutation, err := (write.MutationInput{Kind: resource.Media, Ref: "O1"}).PrepareRecord()
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, _, err := PlanSaved(ctx, resource.NewPlanningLookup(fake.Client()), planmodel.Operation{Type: "media", Ref: "O1", To: refs, MediaLinks: native}, mutation)
 	if err != nil || len(saved.Steps) != 1 || saved.RecordStep != -1 {
 		t.Fatal(saved, err)
 	}
@@ -54,7 +59,7 @@ func TestMediaPlannersCombineAttachmentsAndRetainSnapshots(t *testing.T) {
 func TestSavedUploadRejectsSuppliedHandle(t *testing.T) {
 	fake := grampsfake.New(t)
 	op := planmodel.Operation{Type: "media", Input: resource.Object{"handle": "new-media"}, Upload: &planmodel.UploadInput{File: writetest.OriginalFile(t, "Original")}}
-	if _, _, err := PlanSaved(t.Context(), resource.NewPlanningLookup(fake.Client()), op); err == nil {
+	if _, _, err := PlanSaved(t.Context(), resource.NewPlanningLookup(fake.Client()), op, write.PreparedMutation{}); err == nil {
 		t.Fatal("upload accepted a caller-supplied placeholder")
 	}
 }

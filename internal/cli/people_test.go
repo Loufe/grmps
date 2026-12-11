@@ -54,7 +54,7 @@ func TestPeopleCreateRunnerWithoutCobra(t *testing.T) {
 	server.SeedJSON(t, "citations", `{"handle":"c1","gramps_id":"C1"}`)
 	runtime := write.NewRuntime(server.Writer(), filepath.Join(t.TempDir(), "write.lock"))
 	options := write.PersonCreate{MutationInput: write.MutationInput{DryRun: true}, Given: new(" Maria "), Surname: new("Sample"), Gender: new("female"), Citations: []string{"C1", "c1"}}
-	mutation, err := options.Mutation()
+	mutation, err := options.Prepare()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,11 @@ func TestPeopleCreateRunnerWithoutCobra(t *testing.T) {
 	if err != nil || writetest.Document(t, preview.Preview)["dry_run"] != true || len(server.Records(resource.People)) != 0 {
 		t.Fatalf("runner preview failed or wrote a record: %v, %v", preview, err)
 	}
-	mutation.DryRun = false
+	options.DryRun = false
+	mutation, err = options.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
 	result, err := runtime.Mutate(context.Background(), mutation)
 	if err != nil || !result.Outcome.Verified || writetest.Document(t, personCreateSummary(result)).Str("name") != "Maria Sample" {
 		t.Fatalf("runner did not return a verified creation: %v, %v", result, err)
@@ -73,7 +77,7 @@ func TestPeopleCreateRunnerWithoutCobra(t *testing.T) {
 	}
 	before := len(server.Requests())
 	options.Gender = new("unsupported")
-	if _, err := options.Mutation(); err == nil || len(server.Requests()) != before {
+	if _, err := options.Prepare(); err == nil || len(server.Requests()) != before {
 		t.Fatal("invalid runner input contacted the server")
 	}
 }

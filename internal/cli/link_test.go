@@ -60,7 +60,11 @@ func TestRepositoryAndPlaceLinksWithoutCobra(t *testing.T) {
 	server.SeedJSON(t, "places", `{"handle":"l2","gramps_id":"P2"}`)
 	runtime := write.NewRuntime(server.Writer(), filepath.Join(t.TempDir(), "write.lock"))
 	options := write.MutationInput{Kind: resource.Sources, Sets: []string{"title=Register"}, LinkAdds: []string{`reporef_list={"ref":"R1","media_type":"Book","call_number":"A 12"}`}}
-	result, err := runtime.Mutate(context.Background(), options)
+	mutation, err := options.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := runtime.Mutate(context.Background(), mutation)
 	if err != nil || resource.List(result.Record["reporef_list"])[0].Str("ref") != "r1" {
 		t.Fatalf("repository link failed: %v, %v", result, err)
 	}
@@ -69,10 +73,18 @@ func TestRepositoryAndPlaceLinksWithoutCobra(t *testing.T) {
 	}
 	options.Ref, options.Sets = result.Record.Str("handle"), nil
 	start := len(server.Requests())
-	if _, err := runtime.Mutate(context.Background(), options); err != nil || len(mutations(server.Requests()[start:])) != 0 {
+	mutation, err = options.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runtime.Mutate(context.Background(), mutation); err != nil || len(mutations(server.Requests()[start:])) != 0 {
 		t.Fatalf("repeated repository link wrote: %v", err)
 	}
-	result, err = runtime.Mutate(context.Background(), write.MutationInput{Kind: resource.Places, Ref: "P1", LinkAdds: []string{`placeref_list={"ref":"P2","date":"before 1900"}`}})
+	mutation, err = (write.MutationInput{Kind: resource.Places, Ref: "P1", LinkAdds: []string{`placeref_list={"ref":"P2","date":"before 1900"}`}}).Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err = runtime.Mutate(context.Background(), mutation)
 	if err != nil || resource.List(result.Record["placeref_list"])[0].Str("ref") != "l2" || dates.DateText(resource.List(result.Record["placeref_list"])[0].Obj("date")) != "before 1900" {
 		t.Fatalf("place reference failed: %v, %v", result, err)
 	}

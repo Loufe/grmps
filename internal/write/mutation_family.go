@@ -53,14 +53,8 @@ func (o FamilyMembers) Validate() error {
 	return nil
 }
 
-func planFamilyCreate(ctx context.Context, lookup *resource.Lookup, options MutationInput, members FamilyMembers) (MutationPlan, error) {
-	if options.Kind != resource.Families || options.Ref != "" {
-		return MutationPlan{}, errors.New("family creation requires family mutation options without a record reference")
-	}
-	if err := members.Validate(); err != nil {
-		return MutationPlan{}, err
-	}
-	plan, err := PlanMutation(ctx, lookup, options)
+func (m PreparedMutation) planFamilyCreate(ctx context.Context, lookup *resource.Lookup, members FamilyMembers) (MutationPlan, error) {
+	plan, err := m.Plan(ctx, lookup)
 	if err != nil {
 		return MutationPlan{}, err
 	}
@@ -356,14 +350,29 @@ func PlanSavedFamilies(ctx context.Context, lookup *resource.Lookup, ops []planm
 	return kept, nil
 }
 
-// CreateFamily creates the family and its members' links, or previews them
-// with DryRun.
-func (runtime Runtime) CreateFamily(ctx context.Context, options FamilyCreate) (MutationResult, error) {
-	plan, err := planFamilyCreate(ctx, resource.NewLookup(runtime.Client()), options.MutationInput, options.Members)
-	if err != nil {
-		return MutationResult{}, err
+// Prepare validates the creation and its members without contacting the server.
+func (o FamilyCreate) Prepare() (func(context.Context, Runtime) (MutationResult, error), error) {
+	if o.Kind != resource.Families || o.Ref != "" {
+		return nil, fault.InvalidInput(errors.New("family creation requires family mutation options without a record reference"))
 	}
-	return runtime.ApplyMutationPlan(ctx, plan, options.DryRun)
+	members := o.Members
+	if err := members.Validate(); err != nil {
+		return nil, err
+	}
+	mutation, err := o.MutationInput.Prepare()
+	if err != nil {
+		return nil, err
+	}
+	members.Children = slices.Clone(members.Children)
+	members.ChildCitations = slices.Clone(members.ChildCitations)
+	members.ChildNotes = slices.Clone(members.ChildNotes)
+	return func(ctx context.Context, runtime Runtime) (MutationResult, error) {
+		plan, err := mutation.planFamilyCreate(ctx, resource.NewLookup(runtime.Client()), members)
+		if err != nil {
+			return MutationResult{}, err
+		}
+		return runtime.ApplyMutationPlan(ctx, plan, mutation.dryRun)
+	}, nil
 }
 
 // Run changes the child link and its reciprocal, or previews them.
