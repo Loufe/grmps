@@ -1,6 +1,7 @@
 package resource
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -14,7 +15,7 @@ type ItemPosition struct {
 	Before, After string
 }
 
-func (p ItemPosition) Validate() error {
+func (p ItemPosition) validate() error {
 	if p.Before != "" && p.After != "" {
 		return fault.InvalidInput(fmt.Errorf("supply only one of --before or --after"))
 	}
@@ -46,9 +47,9 @@ func (p ItemPosition) index(items []Object, path string) (int, error) {
 	return index, nil
 }
 
-// ItemInsertion admits the repeated value objects without reciprocal or vital
+// itemInsertion admits the repeated value objects without reciprocal or vital
 // indexes. Reference-list additions keep their existing dedicated workflows.
-func ItemInsertion(kind Type, path string, input Object, sets []string) (Object, error) {
+func itemInsertion(kind Type, path string, input Object, sets []string) (Object, error) {
 	s, err := itemSchema(kind, path)
 	if err != nil {
 		return nil, fault.InvalidInput(err)
@@ -96,39 +97,40 @@ func ItemInsertion(kind Type, path string, input Object, sets []string) (Object,
 	return item, nil
 }
 
-func ValidateItemMove(kind Type, path, selector string, position ItemPosition) error {
-	if _, err := itemSchema(kind, path); err != nil {
-		return fault.InvalidInput(err)
+// ItemOrderFunc applies a prepared insertion or move to a fresh record.
+type ItemOrderFunc func(context.Context, *Lookup, Object) error
+
+// PrepareItemInsertion owns the validated item and resolves its references
+// against the current tree each time it is applied.
+func PrepareItemInsertion(kind Type, path string, input Object, sets []string, position ItemPosition) (ItemOrderFunc, error) {
+	item, err := itemInsertion(kind, path, input, sets)
+	if err != nil {
+		return nil, err
 	}
-	if path == "event_ref_list" {
-		return fault.InvalidInput(fmt.Errorf("event reordering requires %s sort-events to preserve vital indexes", kind.Name))
+	if err := position.validate(); err != nil {
+		return nil, err
 	}
-	if err := ValidateItemSelector(selector); err != nil {
-		return fault.InvalidInput(err)
-	}
-	if err := position.Validate(); err != nil {
-		return fault.InvalidInput(err)
-	}
-	if position.Before == "" && position.After == "" {
-		return fault.InvalidInput(fmt.Errorf("moving an item requires --before or --after with a reviewed selector"))
-	}
-	return nil
+	return func(ctx context.Context, lookup *Lookup, record Object) error {
+		value, err := Clone(item)
+		if err != nil {
+			return err
+		}
+		if err := ResolveReferences(ctx, lookup, value, Type{}); err != nil {
+			return err
+		}
+		return insertItem(record, path, value, position)
+	}, nil
 }
 
-// InsertItem owns its new value, preserves every surrounding object, and
-// validates the anchor before changing any part of the record.
-func InsertItem(kind Type, record Object, path string, value Object, position ItemPosition) error {
+func insertItem(record Object, path string, item Object, position ItemPosition) error {
 	if record == nil {
 		return fmt.Errorf("item insertion requires a record")
 	}
-	item, err := ItemInsertion(kind, path, value, nil)
+	parent, key, err := record.parent(path, false)
 	if err != nil {
 		return err
 	}
-	if err := position.Validate(); err != nil {
-		return err
-	}
-	items, err := Items(kind, record, path)
+	items, _, err := parent.ObjectsField(key)
 	if err != nil {
 		return err
 	}
@@ -137,25 +139,46 @@ func InsertItem(kind Type, record Object, path string, value Object, position It
 		return err
 	}
 	// Missing optional object ancestors are created only after all validation.
-	parent, key, err := record.parent(path, true)
-	if err != nil {
-		return err
+	if parent == nil {
+		parent, key, err = record.parent(path, true)
+		if err != nil {
+			return err
+		}
 	}
-	list, _, err := parent.ArrayField(key)
-	if err != nil {
-		return err
-	}
+	list, _ := parent[key].([]any)
 	parent[key] = slices.Insert(slices.Clone(list), index, any(map[string]any(item)))
 	return nil
 }
 
-// MoveItem changes only list order. Both selected objects must still match
-// their reviewed full state; unknown fields and evidence are never rebuilt.
-func MoveItem(kind Type, record Object, path, selector string, position ItemPosition) error {
-	if err := ValidateItemMove(kind, path, selector, position); err != nil {
+// PrepareItemMove validates the requested order. Both selectors must still
+// match the stored objects when applied; their fields are kept as stored.
+func PrepareItemMove(kind Type, path, selector string, position ItemPosition) (ItemOrderFunc, error) {
+	if _, err := itemSchema(kind, path); err != nil {
+		return nil, err
+	}
+	if path == "event_ref_list" {
+		return nil, fault.InvalidInput(fmt.Errorf("event reordering requires %s sort-events to preserve vital indexes", kind.Name))
+	}
+	if err := ValidateItemSelector(selector); err != nil {
+		return nil, err
+	}
+	if err := position.validate(); err != nil {
+		return nil, err
+	}
+	if position.Before == "" && position.After == "" {
+		return nil, fault.InvalidInput(fmt.Errorf("moving an item requires --before or --after with a reviewed selector"))
+	}
+	return func(_ context.Context, _ *Lookup, record Object) error {
+		return moveItem(record, path, selector, position)
+	}, nil
+}
+
+func moveItem(record Object, path, selector string, position ItemPosition) error {
+	parent, key, err := record.parent(path, false)
+	if err != nil {
 		return err
 	}
-	items, err := Items(kind, record, path)
+	items, _, err := parent.ObjectsField(key)
 	if err != nil {
 		return err
 	}
@@ -167,14 +190,7 @@ func MoveItem(kind Type, record Object, path, selector string, position ItemPosi
 	if err != nil {
 		return err
 	}
-	parent, key, err := record.parent(path, false)
-	if err != nil {
-		return err
-	}
-	list, _, err := parent.ArrayField(key)
-	if err != nil {
-		return err
-	}
+	list, _ := parent[key].([]any)
 	if destination > index {
 		destination--
 	}

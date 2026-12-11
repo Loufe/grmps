@@ -45,21 +45,29 @@ func TestPreparedItemEditOwnsInputAndResolvesReferencesOnEachRun(t *testing.T) {
 	}
 }
 
-func TestOrderItemOwnsReusableOptions(t *testing.T) {
+func TestPreparedItemInsertionOwnsInputAndResolvesReferencesOnEachRun(t *testing.T) {
 	t.Parallel()
-	fake := grampsfake.New(t)
-	fake.SeedJSON(t, "people", `{"handle":"first","gramps_id":"I1","address_list":[]}`)
-	fake.SeedJSON(t, "people", `{"handle":"second","gramps_id":"I2","address_list":[]}`)
-	fake.SeedJSON(t, "citations", `{"handle":"citation","gramps_id":"C1"}`)
-	input := resource.Object{"city": "Town", "citation_list": []any{"C1"}}
-	original, _ := resource.Clone(input)
-	options := ItemOrder{Kind: resource.People, List: "address_list", Input: input}
-	runtime := NewRuntime(fake.Writer(), filepath.Join(t.TempDir(), "write.lock"))
-	for _, ref := range []string{"I1", "I2"} {
-		options.Ref = ref
-		result, err := runtime.OrderItem(t.Context(), options)
-		if err != nil || len(resource.List(result.Record["address_list"])) != 1 || !reflect.DeepEqual(input, original) {
-			t.Fatal("context-based item insertion consumed caller options", result, input, err)
+	options := ItemOrder{
+		Kind: resource.People, Ref: "I1", List: "address_list",
+		Input: resource.Object{"city": "Town", "citation_list": []any{"C1"}},
+	}
+	run, err := options.Prepare()
+	if err != nil {
+		t.Fatal(err)
+	}
+	options.Input["citation_list"].([]any)[0] = "C2"
+	for _, handle := range []string{"first-citation", "second-citation"} {
+		fake := grampsfake.New(t)
+		fake.SeedJSON(t, "people", `{"handle":"p1","gramps_id":"I1","address_list":[]}`)
+		fake.Seed(t, "citations", resource.Object{"handle": handle, "gramps_id": "C1"})
+		runtime := NewRuntime(fake.Writer(), filepath.Join(t.TempDir(), "write.lock"))
+		result, err := run(t.Context(), runtime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		items := resource.List(result.Record["address_list"])
+		if len(items) != 1 || !reflect.DeepEqual(items[0]["citation_list"], []any{handle}) {
+			t.Fatal("prepared insertion used changed input or a prior tree's handle", items)
 		}
 	}
 }
