@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"slices"
 
 	"github.com/Loufe/grmps/internal/collection"
 	"github.com/Loufe/grmps/internal/fileinput"
@@ -255,8 +254,9 @@ func MatchCollection(ctx context.Context, client *gramps.Client, b collection.Bu
 		return m, err
 	}
 	rm := recordMatcher{origin: b.Origin.SHA256, opts: opts, previous: map[string][]planmodel.ImportIdentity{}, fingerprints: map[string]string{}, counts: map[string]int{}, boundaries: map[string]collection.Boundary{}}
+	var baseline *collection.Snapshot
 	if prior != nil {
-		m.Previous, rm.previous, err = priorIdentities(ctx, *prior, m.Server, m.Tree)
+		m.Previous, baseline, rm.previous, err = previousFromPlan(ctx, *prior, m.Server, m.Tree)
 		if err != nil {
 			return m, err
 		}
@@ -272,16 +272,8 @@ func MatchCollection(ctx context.Context, client *gramps.Client, b collection.Bu
 	}
 	rm.names = indexPersonNames(live.Records)
 	rm.hints = sourcePersonHints(s, b.Boundaries)
-	fingerprints := newContentFingerprinter(ctx, s)
-	for _, r := range s.Records {
-		if _, ok := resource.Find(r.Kind); ok {
-			hash, err := fingerprints.content(r)
-			if err != nil {
-				return m, err
-			}
-			rm.fingerprints[r.Ref] = hash
-			rm.counts[r.Kind+"/"+rm.fingerprints[r.Ref]]++
-		}
+	if err := rm.indexFingerprints(ctx, s); err != nil {
+		return m, err
 	}
 	for _, v := range b.Boundaries {
 		rm.boundaries[v.Ref] = v
@@ -319,46 +311,51 @@ func MatchCollection(ctx context.Context, client *gramps.Client, b collection.Bu
 		return m, err
 	}
 	if m.Previous != nil {
-		m.Comparison, err = CompareImports(ctx, client, b, *m.Previous, m.Records)
+		m.Comparison, err = compareImports(ctx, client, b, baseline, s, m.Previous.Targets, m.Records)
 		if err != nil {
 			return m, err
 		}
-		if err := proposeReuse(ctx, client, s, &m); err != nil {
+		if err := proposeReuse(ctx, client, baseline, s, &m); err != nil {
 			return m, err
 		}
 	}
 	return m, nil
 }
 
+func (rm *recordMatcher) indexFingerprints(ctx context.Context, s *collection.Snapshot) error {
+	fingerprints := newContentFingerprinter(ctx, s)
+	for _, r := range s.Records {
+		if _, ok := resource.Find(r.Kind); ok {
+			hash, err := fingerprints.content(r)
+			if err != nil {
+				return err
+			}
+			rm.fingerprints[r.Ref] = hash
+			rm.counts[r.Kind+"/"+hash]++
+		}
+	}
+	return nil
+}
+
 // priorIdentities indexes a fully applied import's mappings by source record,
 // external identity and unique content fingerprint.
-func priorIdentities(ctx context.Context, prior planmodel.Reconciliation, server, tree string) (*PreviousImport, map[string][]planmodel.ImportIdentity, error) {
-	if prior.Server != server || prior.Tree != tree || prior.Provenance == nil || prior.Completed != len(prior.Steps) || prior.FamiliesCompleted != len(prior.Families) || slices.ContainsFunc(prior.Uploads, func(u planmodel.SavedUpload) bool { return !u.Verified }) {
-		return nil, nil, fmt.Errorf("mapping requires a fully applied import plan from this server and tree")
-	}
-	previousImport, err := previousFromPlan(prior)
-	if err != nil {
-		return nil, nil, err
-	}
-	baseline, err := previousImport.Bundle.Snapshot()
-	if err != nil {
-		return nil, nil, err
-	}
+func priorIdentities(ctx context.Context, baseline *collection.Snapshot, mappings []planmodel.ImportIdentity) (map[string][]planmodel.ImportIdentity, error) {
 	previous := map[string][]planmodel.ImportIdentity{}
 	content := map[string][]planmodel.ImportIdentity{}
 	fingerprints := newContentFingerprinter(ctx, baseline)
-	for _, p := range prior.ImportIdentities() {
+	for _, p := range mappings {
 		// Fingerprints are derived from the checksummed source baseline,
 		// using the same semantic representation as the incoming bundle.
 		record, err := baseline.Get(p.Source)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		p.Fingerprint, err = fingerprints.content(*record)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
-		previous[prior.Provenance.SHA256+"/"+p.Source] = append(previous[prior.Provenance.SHA256+"/"+p.Source], p)
+		key := baseline.Origin.SHA256 + "/" + p.Source
+		previous[key] = append(previous[key], p)
 		if p.Fingerprint != "" {
 			content[string(p.Kind)+"/content/"+p.Fingerprint] = append(content[string(p.Kind)+"/content/"+p.Fingerprint], p)
 		}
@@ -372,7 +369,7 @@ func priorIdentities(ctx context.Context, prior planmodel.Reconciliation, server
 			previous[key] = mappings
 		}
 	}
-	return previousImport, previous, nil
+	return previous, nil
 }
 
 // validateSourceIdentities rejects invalid external identities and identities
