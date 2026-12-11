@@ -394,12 +394,24 @@ func (l *Lookup) RememberAlias(kind Type, alias string, record Object) error {
 
 // Find returns a copy of the record with this Gramps ID, handle or exact tag name.
 func (l *Lookup) Find(ctx context.Context, t Type, ref string) (Object, error) {
+	return cloneLookupRecord(l.borrow(ctx, t, ref))
+}
+
+func cloneLookupRecord(record Object, err error) (Object, error) {
+	if err != nil {
+		return nil, err
+	}
+	return Clone(record)
+}
+
+// borrow resolves a reference and returns the lookup's own read-only record.
+func (l *Lookup) borrow(ctx context.Context, t Type, ref string) (Object, error) {
 	key, err := referenceKey(t, ref)
 	if err != nil {
 		return nil, err
 	}
 	if key.mode == referenceTagName {
-		record, err := l.TagByName(ctx, key.value)
+		record, err := l.borrowTagByName(ctx, key.value)
 		if err != nil {
 			return nil, err
 		}
@@ -429,7 +441,7 @@ func (l *Lookup) Find(ctx context.Context, t Type, ref string) (Object, error) {
 		raw, err := Get(ctx, l.client, t, requested, l.readQuery())
 		if key.mode == referenceAutomatic && cachedHandle != nil && IsNotFound(err) {
 			l.store(key, cachedHandle)
-			return Clone(cachedHandle)
+			return cachedHandle, nil
 		}
 		if err != nil {
 			return nil, err
@@ -441,7 +453,7 @@ func (l *Lookup) Find(ctx context.Context, t Type, ref string) (Object, error) {
 			return nil, err
 		}
 	}
-	return Clone(record)
+	return record, nil
 }
 
 // ResolveRecords batches the lookup, then returns its records in reference order, including repeats.
@@ -476,13 +488,15 @@ func (l *Lookup) Handles(ctx context.Context, t Type, refs []string) ([]string, 
 		return nil, err
 	}
 	handles := []string{}
+	seen := map[string]bool{}
 	for _, ref := range refs {
-		record, err := l.Find(ctx, t, ref)
+		record, err := l.borrow(ctx, t, ref)
 		if err != nil {
 			return nil, err
 		}
-		if handle := record.Str("handle"); !slices.Contains(handles, handle) {
+		if handle := record.Str("handle"); !seen[handle] {
 			handles = append(handles, handle)
+			seen[handle] = true
 		}
 	}
 	return handles, nil
@@ -570,6 +584,10 @@ func (l *Lookup) Batch(ctx context.Context, kind Type, handles []string) error {
 // TagByName indexes exact names once and rejects duplicate owners. A missing
 // tag is nil so composed workflows can plan one creation and reuse its handle.
 func (l *Lookup) TagByName(ctx context.Context, name string) (Object, error) {
+	return cloneLookupRecord(l.borrowTagByName(ctx, name))
+}
+
+func (l *Lookup) borrowTagByName(ctx context.Context, name string) (Object, error) {
 	if strings.TrimSpace(name) == "" {
 		return nil, fmt.Errorf("tag name is empty")
 	}
@@ -600,7 +618,7 @@ func (l *Lookup) TagByName(ctx context.Context, name string) (Object, error) {
 			return nil, err
 		}
 	}
-	return Clone(items[0])
+	return items[0], nil
 }
 
 var nativeHandle = regexp.MustCompile(`^[0-9a-f]{16,32}$`)
@@ -616,11 +634,7 @@ func HandleReference(ref string) (string, bool) {
 
 // ByHandle reads a known native link directly and shares the command cache.
 func (l *Lookup) ByHandle(ctx context.Context, kind Type, handle string) (Object, error) {
-	record, err := l.BorrowByHandle(ctx, kind, handle)
-	if err != nil {
-		return nil, err
-	}
-	return Clone(record)
+	return cloneLookupRecord(l.BorrowByHandle(ctx, kind, handle))
 }
 
 // BorrowByHandle reads like ByHandle but returns the lookup's own record for
@@ -679,7 +693,7 @@ func (l *Lookup) Resolve(ctx context.Context, kind Type, refs []string) error {
 		return err
 	}
 	for _, ref := range refs {
-		if _, err := l.Find(ctx, kind, ref); err != nil {
+		if _, err := l.borrow(ctx, kind, ref); err != nil {
 			return err
 		}
 	}
