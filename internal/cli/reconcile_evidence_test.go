@@ -19,6 +19,7 @@ func TestReconciliationComposesEvidenceAndNewSubjects(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "plan.json")
 	input := `{"operations":[
 		{"type":"citation","key":"evidence","input":{"source_handle":"$register","page":"Entry 42"},"to":["person:$subject","person:$subject/primary_name.citation_list"]},
+		{"type":"citation","key":"second","input":{"source_handle":"$register","page":"Entry 43"},"to":["person:$subject/primary_name.citation_list"]},
 		{"type":"note","key":"transcript","input":{"type":"Transcript","text":{"string":"Exact transcription"}},"to":["person:$subject","citation:$evidence"]},
 		{"type":"person","key":"subject","input":{"primary_name":{"first_name":"Maria"}}},
 		{"type":"source","key":"register","input":{"title":"Parish register"}}
@@ -27,16 +28,19 @@ func TestReconciliationComposesEvidenceAndNewSubjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	plan, err := reconcile.Load(t.Context(), file)
-	if err != nil || len(plan.Steps) != 4 || len(mutations(fake.Requests())) != 0 {
+	if err != nil || len(plan.Steps) != 5 || len(mutations(fake.Requests())) != 0 {
 		t.Fatal("evidence attachments were not combined with creation", plan, err)
 	}
 	out, _, err := execute(t, "", append(base, "reconcile", "apply", file, "--batch-size", "1")...)
-	if err != nil || !strings.Contains(out, `"completed":4`) || len(mutations(fake.Requests())) != 4 {
+	if err != nil || !strings.Contains(out, `"completed":5`) || len(mutations(fake.Requests())) != 5 {
 		t.Fatal("composed evidence sent extra writes", out, err)
 	}
 	person := fake.Record(resource.People, plan.Results["subject"].Handle)
 	citation := fake.Record(resource.Citations, plan.Results["evidence"].Handle)
-	if person["citation_list"].([]any)[0] != citation.Str("handle") || person.Obj("primary_name")["citation_list"].([]any)[0] != citation.Str("handle") || person["note_list"].([]any)[0] != plan.Results["transcript"].Handle || citation["note_list"].([]any)[0] != plan.Results["transcript"].Handle {
+	if refs := person.Obj("primary_name")["citation_list"].([]any); len(refs) != 2 || refs[0] != citation.Str("handle") || refs[1] != plan.Results["second"].Handle {
+		t.Fatal("combined name citations lost their order", refs)
+	}
+	if person["citation_list"].([]any)[0] != citation.Str("handle") || person["note_list"].([]any)[0] != plan.Results["transcript"].Handle || citation["note_list"].([]any)[0] != plan.Results["transcript"].Handle {
 		t.Fatal("composed evidence did not verify all selected paths", person, citation)
 	}
 }

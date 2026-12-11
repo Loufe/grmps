@@ -69,21 +69,13 @@ func (lists *savedLists) prepare(op planmodel.Operation, kind resource.Type) err
 
 func (o orderedOperation) planSavedLists(ctx context.Context, lookup *resource.Lookup, kind resource.Type, ref string) (write.MutationPlan, error) {
 	return write.PlanPrepared(ctx, lookup, write.MutationInput{Kind: kind, Ref: ref}, func(ctx context.Context, lookup *resource.Lookup, base resource.Object) (resource.Object, error) {
-		var err error
-		if o.uploadPatch != nil {
-			base, err = write.ApplyResolvedPatch(ctx, lookup, kind, base, o.uploadPatch)
-		} else {
-			base, err = o.mutation.ApplyRecordPatch(ctx, lookup, base)
-		}
+		base, err := o.mutation.ApplyRecordPatch(ctx, lookup, base)
 		if err != nil {
 			return nil, err
 		}
 		for _, name := range o.lists.names {
-			input, err := resource.Clone(name.Input)
+			input, err := resource.ResolvedCopy(ctx, lookup, name.Input, resource.Type{})
 			if err != nil {
-				return nil, err
-			}
-			if err := resource.ResolveReferences(ctx, lookup, input, resource.Type{}); err != nil {
 				return nil, err
 			}
 			if _, err := resource.AppendName(base, input); err != nil {

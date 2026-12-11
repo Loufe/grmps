@@ -48,11 +48,8 @@ func PrepareItemPatch(kind Type, list string, input Object, sets []string) (Prep
 }
 
 func (p PreparedItemPatch) Apply(ctx context.Context, lookup *Lookup, before Object) (Object, error) {
-	patch, err := Clone(p.value)
+	patch, err := ResolvedCopy(ctx, lookup, p.value, p.target)
 	if err != nil {
-		return nil, err
-	}
-	if err := ResolveReferences(ctx, lookup, patch, p.target); err != nil {
 		return nil, err
 	}
 	after, err := Clone(before)

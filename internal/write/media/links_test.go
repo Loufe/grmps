@@ -2,13 +2,13 @@ package media
 
 import (
 	"context"
-	"github.com/Loufe/grmps/internal/testutil/writetest"
 	"reflect"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/planmodel"
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/testutil/grampsfake"
+	"github.com/Loufe/grmps/internal/testutil/writetest"
 	"github.com/Loufe/grmps/internal/write"
 )
 
@@ -31,7 +31,7 @@ func TestMediaPlannersCombineAttachmentsAndRetainSnapshots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, _, err := PlanSaved(ctx, resource.NewPlanningLookup(fake.Client()), planmodel.Operation{Type: "media", Ref: "O1", To: refs, MediaLinks: native}, mutation)
+	saved, _, err := PlanSaved(ctx, resource.NewPlanningLookup(fake.Client()), planmodel.Operation{Type: "media", Ref: "O1", To: refs, MediaLinks: native}, mutation, nil)
 	if err != nil || len(saved.Steps) != 1 || saved.RecordStep != -1 {
 		t.Fatal(saved, err)
 	}
@@ -56,10 +56,20 @@ func TestMediaPlannersCombineAttachmentsAndRetainSnapshots(t *testing.T) {
 	}
 }
 
-func TestSavedUploadRejectsSuppliedHandle(t *testing.T) {
-	fake := grampsfake.New(t)
-	op := planmodel.Operation{Type: "media", Input: resource.Object{"handle": "new-media"}, Upload: &planmodel.UploadInput{File: writetest.OriginalFile(t, "Original")}}
-	if _, _, err := PlanSaved(t.Context(), resource.NewPlanningLookup(fake.Client()), op, write.PreparedMutation{}); err == nil {
-		t.Fatal("upload accepted a caller-supplied placeholder")
+func TestSavedUploadResolvesPreparedMetadataForEachPlan(t *testing.T) {
+	upload := &planmodel.UploadInput{File: writetest.OriginalFile(t, "Original")}
+	patch, err := resource.MutationPatch(resource.Media, resource.Object{"note_list": []any{"$note"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, handle := range []string{"n1", "n2"} {
+		lookup := resource.NewPlanningLookup(nil)
+		if err := lookup.RememberAlias(resource.Notes, "$note", resource.Object{"handle": handle}); err != nil {
+			t.Fatal(err)
+		}
+		plan, _, err := planSavedUpload(t.Context(), lookup, upload, patch)
+		if err != nil || !reflect.DeepEqual(plan.PlannedRecord()["note_list"], []any{handle}) {
+			t.Fatal("upload did not resolve the note against the current plan", plan, err)
+		}
 	}
 }

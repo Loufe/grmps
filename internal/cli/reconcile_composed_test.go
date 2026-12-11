@@ -84,6 +84,16 @@ func TestComposedFamilyRecoversLostTypedWriteWithoutDuplication(t *testing.T) {
 	}
 }
 
+func TestSavedUploadRejectsSuppliedHandle(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	file := filepath.Join(t.TempDir(), "plan.json")
+	input := `{"operations":[{"type":"media","input":{"handle":"new-media"},"upload":{"file":"scan.jpg"}}]}`
+	if _, _, err := execute(t, input, append(base, "reconcile", "prepare", "--input", "@-", "--output", file)...); err == nil || !strings.Contains(err.Error(), "handle") || len(fake.Requests()) != 0 {
+		t.Fatal("expected a local error for a caller-supplied placeholder", err)
+	}
+}
+
 func TestComposedMediaVerifiesOriginalAndPreservesCitationCrop(t *testing.T) {
 	t.Parallel()
 	fake, base := recordServer(t)

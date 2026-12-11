@@ -68,15 +68,12 @@ func prepareMediaLinks(ctx context.Context, lookup *resource.Lookup, refs []stri
 		if err != nil {
 			return nil, err
 		}
-		input, err := resource.Clone(link.Input)
+		input, err := resource.ResolvedCopy(ctx, lookup, link.Input, resource.Type{})
 		if err != nil {
 			return nil, err
 		}
 		if input == nil {
 			input = resource.Object{}
-		}
-		if err := resource.ResolveReferences(ctx, lookup, input, resource.Type{}); err != nil {
-			return nil, err
 		}
 		input["ref"] = "preview"
 		edit, err := resource.NewLinkOperation(kind, "add", path, input)
@@ -106,12 +103,12 @@ func (links mediaLinks) steps(handle string) ([]write.Step, error) {
 }
 
 // PlanSaved prepares media metadata, attachments and any saved upload without writing.
-func PlanSaved(ctx context.Context, lookup *resource.Lookup, op planmodel.Operation, recordEdit write.PreparedMutation) (write.MutationPlan, *planmodel.SavedUpload, error) {
+func PlanSaved(ctx context.Context, lookup *resource.Lookup, op planmodel.Operation, recordEdit write.PreparedMutation, uploadPatch resource.Object) (write.MutationPlan, *planmodel.SavedUpload, error) {
 	var mutation write.MutationPlan
 	var upload *planmodel.SavedUpload
 	var err error
 	if op.Upload != nil {
-		mutation, upload, err = planSavedUpload(ctx, lookup, op)
+		mutation, upload, err = planSavedUpload(ctx, lookup, op.Upload, uploadPatch)
 	} else {
 		mutation, err = recordEdit.Plan(ctx, lookup)
 	}
@@ -131,18 +128,18 @@ func PlanSaved(ctx context.Context, lookup *resource.Lookup, op planmodel.Operat
 	return mutation, upload, nil
 }
 
-func planSavedUpload(ctx context.Context, lookup *resource.Lookup, op planmodel.Operation) (write.MutationPlan, *planmodel.SavedUpload, error) {
+func planSavedUpload(ctx context.Context, lookup *resource.Lookup, upload *planmodel.UploadInput, patch resource.Object) (write.MutationPlan, *planmodel.SavedUpload, error) {
 	kind := resource.Media
 	var mutation write.MutationPlan
-	original, err := resource.InspectMedia(ctx, op.Upload.File, nil)
+	original, err := resource.InspectMedia(ctx, upload.File, nil)
 	if err != nil {
 		return mutation, nil, err
 	}
 	digest := original.SHA256
-	if op.Upload.SHA256 != "" && (op.Upload.SHA256 != digest || op.Upload.Bytes != original.Bytes) {
+	if upload.SHA256 != "" && (upload.SHA256 != digest || upload.Bytes != original.Bytes) {
 		return mutation, nil, fmt.Errorf("upload original differs from its manifest")
 	}
-	contentType := op.Upload.MIME
+	contentType := upload.MIME
 	if contentType == "" {
 		contentType = original.MIME
 	}
@@ -150,11 +147,8 @@ func planSavedUpload(ctx context.Context, lookup *resource.Lookup, op planmodel.
 	if err != nil {
 		return mutation, nil, err
 	}
-	input, err := resource.MutationPatch(kind, op.Input, nil, nil)
+	input, err := resource.ResolvedCopy(ctx, lookup, patch, resource.Type{})
 	if err != nil {
-		return mutation, nil, err
-	}
-	if err := resource.ResolveReferences(ctx, lookup, input, resource.Type{}); err != nil {
 		return mutation, nil, err
 	}
 	step, err := write.Create(kind, input)
@@ -162,7 +156,7 @@ func planSavedUpload(ctx context.Context, lookup *resource.Lookup, op planmodel.
 		return mutation, nil, err
 	}
 	mutation = write.MutationPlan{Steps: []write.Step{step}, RecordStep: 0, Result: write.MutationResult{Kind: step.Type, Record: step.After}}
-	file, err := filepath.Abs(op.Upload.File)
+	file, err := filepath.Abs(upload.File)
 	if err != nil {
 		return mutation, nil, err
 	}

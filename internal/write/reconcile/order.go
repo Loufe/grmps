@@ -260,12 +260,7 @@ func combinePlannedStep(previous *planmodel.SavedStep, next write.Step) error {
 		for _, changed := range resource.ComponentChanges(next.Before, next.After) {
 			a, b := old.Str("field"), changed.Str("field")
 			if a == b || strings.HasPrefix(a, b+".") || strings.HasPrefix(b, a+".") {
-				// Successive appends are compatible when every original and
-				// earlier planned item survives with identical metadata.
-				from, _ := old["from"].([]any)
-				previousList, wasList := old["to"].([]any)
-				nextList, isList := changed["to"].([]any)
-				if a == b && wasList && isList && includesItems(previousList, from) && includesItems(nextList, previousList) {
+				if a == b && preservesItems(old, previous.After) && preservesItems(changed, next.After) {
 					continue
 				}
 				return fmt.Errorf("incompatible planned changes to %s/%s field %s", previous.Type, previous.After.Str("handle"), previous.Type.Kind().FieldLabel(b))
@@ -276,10 +271,28 @@ func combinePlannedStep(previous *planmodel.SavedStep, next write.Step) error {
 	return nil
 }
 
-func includesItems(list, required []any) bool {
-	return !slices.ContainsFunc(required, func(item any) bool {
-		return !slices.ContainsFunc(list, func(candidate any) bool { return reflect.DeepEqual(item, candidate) })
-	})
+// Successive insertions preserve each occurrence and its metadata in order.
+// SelectPrimaryEventReference can also move a selected vital event forward.
+func preservesItems(change, after resource.Object) bool {
+	list, ok := change["to"].([]any)
+	if !ok {
+		return false
+	}
+	required, _ := change["from"].([]any)
+	events := change.Str("field") == "event_ref_list"
+	for i, item := range list {
+		if len(required) == 0 {
+			return true
+		}
+		if reflect.DeepEqual(item, required[0]) {
+			required = required[1:]
+		} else if events && resource.PrimaryEventAt(after, i) != "" {
+			if j := slices.IndexFunc(required, func(old any) bool { return reflect.DeepEqual(old, item) }); j >= 0 {
+				required = slices.Concat(required[:j], required[j+1:])
+			}
+		}
+	}
+	return len(required) == 0
 }
 
 // Final snapshots can acquire dependencies when later patches are combined

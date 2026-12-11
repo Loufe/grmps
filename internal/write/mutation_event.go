@@ -73,7 +73,7 @@ func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource
 		if err != nil {
 			return nil, nil, err
 		}
-		input, err := resource.Clone(link.Input)
+		input, err := resource.ResolvedCopy(ctx, lookup, link.Input, resource.Type{})
 		if err != nil {
 			return nil, nil, err
 		}
@@ -81,9 +81,6 @@ func eventLinkSteps(ctx context.Context, lookup *resource.Lookup, event resource
 			input = resource.Object{}
 		}
 
-		if err := resource.ResolveReferences(ctx, lookup, input, resource.Type{}); err != nil {
-			return nil, nil, err
-		}
 		if err := edits.Apply(kind, link.To, before, func(after resource.Object) error {
 			if _, supplied := input["role"]; !supplied {
 				role, err := defaultEventRole(kind, after, event.Str("handle"))

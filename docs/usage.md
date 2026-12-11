@@ -190,7 +190,7 @@ A specific locator is `page`, `p.`, `folio`, `fol.`, `entry`, `act`, `image`, `r
 
 `media download` saves the unchanged original for preservation and byte checks. `media preview`, `thumbnail` and `crop` download server renditions, which the pinned API returns as AVIF; add `--image-format png` or `jpeg` for a locally converted copy.
 
-`backup DIR` saves the tree as Gramps XML with its media archive. `backup media DIR` mirrors every original into a plain directory, downloading only missing or changed files and deleting others only with `--prune`; point a versioning backup tool at that directory.
+`backup DIR` saves the tree as Gramps XML with its media archive. `backup media DIR` mirrors every original into a plain directory, skipping verified unchanged files. Use `--prune` to remove stale files and point a versioning backup tool at that directory.
 
 ## Reviewed collection imports
 

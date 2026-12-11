@@ -111,11 +111,8 @@ func PrepareItemInsertion(kind Type, path string, input Object, sets []string, p
 		return nil, err
 	}
 	return func(ctx context.Context, lookup *Lookup, record Object) error {
-		value, err := Clone(item)
+		value, err := ResolvedCopy(ctx, lookup, item, Type{})
 		if err != nil {
-			return err
-		}
-		if err := ResolveReferences(ctx, lookup, value, Type{}); err != nil {
 			return err
 		}
 		return insertItem(record, path, value, position)
