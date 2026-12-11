@@ -53,9 +53,19 @@ func TestHistoryListLimitKeepsTheTotal(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	const notice = "The unfiltered result reports complete: false, which --jq may hide. Read more with a larger --limit, --all or --page 2."
 	out, diagnostics, err := execute(t, "", append(base, "history", "list", "--limit", "2", "--jq", "[.count, .total]")...)
-	if err != nil || out != "[2,3]\n" || server.LatestTransaction() == "" || !strings.Contains(diagnostics, "The unfiltered result reports complete: false, which --jq may hide. Read more with a larger --limit, --all or --page 2.") {
+	if err != nil || out != "[2,3]\n" || server.LatestTransaction() == "" || !strings.Contains(diagnostics, notice) {
 		t.Fatal("history list limit or its incomplete notice", out, diagnostics, err)
+	}
+	for _, tc := range []struct {
+		filter, out string
+		code        int
+	}{{"false", "false\n", 1}, {"empty", "", 4}} {
+		out, diagnostics, err := execute(t, "", append(base, "history", "list", "--limit", "2", "--jq", tc.filter, "-e")...)
+		if ExitCode(err) != tc.code || out != tc.out || !strings.Contains(diagnostics, notice) {
+			t.Fatalf("history list with --jq %s -e: stdout %q, stderr %q, exit %d", tc.filter, out, diagnostics, ExitCode(err))
+		}
 	}
 	if _, diagnostics, err = execute(t, "", append(base, "history", "list", "--all", "--jq", ".count")...); err != nil || diagnostics != "" {
 		t.Fatal("a complete filtered result printed a notice", diagnostics, err)
