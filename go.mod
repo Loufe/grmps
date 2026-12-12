@@ -3,13 +3,13 @@ module github.com/Loufe/grmps
 go 1.27.5
 
 require (
-	github.com/gen2brain/gav1d v0.4.0
+	github.com/gen2brain/gav1d v0.4.1
 	github.com/itchyny/gojq v0.12.20
-	github.com/modelcontextprotocol/go-sdk v1.9.0
+	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/ncruces/go-sqlite3 v0.38.2
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.48.0
 	golang.org/x/text v0.44.0
 )
