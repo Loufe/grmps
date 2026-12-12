@@ -1,16 +1,25 @@
 package cli
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/Loufe/grmps/internal/jsoninput"
 	"github.com/Loufe/grmps/internal/resource"
+	"github.com/Loufe/grmps/internal/testutil/grampsfake"
+	"github.com/Loufe/grmps/internal/testutil/testcheck"
 )
 
 func TestReadManyExpandsReferenceFilesAndStdinInOrder(t *testing.T) {
@@ -150,5 +159,52 @@ func TestSaveKeepsWriteSummariesAndSkipsEmptyFailures(t *testing.T) {
 	}
 	if _, err := os.Lstat(failed); !os.IsNotExist(err) {
 		t.Fatal("failed read without output created a file", err)
+	}
+}
+
+func TestSaveFailuresTakePrecedenceOverJQPredicate(t *testing.T) {
+	t.Parallel()
+	cleanEnvironment(t)
+	setEnv(t, "GRAMPS_TOKEN", grampsfake.Token)
+	for _, tc := range []struct {
+		name, diagnostic, contents string
+		existing, closed           bool
+		cause                      error
+	}{
+		{"publication; open stdout", "printed it instead", "existing", true, false, os.ErrExist},
+		{"publication; closed stdout", "captured output", "existing", true, true, os.ErrExist},
+		{"receipt; closed stdout", "receipt could not be printed", "false\n", false, true, syscall.EPIPE},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "status.json")
+			server := httptest.NewServer(grampsfake.Handler(t, func(w http.ResponseWriter, _ *http.Request) {
+				if tc.existing {
+					testcheck.Check(t).Error(os.WriteFile(path, []byte(tc.contents), 0600))
+				}
+				w.Header().Set("X-Total-Count", "0")
+				testcheck.Check(t).Result(fmt.Fprint(w, "[]"))
+			}))
+			defer server.Close()
+			args := []string{"--url", server.URL, "--error-format", "json", "notes", "list", "--jq", "false", "-e", "--save", path}
+			var stdout, diagnostic bytes.Buffer
+			var writer io.Writer = &stdout
+			if tc.closed {
+				writer = closedStdoutReader{}
+			}
+			err := Run(t.Context(), "test", args, Streams{Out: writer, Err: &diagnostic}, environment(t))
+			if !errors.Is(err, tc.cause) || ExitCode(err) != ExitStatusFailure || !strings.Contains(diagnostic.String(), tc.diagnostic) {
+				t.Fatalf("exit %d, diagnostic %s: %v", ExitCode(err), diagnostic.String(), err)
+			}
+			var report resource.Object
+			if jsoninput.Decode(diagnostic.Bytes(), &report) != nil || report.Obj("error").Str("code") != "output" {
+				t.Fatal("error category", diagnostic.String())
+			}
+			if data, err := os.ReadFile(path); err != nil || string(data) != tc.contents {
+				t.Fatal("incorrect file contents", string(data), err)
+			}
+			if !tc.closed && stdout.String() != "false\n" {
+				t.Fatal("filtered bytes were not replayed", stdout.String())
+			}
+		})
 	}
 }

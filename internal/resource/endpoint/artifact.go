@@ -30,15 +30,14 @@ func (options ArtifactOptions) Validate() error {
 	return job.ValidateLimits(options.MaxWait, options.PollInterval)
 }
 
-// ArtifactResult is a generation's receipt: the plugin, its job and last state, the artifact once generated and the download once saved.
+// ArtifactResult records generation and any delivery of the generated artifact.
 type ArtifactResult struct {
-	Plugin     string `json:"plugin"`
-	JobID      string `json:"job_id,omitempty"`
-	State      string `json:"state,omitempty"`
-	Complete   bool   `json:"complete"`
-	Artifact   any    `json:"artifact,omitempty"`
-	Downloaded bool   `json:"downloaded"`
-	*job.Download
+	Plugin   string `json:"plugin"`
+	JobID    string `json:"job_id,omitempty"`
+	State    string `json:"state,omitempty"`
+	Complete bool   `json:"complete"`
+	Artifact any    `json:"artifact,omitempty"`
+	job.Delivery
 }
 
 // Artifact dispatches exactly once. Waiting only observes the existing job;
@@ -75,11 +74,12 @@ func Artifact(ctx context.Context, client *gramps.Client, options ArtifactOption
 			if err != nil {
 				return fmt.Errorf("artifact download failed; inspect the existing job/result before generating another artifact: %w", err)
 			}
-			result.Download, result.Downloaded = &receipt, true
+			result.Download = &receipt
 		}
 		return nil
 	}
 	err := deliver(process)
+	result.Finalize(err)
 	return result, err
 }
 

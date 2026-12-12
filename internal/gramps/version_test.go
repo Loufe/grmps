@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -54,8 +55,9 @@ func TestVersionCacheWaitersGiveUpWithTheirContext(t *testing.T) {
 	var reads atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/metadata/server/" {
-			reads.Add(1)
-			close(started)
+			if reads.Add(1) == 1 {
+				close(started)
+			}
 			<-release
 			testcheck.Check(t).Result(fmt.Fprintf(w, `{"gramps_webapi":{"version":%q}}`, verified+".1"))
 			return
@@ -63,9 +65,11 @@ func TestVersionCacheWaitersGiveUpWithTheirContext(t *testing.T) {
 		testcheck.Check(t).Result(fmt.Fprint(w, `{}`))
 	}))
 	defer server.Close()
+	finishVersionRead := sync.OnceFunc(func() { close(release) })
+	defer finishVersionRead()
 	versions := &VersionCache{}
 	client := func() *Client {
-		client, _, err := New(Config{URL: server.URL, Timeout: time.Minute, VerifiedVersion: verified, Session: Session{Tokens: Tokens{Access: "token"}}, Versions: versions})
+		client, _, err := New(Config{URL: server.URL, Timeout: 10 * time.Second, VerifiedVersion: verified, Session: Session{Tokens: Tokens{Access: "token"}}, Versions: versions})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -76,14 +80,14 @@ func TestVersionCacheWaitersGiveUpWithTheirContext(t *testing.T) {
 		_, err := leader.Get(t.Context(), "people/", nil)
 		first <- err
 	}()
-	<-started
+	testcheck.Receive(t, started, "leader version request")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if _, err := client().Get(ctx, "people/", nil); !errors.Is(err, context.Canceled) {
 		t.Fatal("a waiter did not give up with its context", err)
 	}
-	close(release)
-	if err := <-first; err != nil {
+	finishVersionRead()
+	if err := testcheck.Receive(t, first, "leader version check"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client().Get(t.Context(), "people/", nil); err != nil || reads.Load() != 1 {

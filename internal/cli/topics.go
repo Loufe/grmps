@@ -44,7 +44,7 @@ Exit codes (error.code with --error-format json):
   7    other command failure with --jq-exit-status
   130  interrupted by SIGINT or SIGTERM, unless a write became partial or uncertain; a second signal exits at once
 
-A write can complete before formatting or jq fails, so inspect its outcome before repeating it. A reader that closes standard output early, such as head, ends the command quietly with 0 unless a write outcome must still be reported.`, strings.Join(write.Exemptions(), "; "))
+A write can complete before formatting or jq fails, so inspect its outcome before repeating it.`, strings.Join(write.Exemptions(), "; "))
 
 const outputTopic = `--format auto (the default) prints readable text on a terminal and JSON otherwise, so pipes, redirection and --save receive JSON; --pretty, --jq, -r and -e also select JSON. Each report has a readable text view. Lists use tables and show how to get more when incomplete. Dates, genders, event roles and history actions use readable names. Record fields use their Gramps titles, counting list items from 1, so event_ref_list[2].citation_list[0] reads Event references 3 › Citations 1, and messages such as errors and merge blockers name fields this way in every format. JSON data keeps native field names, handles and bookkeeping. Writes report their outcome and any warnings or recovery instructions. Dry runs show the preview, any review hash and the apply command. Text keeps query and raw API responses, field selections, --result record, --result diff and composite jq results as indented JSON. Scalar jq results print as readable text.
 
@@ -52,7 +52,7 @@ const outputTopic = `--format auto (the default) prints readable text on a termi
 
 Results reuse a few shapes. A record reference is {type, handle, gramps_id}, without gramps_id for a record that has none, such as a tag. A listing is {records, count, total, complete}: total is null when unknown and complete is false when records may be missing. A diff entry is a record reference with action and changes, each change a {field, from, to}. A dry run begins with {dry_run, review_hash}, and can_apply when the plan may be refused.
 
---jq FILTER applies a jq expression to JSON output and prints one value per result. With --jq, -r prints strings without quotes and -e exits 0 for a truthy last value, 1 for false or null, 4 for no result and 7 for other failures.
+--jq FILTER applies a jq expression to JSON output and prints one value per result. With --jq, -r prints strings without quotes and -e exits 0 for a truthy last value, 1 for false or null and 4 for no result after a successful command. A command or output failure takes precedence (see grmps help writes for exit codes). A reader such as head can close stdout early with exit 0 when no other failure or write outcome needs reporting.
 
 --save FILE writes standard output, after --format and --jq, to a new owner-only file and prints a {saved, bytes, sha256} receipt instead. The destination is checked before any request and never overwritten. Commands with their own --output flag still write their payload there.
 

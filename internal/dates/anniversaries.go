@@ -56,7 +56,7 @@ func AnniversaryDates(text string) error {
 	return nil
 }
 
-func SelectAnniversaries(options AnniversaryOptions, now time.Time, defaultToday bool) (AnniversarySelection, error) {
+func SelectAnniversaries(options AnniversaryOptions, now time.Time) (AnniversarySelection, error) {
 	location := time.Local
 	var err error
 	if options.Timezone != "" {
@@ -67,7 +67,7 @@ func SelectAnniversaries(options AnniversaryOptions, now time.Time, defaultToday
 	}
 	asOf := now.In(location)
 	parseDay := func(text string) (time.Time, error) {
-		day, err := time.ParseInLocation("2006-01-02", text, location)
+		day, err := time.Parse(time.DateOnly, text)
 		if err != nil || day.Year() < 1 {
 			return day, errors.New("date requires a positive Gregorian YYYY-MM-DD")
 		}
@@ -100,7 +100,7 @@ func SelectAnniversaries(options AnniversaryOptions, now time.Time, defaultToday
 			selection.AsOf = day
 		}
 	case options.Day != "":
-		day, err := time.Parse("2006-01-02", "2000-"+options.Day)
+		day, err := time.Parse(time.DateOnly, "2000-"+options.Day)
 		if err != nil {
 			return selection, errors.New("--day requires a valid MM-DD (including 02-29)")
 		}
@@ -110,13 +110,8 @@ func SelectAnniversaries(options AnniversaryOptions, now time.Time, defaultToday
 			return selection, errors.New("month must be 1–12")
 		}
 		selection.Dates = fmt.Sprintf("*/%d/*", options.Month)
-	case selection.Dates == "" && defaultToday:
+	case selection.Dates == "":
 		selection.Dates = fmt.Sprintf("*/%d/%d", asOf.Month(), asOf.Day())
 	}
-	if selection.Dates != "" {
-		if err := AnniversaryDates(selection.Dates); err != nil {
-			return selection, err
-		}
-	}
-	return selection, nil
+	return selection, AnniversaryDates(selection.Dates)
 }

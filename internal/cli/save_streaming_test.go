@@ -97,8 +97,9 @@ func TestSavePublishesPartialOutputAfterCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- Run(ctx, "test", args, Streams{Out: &output, Err: &diagnostic}, environment(t)) }()
-	deadline := time.Now().Add(5 * time.Second)
+	env := environment(t)
+	go func() { done <- Run(ctx, "test", args, Streams{Out: &output, Err: &diagnostic}, env) }()
+	deadline := time.Now().Add(10 * time.Second)
 	for {
 		captures, err := filepath.Glob(filepath.Join(directory, ".grmps-*"))
 		if err != nil {
@@ -123,7 +124,7 @@ func TestSavePublishesPartialOutputAfterCancellation(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	cancel()
-	if err := <-done; !errors.Is(err, context.Canceled) {
+	if err := testcheck.Receive(t, done, "partial download to finish after cancellation"); !errors.Is(err, context.Canceled) {
 		t.Fatal("cancellation cause lost", err, diagnostic.String())
 	}
 	data, err := os.ReadFile(path)

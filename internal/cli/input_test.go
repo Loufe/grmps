@@ -225,29 +225,22 @@ func TestCancelledContextDoesNotConsumeInput(t *testing.T) {
 func TestCancellationReturnsForCustomInputWithoutClose(t *testing.T) {
 	t.Parallel()
 	input := &blockedInput{started: make(chan struct{}), release: make(chan struct{}), finished: make(chan struct{})}
-	ctx, cancel := context.WithCancel(context.Background())
+	releaseInput := sync.OnceFunc(func() { close(input.release) })
+	defer releaseInput()
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
 		_, err := readContextInput(ctx, input, io.ReadAll)
 		done <- err
 	}()
-	<-input.started
+	testcheck.Receive(t, input.started, "custom input to start a read")
 	cancel()
-	select {
-	case err := <-done:
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("lost custom-reader cancellation: %v", err)
-		}
-	case <-time.After(time.Second):
-		close(input.release)
-		if err := <-done; err != nil {
-			t.Logf("command stopped during cleanup: %v", err)
-		}
-		t.Fatal("custom reader held up command cancellation")
+	if err := testcheck.Receive(t, done, "custom input command to return after cancellation"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("lost custom-reader cancellation: %v", err)
 	}
-	close(input.release)
-	<-input.finished
+	releaseInput()
+	testcheck.Receive(t, input.finished, "custom input read to finish")
 }
 
 type blockedInput struct{ started, release, finished chan struct{} }

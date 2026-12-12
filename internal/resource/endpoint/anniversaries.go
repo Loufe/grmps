@@ -44,9 +44,8 @@ type Anniversary struct {
 	YearsSinceKnown bool            `json:"years_since_known"`
 }
 
-// AnniversaryList is the anniversaries falling on the selected dates, counted
-// from as_of in timezone. It holds both the entries and the native event
-// records; the command prints one of them.
+// AnniversaryList holds both entries and native events for the selected dates.
+// Timezone determines today when the caller supplies no reference date.
 type AnniversaryList struct {
 	Anniversaries []Anniversary     `json:"anniversaries,omitzero"`
 	Count         int               `json:"count"`
@@ -105,7 +104,7 @@ func AnniversaryQuery(ctx context.Context, client *gramps.Client, options Annive
 		}
 		items = append(items, item)
 	}
-	return AnniversaryList{Anniversaries: items, Count: len(items), Total: collection.Total, Complete: collection.Complete, Dates: selection.Dates, AsOf: selection.AsOf.Format("2006-01-02"), Timezone: selection.Timezone, Records: collection.Records}, nil
+	return AnniversaryList{Anniversaries: items, Count: len(items), Total: collection.Total, Complete: collection.Complete, Dates: selection.Dates, AsOf: selection.AsOf.Format(time.DateOnly), Timezone: selection.Timezone, Records: collection.Records}, nil
 }
 
 // CredentialRequestError retains status/classification and non-credential
@@ -159,14 +158,14 @@ func anniversaryCalendar(ctx context.Context, client *gramps.Client, token strin
 	return response.Body, nil
 }
 
-func (options AnniversaryOptions) Selection(now time.Time, defaultToday bool) (dates.AnniversarySelection, error) {
+func (options AnniversaryOptions) Selection(now time.Time) (dates.AnniversarySelection, error) {
 	if err := options.Validate(); err != nil {
 		return dates.AnniversarySelection{}, err
 	}
 	return dates.SelectAnniversaries(dates.AnniversaryOptions{
 		On: options.On, Day: options.Day, Dates: options.Dates,
 		AsOf: options.AsOf, Timezone: options.Timezone, Month: options.Month,
-	}, now, defaultToday)
+	}, now)
 }
 
 // AnniversaryExportOptions selects the saved calendar credential and the
