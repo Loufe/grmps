@@ -31,7 +31,7 @@ func (a *app) anniversariesCommand() *cobra.Command {
 		Long:    anniversariesListHelp,
 		Example: anniversariesListExample,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			selection, err := options.Selection(time.Now(), true)
+			selection, err := options.Selection(time.Now())
 			if err != nil {
 				return fault.InvalidInput(err)
 			}

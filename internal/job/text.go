@@ -43,9 +43,14 @@ func WaitCommand(id string) string {
 }
 
 func (r DownloadReport) RenderText(p *output.Layout) {
-	p.Fields(output.Field("Job", r.JobID), output.Field("State", r.State), output.Field("Downloaded", r.Downloaded))
-	if r.Download != nil {
-		p.Document(*r.Download)
+	p.Fields(output.Field("Job", r.JobID), output.Field("State", r.State))
+	p.Document(r.Delivery)
+}
+
+func (d Delivery) RenderText(p *output.Layout) {
+	p.Fields(output.Field("Downloaded", d.Downloaded))
+	if d.Download != nil {
+		p.Document(*d.Download)
 	}
 }
 

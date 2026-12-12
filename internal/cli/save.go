@@ -99,7 +99,7 @@ func (a *app) finishSave(err error) error {
 	}()
 	if err != nil && saved.size == 0 {
 		if cleanupErr := saved.file.Cleanup(); cleanupErr != nil {
-			return errors.Join(err, cleanupErr)
+			return combineOutputErrors(err, &outputError{Err: fmt.Errorf("cannot clean up --save capture: %w", cleanupErr), Result: saved.outcome, saveFailure: true})
 		}
 		return err
 	}
@@ -110,7 +110,7 @@ func (a *app) finishSave(err error) error {
 			keep = true
 			message = fmt.Errorf("cannot save output to %s or print it; captured output: %s: %w", a.save, saved.file.Name(), saveErr)
 		}
-		return errors.Join(err, &outputError{Err: errors.Join(message, replayErr), Result: saved.outcome})
+		return combineOutputErrors(err, &outputError{Err: errors.Join(message, replayErr), Result: saved.outcome, saveFailure: true})
 	}
 	receipt := saveReceipt{Saved: a.save, Bytes: saved.size, SHA256: hex.EncodeToString(saved.digest.Sum(nil))}
 	// The receipt has its own format and is never filtered by the saved command's jq.
@@ -120,7 +120,7 @@ func (a *app) finishSave(err error) error {
 	}
 	formatter, _ := output.New(options)
 	if printErr := formatter.Write(context.Background(), saved.out, receipt); printErr != nil {
-		return errors.Join(err, &outputError{Err: fmt.Errorf("output saved to %s but its receipt could not be printed: %w", a.save, printErr), Result: saved.outcome})
+		return combineOutputErrors(err, &outputError{Err: fmt.Errorf("output saved to %s but its receipt could not be printed: %w", a.save, printErr), Result: saved.outcome, saveFailure: true})
 	}
 	return err
 }

@@ -12,11 +12,11 @@ import (
 
 func TestAnniversarySelectionUsesTimezoneAndOnYear(t *testing.T) {
 	now := time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC)
-	selection, err := (AnniversaryOptions{Timezone: "America/Toronto"}).Selection(now, true)
+	selection, err := (AnniversaryOptions{Timezone: "America/Toronto"}).Selection(now)
 	if err != nil || selection.Dates != "*/12/31" || selection.AsOf.Year() != 2025 {
 		t.Fatal("today ignored explicit timezone", selection, err)
 	}
-	selection, err = (AnniversaryOptions{On: "2030-10-10"}).Selection(now, true)
+	selection, err = (AnniversaryOptions{On: "2030-10-10"}).Selection(now)
 	if err != nil || selection.Dates != "*/10/10" || selection.AsOf.Year() != 2030 {
 		t.Fatal("on did not preserve year for counts", selection, err)
 	}

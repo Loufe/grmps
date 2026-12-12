@@ -94,6 +94,29 @@ func TestCalendarCredentialSurvivesReadbackFailureAndNeverLeaks(t *testing.T) {
 	}
 }
 
+func TestExplicitAnniversaryDatesSurviveSkippedMidnight(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.Override("GET /api/events/{$}", func(w http.ResponseWriter, r *http.Request, _ http.HandlerFunc) {
+		if got := r.URL.Query().Get("dates"); got != "*/11/4" {
+			t.Errorf("dates query = %q, want */11/4", got)
+		}
+		w.Header().Set("X-Total-Count", "0")
+		testcheck.Check(t).Result(fmt.Fprint(w, "[]"))
+	})
+	for _, flags := range [][]string{
+		{"--on", "2018-11-04"},
+		{"--day", "11-04", "--as-of", "2018-11-04"},
+	} {
+		args := append(slices.Clone(base), "anniversaries", "list", "--timezone", "America/Sao_Paulo")
+		out, _, err := execute(t, "", append(args, flags...)...)
+		var result resource.Object
+		if err != nil || jsoninput.Decode([]byte(out), &result) != nil || result.Str("as_of") != "2018-11-04" {
+			t.Fatalf("anniversaries list %v: want as_of 2018-11-04, got %s (%v)", flags, out, err)
+		}
+	}
+}
+
 func TestAnniversaryDateErrorsRemainUsageErrors(t *testing.T) {
 	t.Parallel()
 	cleanEnvironment(t)

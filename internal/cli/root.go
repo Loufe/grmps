@@ -262,7 +262,7 @@ func (a *app) withWriteResult(run func(*cobra.Command, []string) error) func(*co
 		var execution *write.OutcomeError
 		if errors.As(err, &execution) {
 			if outErr := a.outputWriteOutcome(cmd, execution, err.Error()); outErr != nil {
-				return errors.Join(err, fmt.Errorf("cannot output write outcome: %w", outErr))
+				return combineOutputErrors(err, fmt.Errorf("cannot output write outcome: %w", outErr))
 			}
 		}
 		return err
@@ -398,7 +398,7 @@ func (a *app) outputReceipt(cmd *cobra.Command, value output.Text, outcome *plan
 		// stdout. The unfiltered receipt remains available in the final error.
 		var result bytes.Buffer
 		err = formatter.Write(cmd.Context(), &result, value)
-		if err == nil || output.IsPredicateStatus(err) {
+		if err == nil || predicateStatus(err) != nil {
 			if _, writeErr := cmd.OutOrStdout().Write(result.Bytes()); writeErr != nil {
 				err = writeErr
 			}
@@ -409,7 +409,7 @@ func (a *app) outputReceipt(cmd *cobra.Command, value output.Text, outcome *plan
 			err = moreText(cmd, value)
 		}
 	}
-	if len(unfiltered) != 0 && (err == nil || output.IsPredicateStatus(err)) {
+	if len(unfiltered) != 0 && (err == nil || predicateStatus(err) != nil) {
 		a.incompleteNotice(cmd, unfiltered)
 	}
 	if err != nil {
@@ -504,10 +504,7 @@ func (a *app) outputPartial(cmd *cobra.Command, value output.Text, err error) er
 	if !retains(value) {
 		return err
 	}
-	if outErr := a.outputValue(cmd, value); outErr != nil {
-		return errors.Join(err, outErr)
-	}
-	return err
+	return combineOutputErrors(err, a.outputValue(cmd, value))
 }
 
 // retains reports whether a workflow's value holds a document; a nil map,

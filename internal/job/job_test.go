@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -19,40 +20,40 @@ import (
 )
 
 func TestJobWaitDeadlineCancelsInFlightRequest(t *testing.T) {
-	canceled := make(chan bool, 1)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	t.Parallel()
+	canceled, release := make(chan struct{}), make(chan struct{})
+	signalCanceled := sync.OnceFunc(func() { close(canceled) })
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
-			canceled <- true
-		case <-time.After(200 * time.Millisecond):
-			testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","state":"SUCCESS"}`))
-			canceled <- false
+			signalCanceled()
+		case <-release:
 		}
 	}))
 	defer srv.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
-	_, err := (Runtime{Client: client}).Wait(context.Background(), "t1", 20*time.Millisecond)
+	defer close(release)
+	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: 10 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
+	_, err := (Runtime{Client: client}).Wait(t.Context(), "t1", time.Second)
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "server-job get t1") {
 		t.Fatalf("missing deadline and recovery instruction: %v", err)
 	}
-	if !<-canceled {
-		t.Fatal("request continued after the wait deadline")
-	}
+	testcheck.Receive(t, canceled, "server request cancellation")
 }
 
 func TestJobWaitDeadlineInterruptsPollingAndKeepsLastStatus(t *testing.T) {
+	t.Parallel()
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
 		testcheck.Check(t).Result(fmt.Fprint(w, `{"task_id":"t1","state":"PROGRESS"}`))
 	}))
 	defer srv.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: 10 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	start := time.Now()
-	status, err := (Runtime{Client: client, PollInterval: time.Hour}).Wait(ctx, "t1", 20*time.Millisecond)
-	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > 500*time.Millisecond {
+	status, err := (Runtime{Client: client, PollInterval: time.Hour}).Wait(ctx, "t1", time.Second)
+	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > 8*time.Second {
 		t.Fatalf("polling ignored the wait deadline: elapsed=%s, err=%v", time.Since(start), err)
 	}
 	if status.State() != "PROGRESS" || !strings.Contains(string(status.JSON), "PROGRESS") || requests.Load() != 1 {
@@ -61,20 +62,28 @@ func TestJobWaitDeadlineInterruptsPollingAndKeepsLastStatus(t *testing.T) {
 }
 
 func TestJobWaitHonorsParentCancellation(t *testing.T) {
-	started := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		close(started)
-		<-r.Context().Done()
+	started, release := make(chan struct{}), make(chan struct{})
+	signalStarted := sync.OnceFunc(func() { close(started) })
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		signalStarted()
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
 	}))
 	defer srv.Close()
-	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
-	ctx, cancel := context.WithCancel(context.Background())
+	defer close(release)
+	client, _, _ := gramps.New(gramps.Config{URL: srv.URL, Timeout: 10 * time.Second, Version: "test", VerifiedVersion: schema.OpenAPIVersion, Session: gramps.Session{Tokens: gramps.Tokens{Access: "token"}}})
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
+	done := make(chan error, 1)
 	go func() {
-		<-started
-		cancel()
+		_, err := (Runtime{Client: client}).Wait(ctx, "t1", time.Hour)
+		done <- err
 	}()
-	_, err := (Runtime{Client: client}).Wait(ctx, "t1", time.Hour)
+	testcheck.Receive(t, started, "job status request")
+	cancel()
+	err := testcheck.Receive(t, done, "job wait to return after cancellation")
 	if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "server-job get t1") {
 		t.Fatalf("lost parent cancellation or recovery instruction: %v", err)
 	}

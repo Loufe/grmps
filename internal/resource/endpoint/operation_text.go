@@ -37,7 +37,7 @@ func (r ArtifactResult) RenderText(p *output.Layout) {
 		p.Document(report)
 	}
 	if r.Download != nil {
-		p.Document(*r.Download)
+		p.Document(r.Delivery)
 	}
 }
 

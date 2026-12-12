@@ -18,12 +18,23 @@ type DownloadJobOptions struct {
 	NativeOptions
 }
 
-// DownloadReport is a download of an existing job's artifact: the job, its last state, whether the artifact was saved and, once it was, the download.
+// DownloadReport records an existing job's last state and its artifact delivery.
 type DownloadReport struct {
-	JobID      string `json:"job_id"`
-	State      State  `json:"state"`
-	Downloaded bool   `json:"downloaded"`
+	JobID string `json:"job_id"`
+	State State  `json:"state"`
+	Delivery
+}
+
+// Delivery retains the completed byte transfer and records whether the
+// destination was finalized successfully.
+type Delivery struct {
+	Downloaded bool `json:"downloaded"`
 	*Download
+}
+
+// Finalize records the outcome of delivering a completed transfer.
+func (d *Delivery) Finalize(err error) {
+	d.Downloaded = err == nil && d.Download != nil
 }
 
 // DownloadJob copies an existing job's artifact without restarting work. deliver
@@ -62,9 +73,12 @@ func DownloadJob(ctx context.Context, client *gramps.Client, options DownloadJob
 		if err != nil {
 			return fmt.Errorf("job %s result download failed; inspect the existing job before generating another result: %w", options.ID, err)
 		}
-		report.Download, report.Downloaded = &download, true
+		report.Download = &download
 		return nil
 	}
 	err := deliver(transfer)
+	if report != nil {
+		report.Finalize(err)
+	}
 	return report, err
 }

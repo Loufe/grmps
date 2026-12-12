@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"sync/atomic"
 
 	"github.com/Loufe/grmps/internal/fault"
 	"github.com/Loufe/grmps/internal/fileinput"
@@ -50,8 +49,7 @@ func Run(ctx context.Context, version string, args []string, streams Streams, en
 	if streams.In != nil {
 		root.SetIn(streams.In)
 	}
-	stdout := trackOutput(streams.Out)
-	root.SetOut(stdout)
+	root.SetOut(trackOutput(streams.Out))
 	if streams.Err != nil {
 		root.SetErr(streams.Err)
 	}
@@ -61,9 +59,10 @@ func Run(ctx context.Context, version string, args []string, streams Streams, en
 	} else if err == nil {
 		var failed *cobra.Command
 		failed, err = root.ExecuteContextC(context.WithValue(ctx, runScope{}, env.Scope))
-		if err = a.finishSave(err); err != nil && commandErr != nil {
+		if err != nil && commandErr != nil {
 			err = invalidCommandLine(err)
 		}
+		err = a.finishSave(err)
 		command = failed
 	}
 	if a.reporter != nil {
@@ -72,29 +71,27 @@ func Run(ctx context.Context, version string, args []string, streams Streams, en
 	if err == nil {
 		return nil
 	}
-	var receipt *outputError
-	if output.IsPredicateStatus(err) && (!errors.As(err, &receipt) || receipt.Result == nil) {
-		return err
-	}
-	// A reader that stops early, such as head, needs no diagnostic unless a
-	// write outcome must still reach stderr.
-	if stdout.closed() && brokenPipe(err) && !writeOutcome(err) {
-		return nil
-	}
 	if cause := context.Cause(ctx); errors.Is(cause, ErrInterrupted) {
 		err = &interruptedError{err: err, cause: cause}
+	} else if !writeOutcome(err) {
+		if predicateStatus(err) != nil {
+			return err
+		}
+		if onlyClosedStdout(err) {
+			return nil
+		}
 	}
-	if a.jqExit && !output.IsPredicateStatus(err) {
+	if a.jqExit {
 		err = &statusCommandError{err}
 	}
 	err = withUsage(explain(err), command, env.Scope)
 	if diagnosticFormat == "json" {
 		if outErr := writeErrorReport(root.ErrOrStderr(), err); outErr != nil {
-			return errors.Join(err, fmt.Errorf("cannot output JSON error: %w", outErr))
+			return combineOutputErrors(err, fmt.Errorf("cannot output JSON error: %w", outErr))
 		}
 	} else {
 		if _, outErr := fmt.Fprintln(root.ErrOrStderr(), "grmps:", err); outErr != nil {
-			return errors.Join(err, fmt.Errorf("cannot output error: %w", outErr))
+			return combineOutputErrors(err, fmt.Errorf("cannot output error: %w", outErr))
 		}
 	}
 	return err
@@ -129,21 +126,41 @@ type statusCommandError struct{ err error }
 func (e *statusCommandError) Error() string { return e.err.Error() }
 func (e *statusCommandError) Unwrap() error { return e.err }
 
-// trackedOutput records whether the standard output reader closed its pipe.
-type trackedOutput struct {
-	io.Writer
-	broken *atomic.Bool
-}
+// stdoutPipeError marks a closed pipe reported by the standard output writer.
+type stdoutPipeError struct{ error }
+
+func (e stdoutPipeError) Unwrap() error { return e.error }
+
+type trackedOutput struct{ io.Writer }
 
 func (o trackedOutput) Write(data []byte) (int, error) {
 	n, err := o.Writer.Write(data)
 	if brokenPipe(err) {
-		o.broken.Store(true)
+		err = stdoutPipeError{err}
 	}
 	return n, err
 }
 
-func (o trackedOutput) closed() bool { return o.broken.Load() }
+// onlyClosedStdout allows a reader such as head to stop output early.
+// A failure saving output or reporting its receipt still needs a diagnostic.
+func onlyClosedStdout(err error) bool {
+	var formatted *outputError
+	if errors.As(err, &formatted) && formatted.saveFailure {
+		return false
+	}
+	var joined interface{ Unwrap() []error }
+	if errors.As(err, &joined) {
+		causes := joined.Unwrap()
+		for _, cause := range causes {
+			if !onlyClosedStdout(cause) {
+				return false
+			}
+		}
+		return len(causes) > 0
+	}
+	var closed stdoutPipeError
+	return errors.As(err, &closed)
+}
 
 // trackedFile keeps terminal detection on a wrapped file descriptor.
 type trackedFile struct {
@@ -153,14 +170,11 @@ type trackedFile struct {
 
 func (f trackedFile) Fd() uintptr { return f.fd }
 
-func trackOutput(out io.Writer) interface {
-	io.Writer
-	closed() bool
-} {
+func trackOutput(out io.Writer) io.Writer {
 	if out == nil {
 		out = os.Stdout
 	}
-	tracked := trackedOutput{Writer: out, broken: &atomic.Bool{}}
+	tracked := trackedOutput{Writer: out}
 	if file, ok := out.(interface{ Fd() uintptr }); ok {
 		return trackedFile{tracked, file.Fd()}
 	}
@@ -191,8 +205,9 @@ func explain(err error) error {
 }
 
 type outputError struct {
-	Err    error
-	Result *planmodel.Outcome
+	Err         error
+	Result      *planmodel.Outcome
+	saveFailure bool
 }
 
 func (e *outputError) Error() string {
@@ -221,6 +236,40 @@ func (e *outputError) Error() string {
 }
 
 func (e *outputError) Unwrap() error { return e.Err }
+
+// outputFailures keeps both causes and selects the one that determines the
+// error category. A jq predicate status applies only to successful commands.
+type outputFailures struct{ primary, secondary error }
+
+func (e *outputFailures) Error() string   { return e.primary.Error() + "\n" + e.secondary.Error() }
+func (e *outputFailures) Unwrap() []error { return []error{e.primary, e.secondary} }
+
+func combineOutputErrors(commandErr, outErr error) error {
+	switch {
+	case commandErr == nil:
+		return outErr
+	case outErr == nil:
+		return commandErr
+	case predicateStatus(commandErr) != nil:
+		if !writeOutcome(commandErr) {
+			return outErr
+		}
+		return &outputFailures{outErr, commandErr}
+	case predicateStatus(outErr) != nil && !writeOutcome(outErr):
+		return commandErr
+	}
+	return &outputFailures{commandErr, outErr}
+}
+
+func predicateStatus(err error) *output.ExitStatusError {
+	var status *output.ExitStatusError
+	var joined interface{ Unwrap() []error }
+	var interrupted *interruptedError
+	if errors.As(err, &status) && !errors.As(err, &joined) && !errors.As(err, &interrupted) {
+		return status
+	}
+	return nil
+}
 
 // errorDocument is the JSON diagnostic for a failed command: the error, then any write's outcome, what it changed and the failure's details under details.
 type errorDocument struct {
@@ -315,14 +364,20 @@ func classify(err error) (string, int) {
 		return code, ExitUncertain
 	case errors.As(err, &interrupted):
 		return code, ExitInterrupted
-	case exit == ExitFailure && errors.As(err, &status):
+	case exit == ExitFailure && code != "jq_status" && errors.As(err, &status):
 		return code, ExitStatusFailure
 	}
 	return code, exit
 }
 
 func category(err error) (string, int) {
-	var predicate *output.ExitStatusError
+	var combined *outputFailures
+	if errors.As(err, &combined) {
+		return category(combined.primary)
+	}
+	if status := predicateStatus(err); status != nil {
+		return "jq_status", status.Code
+	}
 	var domain *fault.Error
 	var session *gramps.SessionError
 	var permission *gramps.PermissionError
@@ -331,8 +386,6 @@ func category(err error) (string, int) {
 	var pathErr *os.PathError
 	var network net.Error
 	switch {
-	case errors.As(err, &predicate):
-		return "jq_status", predicate.Code
 	case errors.As(err, &domain):
 		if domain.Code == fault.InvalidInputCode {
 			return string(domain.Code), ExitUsage

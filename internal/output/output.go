@@ -244,4 +244,3 @@ func (e *ExitStatusError) Error() string {
 	}
 	return "last jq result was false or null"
 }
-func IsPredicateStatus(err error) bool { var status *ExitStatusError; return errors.As(err, &status) }

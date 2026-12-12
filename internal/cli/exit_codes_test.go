@@ -160,6 +160,13 @@ func TestJQExitStatusSeparatesCommandFailuresFromPredicates(t *testing.T) {
 	}
 }
 
+type interruptedOutput struct{ cancel context.CancelCauseFunc }
+
+func (o interruptedOutput) Write(data []byte) (int, error) {
+	o.cancel(ErrInterrupted)
+	return closedStdoutReader{}.Write(data)
+}
+
 func TestSignalCancellationExitsInterrupted(t *testing.T) {
 	t.Parallel()
 	_, base := recordServer(t)
@@ -169,6 +176,13 @@ func TestSignalCancellationExitsInterrupted(t *testing.T) {
 	err := Run(ctx, "test", append(base, "notes", "list"), Streams{In: strings.NewReader(""), Out: &bytes.Buffer{}, Err: &diagnostic}, environment(t))
 	if ExitCode(err) != ExitInterrupted || !errors.Is(err, context.Canceled) || !strings.Contains(diagnostic.String(), "interrupted by signal: interrupt") {
 		t.Fatalf("exit=%d: %v; %s", ExitCode(err), err, diagnostic.String())
+	}
+	ctx, cancel = context.WithCancelCause(t.Context())
+	defer cancel(nil)
+	diagnostic.Reset()
+	err = Run(ctx, "test", append(base, "notes", "list"), Streams{Out: interruptedOutput{cancel}, Err: &diagnostic}, environment(t))
+	if ExitCode(err) != ExitInterrupted || !strings.Contains(diagnostic.String(), "interrupted by signal") {
+		t.Fatalf("closed stdout hid interruption: exit=%d: %v; %s", ExitCode(err), err, diagnostic.String())
 	}
 	plain, stop := context.WithCancel(context.Background())
 	stop()

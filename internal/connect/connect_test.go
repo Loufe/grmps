@@ -166,7 +166,7 @@ func TestRefreshLockRechecksRefreshOnlySessionAndDoesNotBlockOtherAccounts(t *te
 		_, err := client.Get(t.Context(), "metadata/", nil)
 		finished <- err
 	}()
-	<-started
+	testcheck.Receive(t, started, "refresh lock request")
 	cfg.Tokens = gramps.Tokens{Access: "renewed", Refresh: "rotated"}
 	if err := config.Save(path, cfg); err != nil {
 		t.Fatal(err)
@@ -189,7 +189,7 @@ func TestRefreshLockRechecksRefreshOnlySessionAndDoesNotBlockOtherAccounts(t *te
 	}
 	release()
 	release = func() {}
-	if err := <-finished; err != nil || refreshes.Load() != 0 {
+	if err := testcheck.Receive(t, finished, "waiting session refresh"); err != nil || refreshes.Load() != 0 {
 		t.Fatal("waiting refresh did not reuse the newest account session", err)
 	}
 }
