@@ -1,22 +1,26 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/Loufe/grmps/internal/collection"
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/gramps"
 	"github.com/Loufe/grmps/internal/importplan"
+	"github.com/Loufe/grmps/internal/output"
 	"github.com/spf13/cobra"
 )
 
-const importEvidenceHelp = "Lists bundle images, citations and owners offline. Captures supply image_id or sha256 plus locator, title, date, provenance, original_url and transcript. Use --capture-dir for one JSON object per file. Captures outside the selection appear as unmatched. Exact matches populate the draft. Verify the reading against the original and review the citation groups before preparing the import."
+const importEvidenceHelp = "Lists bundle images, citations and owners offline. Use --compare-live to review existing originals and evidence before editing import choices. Captures supply image_id or sha256 plus locator, title, date, provenance, original_url and transcript. Use --capture-dir for one JSON object per file. Captures outside the selection appear as unmatched. Exact matches populate the draft. Verify the reading against the original and review the citation groups before preparing the import."
 
 const importEvidenceExample = "  grmps import evidence branch.json --capture-dir captures --save review.json\n  grmps import evidence branch.json --capture @captures.json --jq .draft --save evidence-draft.json"
 
 func (a *app) collectionEvidenceCommand() *cobra.Command {
 	var capture, directory string
+	var compareLive bool
 	cmd := pathArgument(&cobra.Command{
 		Use:     "evidence BUNDLE",
 		Short:   "List bundle evidence and bind captured readings to the exact originals",
@@ -50,10 +54,16 @@ func (a *app) collectionEvidenceCommand() *cobra.Command {
 			if err != nil {
 				return fault.InvalidInput(err)
 			}
+			if compareLive {
+				return a.runRead(cmd, func(ctx context.Context, client *gramps.Client) (output.Text, error) {
+					return importplan.CompareLiveEvidence(ctx, client, bundle, report)
+				})
+			}
 			return a.outputValue(cmd, report)
 		},
 	}, 0, completeFile)
 	inputFlag(cmd, &capture, "capture", "Captured image details as a JSON array, @FILE or @-")
+	cmd.Flags().BoolVar(&compareLive, "compare-live", false, "Compare originals and evidence with the live tree")
 	directoryFlag(cmd, &directory, "capture-dir", "Directory of JSON files, one captured image object per file")
 	return cmd
 }

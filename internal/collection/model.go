@@ -385,14 +385,15 @@ type Diagnostic struct {
 	Message  string `json:"message"`
 }
 type MediaFile struct {
-	Ref        string   `json:"ref"`
-	StoredPath string   `json:"stored_path"`
-	Status     string   `json:"status"`
-	Candidates []string `json:"candidates"`
-	Path       string   `json:"path,omitempty"`
-	Bytes      int64    `json:"bytes,omitempty"`
-	SHA256     string   `json:"sha256,omitempty"`
-	MIME       string   `json:"mime,omitempty"`
+	NativeChecksum string   `json:"native_checksum,omitempty"`
+	Ref            string   `json:"ref"`
+	StoredPath     string   `json:"stored_path"`
+	Status         string   `json:"status"`
+	Candidates     []string `json:"candidates"`
+	Path           string   `json:"path,omitempty"`
+	Bytes          int64    `json:"bytes,omitempty"`
+	SHA256         string   `json:"sha256,omitempty"`
+	MIME           string   `json:"mime,omitempty"`
 }
 
 // Snapshot retains raw tables and an interpreted graph. Complete describes the

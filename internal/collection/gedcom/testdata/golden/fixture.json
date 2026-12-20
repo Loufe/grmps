@@ -355,6 +355,7 @@
   ],
   "media": [
     {
+      "native_checksum": "0dd9e6ea0d9a1f7098c2d8c56cf799d7",
       "ref": "media:@M1@",
       "stored_path": "scans/page.txt",
       "status": "matched_by_path",

@@ -2,6 +2,8 @@ package collection
 
 import (
 	"context"
+	"crypto/md5"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -117,6 +119,7 @@ func ResolveMedia(ctx context.Context, s *Snapshot, root string) error {
 				verified[m.Path] = cached
 			}
 			m.SHA256, m.Bytes, m.MIME = cached.SHA256, cached.Bytes, cached.MIME
+			m.NativeChecksum = cached.NativeChecksum
 		} else {
 			s.report(Diagnostic{Severity: "warning", Code: "media_" + m.Status, Ref: r.Ref, Message: "original file " + m.Status + " under the supplied media root"})
 		}
@@ -134,17 +137,21 @@ func inspectMediaFile(ctx context.Context, file string) (MediaFile, error) {
 	}
 	defer func() { _ = f.Close() }()
 	reader, digest := fileinput.ContextReader(ctx, f), fileinput.NewDigestWriter()
+	// Gramps stores MD5 as its media lookup key. Only the SHA-256 and
+	// length comparison against a server original establishes byte equality.
+	native := md5.New()
+	both := io.MultiWriter(native, digest)
 	var head [512]byte
-	n, err := io.ReadFull(io.TeeReader(reader, digest), head[:])
+	n, err := io.ReadFull(io.TeeReader(reader, both), head[:])
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
 		return MediaFile{}, err
 	}
-	if _, err := io.Copy(digest, reader); err != nil {
+	if _, err := io.Copy(both, reader); err != nil {
 		return MediaFile{}, err
 	}
 	if err := ctx.Err(); err != nil {
 		return MediaFile{}, err
 	}
 	sum := digest.Digest()
-	return MediaFile{SHA256: sum.SHA256, Bytes: sum.Bytes, MIME: http.DetectContentType(head[:n])}, nil
+	return MediaFile{NativeChecksum: hex.EncodeToString(native.Sum(nil)), SHA256: sum.SHA256, Bytes: sum.Bytes, MIME: http.DetectContentType(head[:n])}, nil
 }

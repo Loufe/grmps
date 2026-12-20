@@ -209,6 +209,21 @@ grmps reconcile check plan.json && grmps reconcile apply plan.json --progress
 
 Matching proposes candidates; resolve each identity to `existing` with a reference, `create` or `omit`, reviewing dates and relatives before approving one. Boundary people must be reused or omitted. Preparation refuses to save a plan until every review is acknowledged: exact keys with `--accept-change`, conversion limits with `--accept-omission`, guarded link corrections with `--correct-link`, and competing primary facts with `primary_events` in the mapping. A bare review code accepts a whole displayed group only with `--expect` from the current preview.
 
+### Review one family and its originals
+
+Start with `grmps import review tree.rmtree --compare-live` for the whole export. To work on a single family, use its live Gramps ID. The review intersects family memberships using full Ancestry IDs. Inspect conflicting roles, duplicate suggestions and evidence before choosing any source people. The selection counts describe extracted records. Only the preparation preview determines writes and uploads.
+
+```sh
+grmps import family-review tree.rmtree --family F0001 --include-children
+grmps import family-review tree.rmtree --family F0001 --include-children --person person:42 --media-root tree_media --output child.json
+grmps import evidence child.json --compare-live
+grmps import match child.json --output child-matches.json
+```
+
+File names, image IDs and Gramps checksums suggest candidates. The live comparison streams candidate files to compare size and SHA-256 against the bundle. Inspect conflicting IDs and multiple matches. A register page can cover several unrelated entries, so check the owner, locator and transcript for each entry before using any proposed media choice with `import prepare --choices`.
+
+Add `--timings` to `reconcile apply` to collect one JSON summary on standard error. Compare creation groups, request times and workflow phases across similar batches. Request times may overlap and phases can nest. After application, run `grmps reconcile verify plan.json --evidence` before further edits. A later change to a stored record can cause a difference. Historical upload receipts establish what was checked during application. Use `--rehash` for a fresh comparison of uploaded bytes.
+
 ### Capture Ancestry evidence before TreeShare
 
 While the original image is open, save a JSON object with its stable image ID, original URL, a precise citation locator, the document date and the reading. Save one object per file in a private directory. Use a SHA-256 when identifying a file by its exact original bytes. If both fields are supplied, both must match the exported original. Include separate readings in one capture when the same scan covers several relevant entries.
