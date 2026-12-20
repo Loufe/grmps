@@ -41,7 +41,7 @@ func (d IdentityDiagnostic) problem() error {
 	return fmt.Errorf("person %s: %s", d.Handle, d.Message)
 }
 
-func inspectPersonIdentities(person Object) ([]identity.ExternalIdentity, []IdentityDiagnostic) {
+func InspectPersonIdentities(person Object) ([]identity.ExternalIdentity, []IdentityDiagnostic) {
 	ids := []identity.ExternalIdentity{}
 	diagnostics := []IdentityDiagnostic{}
 	seen := map[identity.ExternalIdentity]bool{}
@@ -77,7 +77,7 @@ func inspectPersonIdentities(person Object) ([]identity.ExternalIdentity, []Iden
 // PersonExternalIdentities validates every identity on an explicitly selected
 // person, as required for a merge. Tree-wide discovery uses the tolerant index.
 func PersonExternalIdentities(person Object) ([]identity.ExternalIdentity, error) {
-	ids, diagnostics := inspectPersonIdentities(person)
+	ids, diagnostics := InspectPersonIdentities(person)
 	if len(diagnostics) > 0 {
 		return nil, diagnostics[0].problem()
 	}
@@ -90,7 +90,7 @@ func AddPersonExternalIdentity(person Object, id identity.ExternalIdentity) erro
 	if err != nil {
 		return fault.InvalidInput(err)
 	}
-	existing, diagnostics := inspectPersonIdentities(person)
+	existing, diagnostics := InspectPersonIdentities(person)
 	for _, problem := range diagnostics {
 		if problem.affects(canonical) {
 			return problem.problem()
@@ -136,7 +136,7 @@ func (index *IdentityIndex) add(person Object) {
 	}
 	handle := person.Str("handle")
 	index.indexedKeys[handle] = nil
-	ids, diagnostics := inspectPersonIdentities(person)
+	ids, diagnostics := InspectPersonIdentities(person)
 	index.Diagnostics = append(index.Diagnostics, diagnostics...)
 	problems := map[string]IdentityDiagnostic{}
 	for _, problem := range diagnostics {
@@ -233,7 +233,7 @@ func (l *Lookup) CheckPersonExternalIdentities(ctx context.Context, before, pers
 			changed[scope] = true
 		}
 	}
-	ids, diagnostics := inspectPersonIdentities(person)
+	ids, diagnostics := InspectPersonIdentities(person)
 	for _, problem := range diagnostics {
 		if changedIdentityScope(changed, problem.Provider, problem.Tree) {
 			return problem.problem()

@@ -157,8 +157,8 @@ func (s *Snapshot) selectPeople(ctx context.Context, o Selection) (*personSelect
 		for _, seed := range o.People {
 			// Half siblings may be recorded in a different family: follow each
 			// recorded parent to every child, rather than just one family.
-			for _, parent := range s.relatives(seed, "ancestors") {
-				for _, child := range s.relatives(parent, "descendants") {
+			for _, parent := range s.Relatives(seed, "ancestors") {
+				for _, child := range s.Relatives(parent, "descendants") {
 					p.add(child)
 				}
 			}
@@ -166,7 +166,7 @@ func (s *Snapshot) selectPeople(ctx context.Context, o Selection) (*personSelect
 	}
 	if o.Spouses {
 		for _, ref := range slices.Sorted(maps.Keys(p.selected)) {
-			for _, partner := range s.relatives(ref, "spouses") {
+			for _, partner := range s.Relatives(ref, "spouses") {
 				p.add(partner)
 			}
 		}
@@ -188,7 +188,7 @@ func (s *Snapshot) selectGenerations(ctx context.Context, p *personSelection, di
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			for _, relative := range s.relatives(ref, direction) {
+			for _, relative := range s.Relatives(ref, direction) {
 				if visited[relative] {
 					continue
 				}
@@ -272,7 +272,7 @@ func (s *Snapshot) addBoundaries(p *personSelection, b *Bundle) error {
 	}
 	return nil
 }
-func (s *Snapshot) relatives(ref, direction string) []string {
+func (s *Snapshot) Relatives(ref, direction string) []string {
 	result := []string{}
 	add := func(from, to string, partner bool) {
 		target, _, ok := graph.Orient(ref, from, to, direction, partner)
