@@ -32,7 +32,7 @@ func (a *app) reconcileCommand() *cobra.Command {
 		Use:   "reconcile",
 		Short: "Prepare, check and apply saved plans of record changes",
 	}
-	root.AddCommand(a.reconcileStatusCommand(), a.reconcileApplyCommand(), a.reconcileCheckCommand())
+	root.AddCommand(a.reconcileStatusCommand(), a.reconcileApplyCommand(), a.reconcileCheckCommand(), a.reconcileVerifyCommand())
 	root.AddCommand(terminalOnly(a.reconcilePrepareCommand()), terminalOnly(a.reconcileRecoverMediaCommand()), terminalOnly(a.reconcileRepairPrimaryCommand()))
 	return root
 }
