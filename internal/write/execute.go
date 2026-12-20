@@ -169,6 +169,7 @@ func (s *Session) create(ctx context.Context, change Change, step Step) (Executi
 	if err != nil {
 		return Execution{}, err
 	}
+	observe.Emit(ctx, observe.Event{Kind: observe.RecordCreation, Total: 1})
 	response, err := s.Send(ctx, change, gramps.Request{Method: "POST", Path: t.Name + "/", Body: body})
 	if err != nil {
 		if !MayHaveCommitted(err) {

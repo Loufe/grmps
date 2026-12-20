@@ -65,6 +65,7 @@ func createSavedBatch(ctx context.Context, w writer, steps []planmodel.SavedStep
 		if err != nil {
 			return nil, err
 		}
+		observe.Emit(ctx, observe.Event{Kind: observe.RecordCreation, Total: len(payload)})
 		resp, err := w.session.Send(ctx, w.change, gramps.Request{Method: "POST", Path: "objects/", Body: body})
 		if err != nil {
 			if !write.MayHaveCommitted(err) {

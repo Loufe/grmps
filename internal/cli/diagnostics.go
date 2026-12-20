@@ -19,6 +19,8 @@ type diagnostics struct {
 	out               io.Writer
 	json              bool
 	verbose, progress bool
+	timings           bool
+	performance       performanceCounters
 	started           time.Time
 	requests          int
 	bytes             int64
@@ -65,6 +67,12 @@ func (d *diagnostics) request(metric gramps.RequestMetric) {
 	d.requests++
 	d.bytes += metric.Bytes
 	d.httpTime += metric.Elapsed
+	if d.timings {
+		d.performance.request(metric)
+	}
+	if !d.verbose {
+		return
+	}
 	head := diagnosticHead{"request", fmt.Sprintf("%s %s: status %d, %s, %d bytes, phase %s, timeout %s", metric.Method, metric.Path, metric.Status, metric.Elapsed.Round(time.Microsecond), metric.Bytes, metric.Phase, metric.Timeout)}
 	d.emit(head, requestDiagnostic{head, reportRequest(metric), metric.Bytes, metric.Failed})
 }
@@ -148,7 +156,13 @@ func (d *diagnostics) event(event observe.Event) {
 		d.emit(line.diagnosticHead, line)
 		return
 	}
-	if !d.verbose {
+	if event.Kind == observe.RecordCreation {
+		if d.timings {
+			d.performance.created(event.Total)
+		}
+		return
+	}
+	if !d.verbose && !d.timings {
 		return
 	}
 	if event.Kind == "timing" {
@@ -167,12 +181,14 @@ func (d *diagnostics) event(event observe.Event) {
 	case "cache_miss":
 		d.misses++
 	}
-	head := diagnosticHead{event.Kind, event.Message}
-	d.emit(head, head)
+	if d.verbose {
+		head := diagnosticHead{event.Kind, event.Message}
+		d.emit(head, head)
+	}
 }
 
 func (d *diagnostics) finish() {
-	if !d.verbose {
+	if !d.verbose && !d.timings {
 		return
 	}
 	d.mu.Lock()
@@ -183,11 +199,16 @@ func (d *diagnostics) finish() {
 		phases[name] = phaseReport{Calls: phase.calls, ElapsedMS: float64(phase.elapsed.Microseconds()) / 1000}
 	}
 	head := diagnosticHead{"stats", fmt.Sprintf("Requests: %d; response bytes: %d; HTTP time: %s; elapsed: %s; lookup cache: %d hits, %d misses", d.requests, d.bytes, d.httpTime.Round(time.Microsecond), elapsed.Round(time.Microsecond), d.hits, d.misses)}
-	d.emit(head, statsDiagnostic{
+	report := statsDiagnostic{
 		diagnosticHead: head, Requests: d.requests, ResponseBytes: d.bytes,
 		HTTPMS: float64(d.httpTime.Microseconds()) / 1000, ElapsedMS: float64(elapsed.Microseconds()) / 1000,
 		CacheHits: d.hits, CacheMisses: d.misses, PhaseTimings: phases,
-	})
+	}
+	if d.timings {
+		d.performance.emit(d.out, report)
+		return
+	}
+	d.emit(head, report)
 	if !d.json {
 		for _, name := range []string{"preflight", "originals", "record_batch", "record_read", "record_write", "family_write", "progress_save"} {
 			if phase, ok := d.phases[name]; ok {

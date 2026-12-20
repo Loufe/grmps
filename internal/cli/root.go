@@ -55,6 +55,7 @@ type app struct {
 	applyFlags        []output.Flag
 	errorFormat       string
 	verbose, progress bool
+	timings           bool
 	reporter          *diagnostics
 	notices           io.Writer
 	save              string
@@ -178,8 +179,8 @@ func (a *app) command(version string) *cobra.Command {
 				ctx, a.cancel = context.WithDeadline(cmd.Context(), a.started.Add(a.deadline))
 				cmd.SetContext(ctx)
 			}
-			if a.verbose || a.progress {
-				a.reporter = &diagnostics{out: cmd.ErrOrStderr(), json: a.errorFormat == "json", verbose: a.verbose, progress: a.progress, started: time.Now()}
+			if a.verbose || a.progress || a.timings {
+				a.reporter = &diagnostics{out: cmd.ErrOrStderr(), json: a.errorFormat == "json", verbose: a.verbose, progress: a.progress, timings: a.timings, started: time.Now()}
 				cmd.SetContext(observe.With(cmd.Context(), a.reporter.event))
 			}
 			return nil
@@ -282,13 +283,13 @@ func (a *app) outputWriteOutcome(cmd *cobra.Command, execution *write.OutcomeErr
 }
 
 // connection selects the session and server from the global flags and
-// environment, with notices and, under --verbose, request diagnostics.
+// environment, with notices and, under --verbose or --timings, request diagnostics.
 func (a *app) connection(timeout time.Duration) connect.Options {
 	options := connect.Options{
 		Getenv: a.env.Getenv, ConfigDir: a.env.ConfigDir, Account: a.account, ConfigPath: a.configPath, URL: a.serverURL,
 		Version: a.version, VerifiedVersion: schema.OpenAPIVersion, TokenVersions: a.env.TokenVersions, Timeout: timeout, LockTimeout: a.lockTimeout, Limits: a.limits, Diagnostics: a.notices,
 	}
-	if a.reporter != nil && a.verbose {
+	if a.reporter != nil && (a.verbose || a.timings) {
 		options.OnRequest = a.reporter.request
 	}
 	return options

@@ -17,6 +17,9 @@ type Event struct {
 	Elapsed time.Duration
 }
 
+// RecordCreation counts records submitted in one typed creation, before any HTTP retries.
+const RecordCreation = "record_creation"
+
 type key struct{}
 
 func With(ctx context.Context, callback func(Event)) context.Context {

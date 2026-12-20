@@ -105,6 +105,7 @@ type Config struct {
 
 type RequestMetric struct {
 	Method, Path                string
+	Route                       string // path relative to the API base
 	Status                      int
 	Bytes                       int64
 	Elapsed                     time.Duration
@@ -698,6 +699,7 @@ func (c *Client) send(ctx context.Context, r Request, token, note string) (respo
 	ctx = a.ctx
 	defer func() {
 		metric := a.finish()
+		metric.Route = u.Path[len(c.base.Path):]
 		metric.Failed = resultErr != nil
 		if c.config.OnRequest != nil {
 			c.config.OnRequest(metric)

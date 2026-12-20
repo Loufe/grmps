@@ -94,8 +94,8 @@ func TestReconciliationProgressUsesOverallPlanAndSavedCompletion(t *testing.T) {
 	if _, _, err := execute(t, input, append(base, "reconcile", "prepare", "--input", "@-", "--output", plan)...); err != nil {
 		t.Fatal(err)
 	}
-	out, notices, err := execute(t, "", append(base, "reconcile", "apply", plan, "--progress")...)
-	if err != nil || !strings.Contains(out, `"completed":2`) || !strings.Contains(notices, "Reconciliation 1-2/2:") || !strings.Contains(notices, "Reconciliation 2/2 stored and saved") || strings.Contains(notices, "Step 1/1") {
+	out, notices, err := execute(t, "", append(base, "reconcile", "apply", plan, "--progress", "--timings")...)
+	if err != nil || !strings.Contains(out, `"completed":2`) || !strings.Contains(notices, "Reconciliation 1-2/2:") || !strings.Contains(notices, "Reconciliation 2/2 stored and saved") || strings.Contains(notices, "Step 1/1") || !strings.Contains(notices, `"diagnostic":"timings"`) {
 		t.Fatalf("progress did not track the resumable plan: %s, %s, %v", out, notices, err)
 	}
 }
@@ -263,5 +263,32 @@ func TestDefaultReconciliationBatchesAreBoundedAndRespectExplicitTimeout(t *test
 		if len(fake.Records(resource.Sources)) != 23 {
 			t.Fatal("resume duplicated completed batch")
 		}
+	}
+}
+
+func TestReconciliationTimingsReportCreationSubmissionsAndHTTP(t *testing.T) {
+	t.Parallel()
+	_, base := recordServer(t)
+	path := filepath.Join(t.TempDir(), "private-plan.json")
+	input := `{"operations":[{"type":"source","key":"register","input":{"title":"PRIVATE_TITLE"}},{"type":"citation","input":{"source_handle":"$register","page":"Entry 42"}},{"type":"source","input":{"title":"Another register"}}]}`
+	if _, _, err := execute(t, input, append(base, "reconcile", "prepare", "--input", "@-", "--output", path)...); err != nil {
+		t.Fatal(err)
+	}
+	out, notices, err := execute(t, "", append(base, "reconcile", "apply", path, "--batch-size", "2", "--timings")...)
+	var report performanceReport
+	if err != nil || !strings.Contains(out, `"completed":3`) || jsoninput.Decode([]byte(notices), &report) != nil {
+		t.Fatal("expected a write result and one timing report", out, notices, err)
+	}
+	if report.Diagnostic != "timings" || report.Creations != (creationSubmissions{Groups: 2, Records: 3, Singletons: 1}) ||
+		report.HTTPAttempts["record_creations"].Calls != 2 || report.HTTPAttempts["reads"].Calls == 0 ||
+		report.PhaseTimings["preflight"].Calls != 1 {
+		t.Fatal("timing report omitted creation, request or phase counts", notices)
+	}
+	attempts := 0
+	for _, group := range report.HTTPAttempts {
+		attempts += group.Calls
+	}
+	if attempts != report.Requests || strings.Contains(notices, "PRIVATE_TITLE") || strings.Contains(notices, path) {
+		t.Fatal("timing report double-counted attempts or exposed inputs", notices)
 	}
 }

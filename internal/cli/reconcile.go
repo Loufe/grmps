@@ -139,7 +139,7 @@ func (a *app) reconcileRepairPrimaryCommand() *cobra.Command {
 	return repair
 }
 
-const reconcileApplyHelp = `Verifies each write and saves progress so the same file resumes after an interruption. Media uploads run first and merges last. Apply rechecks fresh merge reviews and verifies interrupted merges. Limits can only tighten and oversized plans are refused before writing. Preview the remaining work with --dry-run. Confirm that preview with --expect, required through MCP.`
+const reconcileApplyHelp = `Verifies each write and saves progress so the same file resumes after an interruption. Media uploads run first and merges last. Apply rechecks fresh merge reviews and verifies interrupted merges. Limits can only tighten and oversized plans are refused before writing. Preview the remaining work with --dry-run. Confirm that preview with --expect, required through MCP. With --timings, HTTP times sum individual attempts and may overlap. Workflow phases include nested work. Creation counts cover typed submissions, including singletons, and exclude media uploads.`
 
 const reconcileApplyExample = "  grmps reconcile apply plan.json --progress"
 
@@ -177,6 +177,7 @@ func (a *app) reconcileApplyCommand() *cobra.Command {
 	attachReviewFlags(apply, policy, &options.DryRun, &options.Expect, "Inspect remaining planned writes without contacting the server")
 	pathFlag(apply, apply.Flags(), &options.StagingDirectory, "staging-dir", "Directory for immutable media snapshots (default: system temporary directory)", completeDirectory, pathSave)
 	batchSizeFlag(apply, &options.BatchSize, 10, "Create up to this many consecutive records per transaction (1-100); updates stay sequential")
+	apply.Flags().BoolVar(&a.timings, "timings", false, "Report elapsed time, workflow phases and HTTP attempts by operation as one JSON line on stderr")
 	checkPlanLimits(apply)
 	return apply
 }
