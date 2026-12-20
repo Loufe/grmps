@@ -88,3 +88,24 @@ func TestVerifyEvidenceMediaReceiptAndChanges(t *testing.T) {
 		t.Fatal(out, err)
 	}
 }
+
+func TestVerifyEvidenceReadsRelativesOutsidePlan(t *testing.T) {
+	t.Parallel()
+	fake, base := recordServer(t)
+	fake.SeedJSON(t, "people", `{"handle":"parent","gramps_id":"I1","family_list":["family"]}`)
+	fake.SeedJSON(t, "people", `{"handle":"child","gramps_id":"I2","parent_family_list":["family"]}`)
+	fake.SeedJSON(t, "families", `{"handle":"family","gramps_id":"F1","father_handle":"parent","child_ref_list":[{"ref":"child"}]}`)
+	for _, target := range []string{"family:F1", "person:I2"} {
+		path := filepath.Join(t.TempDir(), "plan.json")
+		input := fmt.Sprintf(`{"operations":[{"type":"note","input":{"text":{"string":"Register entry"}},"to":[%q]}]}`, target)
+		if _, _, err := execute(t, input, append(base, "reconcile", "prepare", "--input", "@-", "--output", path)...); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := execute(t, "", append(base, "reconcile", "apply", path)...); err != nil {
+			t.Fatal(err)
+		}
+		if out, _, err := execute(t, "", append(base, "reconcile", "verify", path, "--evidence")...); err != nil {
+			t.Errorf("%s: %s %v", target, out, err)
+		}
+	}
+}

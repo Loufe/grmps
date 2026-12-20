@@ -162,8 +162,28 @@ func addVerificationLinks(targets verificationRecords, roots verificationRecords
 	return nil
 }
 
+// VisitReferences covers editable fields. Memberships are maintained by
+// the family API, so read their opposite endpoints explicitly.
+func addMembershipTargets(targets, roots verificationRecords) {
+	for ref, record := range roots {
+		switch ref.Type {
+		case resource.Families:
+			for _, member := range planmodel.FamilyMembershipTargets(nil, record) {
+				targets[resource.Reference{Type: resource.People, Handle: member.Handle}] = nil
+			}
+		case resource.People:
+			for _, list := range []string{"family_list", "parent_family_list"} {
+				for _, handle := range resource.HandleValues(record, list) {
+					targets[resource.Reference{Type: resource.Families, Handle: handle}] = nil
+				}
+			}
+		}
+	}
+}
+
 func (r *EvidenceVerification) verifyLinks(ctx context.Context, client *gramps.Client, plan planmodel.Reconciliation, expected, current verificationRecords, rehash bool) error {
 	targets := verificationRecords{}
+	addMembershipTargets(targets, current)
 	if err := addVerificationLinks(targets, current); err != nil {
 		return err
 	}
