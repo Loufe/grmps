@@ -80,11 +80,12 @@ func applyReconciliation(ctx context.Context, w writer, path string, plan planmo
 	if plan.MergesStarted() {
 		return applyMerges(ctx, w, path, plan, files)
 	}
+	recovering := plan.Pending != nil
 	plan, err := preflightReconciliation(ctx, w, path, plan, files)
 	if err != nil {
 		return plan, err
 	}
-	plan, familyReadyAfter, err := orderPendingSteps(ctx, path, plan, batchSize, files)
+	plan, familyReadyAfter, err := orderPendingSteps(ctx, path, plan, batchSize, recovering, files)
 	if err != nil {
 		return plan, err
 	}
@@ -140,30 +141,21 @@ func preflightReconciliation(ctx context.Context, w writer, path string, plan pl
 	return plan, errors.Join(append(conflicts, err)...)
 }
 
-// orderPendingSteps moves independent notes and the prerequisites of ready
-// families ahead, saving a changed order, and returns the step count after
-// which each family is ready.
-func orderPendingSteps(ctx context.Context, path string, plan planmodel.Reconciliation, batchSize int, files planFiles) (planmodel.Reconciliation, []int, error) {
-	if batchSize > 1 {
-		var notes int
-		plan, notes = orderIndependentNotes(plan)
-		if notes > 0 {
-			if err := saveReconciliation(ctx, path, plan, files); err != nil {
-				return plan, nil, fmt.Errorf("cannot save pending note order: %w", err)
-			}
-			observe.Emit(ctx, observe.Event{Kind: "progress", Message: fmt.Sprintf("Ordered %d independent pending notes first; retained %d completed steps", notes, plan.Completed)})
-		}
-	}
-	plan, familyReadyAfter, orderChanged, err := orderReadyFamilies(plan)
+// orderPendingSteps saves the shared preview schedule before applying it.
+func orderPendingSteps(ctx context.Context, path string, plan planmodel.Reconciliation, batchSize int, recovering bool, files planFiles) (planmodel.Reconciliation, []int, error) {
+	plan, ready, notes, changed, err := schedulePendingSteps(plan, batchSize, recovering)
 	if err != nil {
 		return plan, nil, err
 	}
-	if orderChanged {
+	if changed {
 		if err := saveReconciliation(ctx, path, plan, files); err != nil {
-			return plan, nil, fmt.Errorf("cannot save pending family order: %w", err)
+			return plan, nil, fmt.Errorf("cannot save pending write order: %w", err)
 		}
 	}
-	return plan, familyReadyAfter, nil
+	if notes > 0 {
+		observe.Emit(ctx, observe.Event{Kind: "progress", Message: fmt.Sprintf("Ordered %d independent pending notes first; retained %d completed steps", notes, plan.Completed)})
+	}
+	return plan, ready, nil
 }
 
 // applyRecordBatch creates steps start to end in one native batch and saves

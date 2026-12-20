@@ -9,6 +9,142 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 )
 
+// schedulePendingSteps is shared by preview and apply. Recovery keeps the
+// saved targets in place until the interrupted invocation has been resolved.
+func schedulePendingSteps(plan planmodel.Reconciliation, batchSize int, recovering bool) (planmodel.Reconciliation, []int, int, bool, error) {
+	plan, ready, changed, err := orderReadyFamilies(plan)
+	if err != nil || batchSize <= 1 || recovering || plan.MergesStarted() {
+		return plan, ready, 0, changed, err
+	}
+	batches := func(plan planmodel.Reconciliation, ready []int) int {
+		return reconciliationBatching(plan, batchSize, ready).CreateBatches
+	}
+	originalCount := batches(plan, ready)
+	withNotes, notes := orderIndependentNotes(plan)
+	if notes > 0 {
+		candidate, candidateReady, _, err := orderReadyFamilies(withNotes)
+		if err != nil {
+			return plan, nil, 0, false, err
+		}
+		if batches(candidate, candidateReady) <= originalCount {
+			plan, ready, changed = candidate, candidateReady, true
+		} else {
+			notes = 0
+		}
+	}
+	count := batches(plan, ready)
+	for _, reverse := range []bool{false, true} {
+		candidate, moved := groupMediaUpdates(plan, ready, reverse)
+		if !moved {
+			continue
+		}
+		candidate, candidateReady, _, err := orderReadyFamilies(candidate)
+		if err != nil {
+			return plan, nil, 0, false, err
+		}
+		if next := batches(candidate, candidateReady); next < count {
+			plan, ready, count, changed = candidate, candidateReady, next, true
+		}
+	}
+	return plan, ready, notes, changed, nil
+}
+
+// groupMediaUpdates moves metadata updates past consecutive creations that
+// share no references with them. Scanning backwards moves the edits earlier.
+// Windows end at family checkpoints, other updates and reciprocal creates.
+func groupMediaUpdates(plan planmodel.Reconciliation, ready []int, reverse bool) (planmodel.Reconciliation, bool) {
+	uploadEdits := pendingUploadEdits(plan)
+	barriers := map[int]bool{}
+	for _, after := range ready[plan.FamiliesCompleted:] {
+		barriers[after] = true
+	}
+	pending := slices.Clone(plan.Steps[plan.Completed:])
+	offset := plan.Completed
+	if reverse {
+		slices.Reverse(pending)
+		offset = len(plan.Steps)
+	}
+	ordered := make([]planmodel.SavedStep, 0, len(pending))
+	edits := []planmodel.SavedStep{}
+	handles := map[string]bool{}
+	type recordKey struct {
+		kind resource.Type
+		ref  string
+	}
+	references := map[recordKey]bool{}
+	flush := func() {
+		ordered = append(ordered, edits...)
+		edits = edits[:0]
+		clear(handles)
+		clear(references)
+	}
+	moved := false
+	for i, step := range pending {
+		boundary := offset + i
+		if reverse {
+			boundary = offset - i
+		}
+		if barriers[boundary] {
+			flush()
+		}
+		handle := step.After.Str("handle")
+		switch {
+		case step.Type == resource.Media && (step.Before != nil || uploadEdits[handle]):
+			edits = append(edits, step)
+			handles[handle] = true
+			for _, snapshot := range []resource.Object{step.Before, step.After} {
+				if err := resource.VisitReferences(snapshot, resource.Type{}, func(kind resource.Type, ref string) error {
+					references[recordKey{kind, ref}] = true
+					return nil
+				}); err != nil {
+					return plan, false
+				}
+			}
+		case batchableCreate(step):
+			if references[recordKey{step.Type, handle}] || referencesMedia(step.After, handles) {
+				flush()
+			}
+			moved = moved || len(edits) > 0
+			ordered = append(ordered, step)
+		default:
+			flush()
+			ordered = append(ordered, step)
+		}
+	}
+	flush()
+	if moved {
+		if reverse {
+			slices.Reverse(ordered)
+		}
+		plan.Steps = append(slices.Clone(plan.Steps[:plan.Completed]), ordered...)
+	}
+	return plan, moved
+}
+
+func referencesMedia(record resource.Object, handles map[string]bool) bool {
+	if len(handles) == 0 {
+		return false
+	}
+	referenced := false
+	err := resource.VisitReferences(record, resource.Type{}, func(kind resource.Type, ref string) error {
+		referenced = referenced || kind == resource.Media && handles[ref]
+		return nil
+	})
+	return referenced || err != nil
+}
+
+// An upload's metadata step looks like a create until the upload is bound.
+// Both preview and apply count it as an update, since uploads run first.
+func pendingUploadEdits(plan planmodel.Reconciliation) map[string]bool {
+	edits := map[string]bool{}
+	for _, upload := range plan.Uploads {
+		if !upload.Verified {
+			edits[upload.Placeholder] = true
+		}
+	}
+	return edits
+}
+
 // orderIndependentNotes retains the completed prefix and every saved snapshot,
 // handle and mapping. Only new notes with no possible record dependencies move;
 // other pending steps retain their relative order.
@@ -88,6 +224,16 @@ type Batching struct {
 // reconciliationBatching describes the same groups used by apply, so a dry run
 // exposes singleton creations and sequential updates before execution.
 func reconciliationBatching(plan planmodel.Reconciliation, batchSize int, familyReadyAfter []int) Batching {
+	if edits := pendingUploadEdits(plan); len(edits) > 0 {
+		plan.Steps = slices.Clone(plan.Steps)
+		for i := plan.Completed; i < len(plan.Steps); i++ {
+			step := &plan.Steps[i]
+			if step.Type == resource.Media && edits[step.After.Str("handle")] {
+				// Only the presence of Before matters for batching.
+				step.Before = step.After
+			}
+		}
+	}
 	batches, records, singletons, individual, updates := 0, 0, 0, 0, 0
 	for i := plan.Completed; i < len(plan.Steps); {
 		step := plan.Steps[i]

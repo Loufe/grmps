@@ -138,11 +138,7 @@ func previewReconciliationApply(ctx context.Context, path string, options Option
 		return write.Result{}, err
 	}
 	plan.Limits = plan.Limits.Tighten(options.Limits)
-	notes := 0
-	if options.BatchSize > 1 {
-		plan, notes = orderIndependentNotes(plan)
-	}
-	plan, readyAfter, _, err := orderReadyFamilies(plan)
+	plan, readyAfter, notes, _, err := schedulePendingSteps(plan, options.BatchSize, plan.Pending != nil)
 	if err != nil {
 		return write.Result{}, err
 	}

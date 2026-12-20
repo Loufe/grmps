@@ -91,3 +91,103 @@ func TestFamilySchedulingWaitsForParticipantEditsAndChildEvidence(t *testing.T) 
 		t.Fatal("family scheduling accepted unguarded participants")
 	}
 }
+
+func TestScheduleGroupsCitationsAcrossMediaMetadataUpdates(t *testing.T) {
+	create := func(kind resource.Type, handle string) planmodel.SavedStep {
+		return planmodel.SavedStep{Type: kind, After: resource.Object{"handle": handle}}
+	}
+	steps := []planmodel.SavedStep{
+		create(resource.Citations, "done"),
+		create(resource.Citations, "c1"), create(resource.Media, "placeholder"),
+		create(resource.Citations, "c2"), create(resource.Media, "m2"),
+		create(resource.Citations, "c3"), create(resource.Citations, "c4"),
+	}
+	steps[2].After["citation_list"] = []any{"c1"}
+	steps[4].Before = resource.Object{"handle": "m2"}
+	steps[4].After["citation_list"] = []any{"c2"}
+	steps[6].After["media_list"] = []any{map[string]any{"ref": "m2"}}
+	plan := planmodel.Reconciliation{Steps: steps, Completed: 1, Uploads: []planmodel.SavedUpload{{Placeholder: "placeholder"}}}
+	assertOrder := func(plan planmodel.Reconciliation, want ...string) {
+		t.Helper()
+		for i, step := range plan.Steps {
+			if step.After.Str("handle") != want[i] {
+				t.Fatalf("step %d = %s, want %s", i, step.After.Str("handle"), want[i])
+			}
+		}
+	}
+	before := reconciliationBatching(plan, 25, nil)
+	ordered, ready, _, changed, err := schedulePendingSteps(plan, 25, false)
+	if err != nil || !changed {
+		t.Fatal("expected reordered metadata", err)
+	}
+	assertOrder(ordered, "done", "c1", "c2", "c3", "placeholder", "m2", "c4")
+	assertOrder(plan, "done", "c1", "placeholder", "c2", "m2", "c3", "c4")
+	if after := reconciliationBatching(ordered, 25, ready); before.CreateBatches != 3 || after.CreateBatches != 2 || after.Updates != 2 {
+		t.Fatalf("unexpected batches before %+v, after %+v", before, after)
+	}
+	if recovering, _, _, changed, err := schedulePendingSteps(plan, 25, true); err != nil || changed {
+		t.Fatal("recovery changed write order", recovering, err)
+	}
+	bound := resource.Object{"handle": "uploaded"}
+	plan.Uploads[0].Handle, plan.Uploads[0].Original = "uploaded", bound
+	if err := bindUpload(&plan, 0); err != nil {
+		t.Fatal(err)
+	}
+	plan.Uploads[0].Verified = true
+	applied, _, _, _, err := schedulePendingSteps(plan, 25, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertOrder(applied, "done", "c1", "c2", "c3", "uploaded", "m2", "c4")
+}
+
+func TestScheduleKeepsMediaUpdatesBehindFamilyBarriers(t *testing.T) {
+	create := func(kind resource.Type, handle string) planmodel.SavedStep {
+		return planmodel.SavedStep{Type: kind, After: resource.Object{"handle": handle}}
+	}
+	steps := []planmodel.SavedStep{
+		create(resource.Citations, "c1"), create(resource.Media, "m1"),
+		create(resource.Citations, "c2"), create(resource.Families, "f1"),
+		create(resource.Citations, "c3"),
+	}
+	steps[1].Before = resource.Object{"handle": "m1"}
+	steps[3].After["father_handle"] = "parent"
+	plan := planmodel.Reconciliation{
+		Steps: steps,
+		Families: []planmodel.SavedFamily{{
+			Before: resource.Object{"handle": "guarded-family"},
+			After:  resource.Object{"handle": "guarded-family", "citation_list": []any{"c1", "c2"}},
+		}},
+		Guards: []resource.RecordSnapshot{{Type: resource.Families, Record: resource.Object{"handle": "guarded-family"}}},
+	}
+	ordered, ready, _, changed, err := schedulePendingSteps(plan, 25, false)
+	if err != nil || !changed || ready[0] != 2 || ordered.Steps[2].After.Str("handle") != "m1" || ordered.Steps[3].After.Str("handle") != "f1" {
+		t.Fatalf("metadata crossed a family barrier: %+v, %v, %v", ordered.Steps, ready, err)
+	}
+}
+
+func TestScheduleHoistsMetadataBeforeIndependentCitations(t *testing.T) {
+	media := func(handle string) planmodel.SavedStep {
+		return planmodel.SavedStep{Type: resource.Media, Before: resource.Object{"handle": handle}, After: resource.Object{"handle": handle, "description": "Evidence"}}
+	}
+	citation := func(handle, ref string) planmodel.SavedStep {
+		return planmodel.SavedStep{Type: resource.Citations, After: resource.Object{"handle": handle, "media_list": []any{map[string]any{"ref": ref}}}}
+	}
+	plan := planmodel.Reconciliation{Steps: []planmodel.SavedStep{
+		media("m1"), citation("c1", "m1"), media("m2"), citation("c2", "m2"),
+		{Type: resource.Events, After: resource.Object{"handle": "e1", "citation_list": []any{"c1", "c2"}}},
+	}}
+	ordered, ready, _, changed, err := schedulePendingSteps(plan, 25, false)
+	if err != nil || !changed || reconciliationBatching(ordered, 25, ready).CreateBatches != 1 {
+		t.Fatalf("expected a single creation batch: %+v, %v", ordered.Steps, err)
+	}
+	for i, want := range []string{"m1", "m2", "c1", "c2", "e1"} {
+		if got := ordered.Steps[i].After.Str("handle"); got != want {
+			t.Fatalf("step %d = %s, want %s", i, got, want)
+		}
+	}
+	plan.Steps[2].After["citation_list"] = []any{"c1"}
+	if _, _, _, changed, err := schedulePendingSteps(plan, 25, false); err != nil || changed {
+		t.Fatalf("metadata crossed its citation dependency: changed = %t, %v", changed, err)
+	}
+}
