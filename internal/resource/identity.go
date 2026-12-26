@@ -24,13 +24,7 @@ type IdentityDiagnostic struct {
 
 // ExternalIdentityProvider names the provider of a native identity attribute, or returns an empty string.
 func ExternalIdentityProvider(attr Object) string {
-	switch AttributeType(attr) {
-	case "Ancestry ID":
-		return "ancestry"
-	case "FamilySearch ID":
-		return "familysearch"
-	}
-	return ""
+	return identity.AttributeProvider(AttributeType(attr))
 }
 
 func (d IdentityDiagnostic) affects(id identity.ExternalIdentity) bool {

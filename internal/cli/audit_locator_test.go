@@ -224,6 +224,29 @@ func TestAuditPlanLocatorsUsesGeneanetProfileKeys(t *testing.T) {
 	}
 }
 
+func TestAuditPlanLocatorsUsesProfileSites(t *testing.T) {
+	t.Parallel()
+	fake, base := auditServer(t, false)
+	want := []string{
+		"FamilySearch Family Tree profile TEST-123", "WikiTree profile Example-12", "WeRelate profile Alex_Example_(3)",
+	}
+	for i, link := range []string{
+		"https://www.familysearch.org/en/tree/person/details/TEST-123", "https://www.wikitree.com/wiki/Example-12.", "https://www.werelate.org/wiki/Person:Alex_Example_(3)",
+	} {
+		id := i + 1
+		handle, title := fmt.Sprintf("profile%d", id), fmt.Sprintf("Sample profile site %d", id)
+		fake.Seed(t, "sources", resource.Object{"handle": handle, "gramps_id": fmt.Sprintf("S%d", id), "title": title})
+		fake.Seed(t, "notes", resource.Object{"handle": handle, "gramps_id": fmt.Sprintf("N%d", id), "type": "Source text", "text": resource.Object{"string": title + "\n" + link}})
+		seedLocatorCitation(t, fake, id, handle, "", handle)
+		path := filepath.Join(t.TempDir(), "profile-locators.json")
+		out, _, err := execute(t, "", append(slices.Clone(base), "audit", "plan-locators", "--source", fmt.Sprintf("S%d", id), "--output", path)...)
+		var result auditLocatorPlanResult
+		if err != nil || jsoninput.Decode([]byte(out), &result) != nil || result.Planned != 1 || result.Proposals[0].Page != want[i] {
+			t.Fatal(link, out, err)
+		}
+	}
+}
+
 func TestAuditPlanLocatorsRejectsChangedSnapshots(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {

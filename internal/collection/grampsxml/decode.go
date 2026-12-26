@@ -319,7 +319,7 @@ func (d *decoder) person(o *object, n *node) {
 		case "personref":
 			d.association(o, child)
 		case "attribute":
-			provider := map[string]string{"FamilySearch ID": "familysearch", "Ancestry ID": "ancestry"}[child.attr("type")]
+			provider := identity.AttributeProvider(child.attr("type"))
 			if provider == "" {
 				d.attribute(o, child)
 				continue

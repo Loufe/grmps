@@ -281,7 +281,7 @@ Use a readable date or an explicit text qualification such as `text:Photograph d
 
 Through MCP, configure the file folder and use `gramps_write` to save the selection, mapping and plan in it. `import match --result record` returns the candidates; supply reviewed decisions to `import prepare --choices` as an object keyed by source reference, for example `{"person:123":{"action":"existing","ref":"I0042"}}`. Run `reconcile check` with `gramps_read`. Use `gramps_reviewed_write` to preview `reconcile apply` and pass its `review_hash` as `expect` to apply. Preview again after an interruption to review the remaining work. Whole-file import and manual upload recovery use the terminal CLI.
 
-Imports only add or preserve: existing facts, primary selections and uploaded bytes survive, differing details become evidence notes and source absence never deletes anything. Imports record `Ancestry ID` and `FamilySearch ID` attributes so later exports can reuse reviewed identities; add one during research with `people edit I0001 --familysearch-id TEST-123`.
+Imports only add or preserve: existing facts, primary selections and uploaded bytes survive, differing details become evidence notes and source absence never deletes anything. Imports record external ID attributes, such as `Ancestry ID`, so later exports can reuse reviewed identities; add one during research with `people edit I0001 --external-id https://www.wikitree.com/wiki/Example-123` (`grmps help external-ids` lists the sites).
 
 A fully applied plan is the mapping for the next export of the same collection. Compare an updated selection before preparing it; comparison separates source changes from edits made in Gramps since the import:
 

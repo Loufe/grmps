@@ -3,48 +3,65 @@ package identity
 
 import (
 	"fmt"
-	"regexp"
-	"strconv"
+	"net/url"
 	"strings"
 )
 
 // ExternalIdentity names a person in a provider's identity namespace.
-// Ancestry retains TreeShare's full key; FamilySearch uses the public Family Tree.
+// Tree scopes the ID where a site hosts separate trees; a site with one shared
+// namespace has a constant tree.
 type ExternalIdentity struct {
 	Provider string `json:"provider"`
 	Tree     string `json:"tree"`
 	ID       string `json:"id"`
 }
 
-var familySearchID = regexp.MustCompile(`^[A-Z0-9]{4}-[A-Z0-9]{3}$`)
-
 func ParseExternalIdentity(provider, value string) (ExternalIdentity, error) {
 	id := ExternalIdentity{Provider: provider, ID: strings.TrimSpace(value)}
-	switch provider {
-	case "ancestry":
-		parts := strings.Split(id.ID, ":")
-		if len(parts) != 3 {
-			return id, fmt.Errorf("ancestry ID requires the full person:namespace:tree key")
-		}
-		if tree, err := strconv.ParseUint(parts[2], 10, 64); err == nil && tree != 0 {
-			id.Tree = parts[2]
-		}
-		for _, part := range parts {
-			n, err := strconv.ParseUint(part, 10, 64)
-			if err != nil || n == 0 {
-				return id, fmt.Errorf("invalid Ancestry ID %q", value)
-			}
-		}
-	case "familysearch":
-		id.ID = strings.ToUpper(id.ID)
-		id.Tree = "family-tree"
-		if !familySearchID.MatchString(id.ID) {
-			return id, fmt.Errorf("FamilySearch ID requires a Family Tree person ID such as TEST-123")
-		}
-	default:
-		return id, fmt.Errorf("unsupported identity provider %q", provider)
+	site := siteFor(provider)
+	if site == nil {
+		return id, fmt.Errorf("unsupported identity provider %q; use %s", provider, strings.Join(providerKeys(), ", "))
 	}
+	tree, canonical := site.parse(id.ID)
+	id.Tree = tree
+	if canonical == "" {
+		return id, fmt.Errorf("invalid %s %q: expected %s", site.attribute, value, site.format)
+	}
+	id.ID = canonical
 	return id, nil
+}
+
+// ParseProfileURL recognizes a link to one person's profile. Links to
+// searches, historical records and images name evidence instead of a person.
+func ParseProfileURL(raw string) (ExternalIdentity, bool) {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil || strings.Contains(strings.ToLower(parsed.RawPath), "%2f") {
+		return ExternalIdentity{}, false
+	}
+	for _, site := range sites {
+		if value := site.fromURL(parsed); value != "" {
+			id, err := ParseExternalIdentity(site.key, value)
+			return id, err == nil
+		}
+	}
+	return ExternalIdentity{}, false
+}
+
+// ParseExternalReference reads a profile URL or SITE:ID.
+func ParseExternalReference(value string) (ExternalIdentity, error) {
+	value = strings.TrimSpace(value)
+	provider, id, found := strings.Cut(value, ":")
+	provider = strings.ToLower(provider)
+	if provider == "http" || provider == "https" {
+		if profile, ok := ParseProfileURL(value); ok {
+			return profile, nil
+		}
+		return ExternalIdentity{}, fmt.Errorf("%q does not link to a supported person profile; sites are %s", value, strings.Join(providerKeys(), ", "))
+	}
+	if !found {
+		return ExternalIdentity{}, fmt.Errorf("external ID %q must be a profile URL or SITE:ID", value)
+	}
+	return ParseExternalIdentity(provider, id)
 }
 
 // Canonical parses the ID again and rejects a tree that disagrees with it.
@@ -61,9 +78,28 @@ func (id ExternalIdentity) Canonical() (ExternalIdentity, error) {
 
 func (id ExternalIdentity) Key() string { return id.Provider + "/" + id.Tree + "/" + id.ID }
 
+// AttributeType names the Gramps person attribute that stores the ID.
 func (id ExternalIdentity) AttributeType() string {
-	if id.Provider == "ancestry" {
-		return "Ancestry ID"
+	if site := siteFor(id.Provider); site != nil {
+		return site.attribute
 	}
-	return "FamilySearch ID"
+	return ""
+}
+
+// Locator is the citation page text that finds the profile again.
+func (id ExternalIdentity) Locator() string {
+	if site := siteFor(id.Provider); site != nil {
+		return site.locator + " " + id.ID
+	}
+	return ""
+}
+
+// AttributeProvider names the provider whose IDs a Gramps attribute type stores, or returns an empty string.
+func AttributeProvider(attribute string) string {
+	for _, site := range sites {
+		if site.attribute == attribute {
+			return site.key
+		}
+	}
+	return ""
 }

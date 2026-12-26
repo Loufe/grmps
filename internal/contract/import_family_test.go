@@ -19,7 +19,7 @@ func TestReviewedFamilyReuseContract(t *testing.T) {
 	people := map[string]string{}
 	for index, given := range []string{"Alice", "Pat", "Jo"} {
 		person := s.written(t, "", "people", "create", "--given", given, "--surname", "Example")
-		s.command(t, "", "people", "edit", person.Str("handle"), "--ancestry-id", fmt.Sprintf("%d:1030:200", 100+index))
+		s.command(t, "", "people", "edit", person.Str("handle"), "--external-id", fmt.Sprintf("ancestry:%d:1030:200", 100+index))
 		people[given] = person.Str("handle")
 	}
 	family := s.written(t, "", "families", "create", "--father", people["Pat"], "--mother", people["Jo"], "--child", people["Alice"], "--father-relation", "Adopted", "--mother-relation", "Stepchild", "--relationship", "Unmarried")

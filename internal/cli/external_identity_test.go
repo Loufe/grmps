@@ -17,7 +17,7 @@ func TestPersonExternalIdentityEdits(t *testing.T) {
 	fake.SeedJSON(t, "people", `{"handle":"alice","gramps_id":"I1","primary_name":{"first_name":"Alice"},"attribute_list":[{"type":"Occupation","value":"Mason","future":"keep"}]}`)
 	fake.SeedJSON(t, "people", `{"handle":"other","gramps_id":"I2","primary_name":{"first_name":"Other"},"attribute_list":[{"type":"FamilySearch ID","value":"ABCD-123"}]}`)
 	fake.SeedJSON(t, "people", `{"handle":"broken","gramps_id":"I3","primary_name":{"first_name":"Unrelated"},"attribute_list":[{"type":"FamilySearch ID","value":"invalid"},{"type":"Ancestry ID","value":"100:1030:999"},{"type":"Ancestry ID","value":"101:1030:999"}]}`)
-	args := []string{"people", "edit", "I1", "--ancestry-id", "100:1030:200", "--familysearch-id", "test-123"}
+	args := []string{"people", "edit", "I1", "--external-id", "https://www.ancestry.ca/family-tree/person/tree/200/person/100/facts", "--external-id", "familysearch:test-123", "--external-id", "https://www.wikitree.com/wiki/example-12"}
 	start := len(fake.Requests())
 	executeImport(t, base, append(args, "--dry-run")...)
 	if len(mutations(fake.Requests()[start:])) != 0 {
@@ -26,7 +26,7 @@ func TestPersonExternalIdentityEdits(t *testing.T) {
 	executeImport(t, base, args...)
 	alice := fake.Record(resource.People, "alice")
 	ids, err := resource.PersonExternalIdentities(alice)
-	if err != nil || len(ids) != 2 || resource.List(alice["attribute_list"])[0].Str("future") != "keep" {
+	if err != nil || len(ids) != 3 || ids[0].ID != "100:1030:200" || resource.List(alice["attribute_list"])[3].Str("value") != "Example-12" || resource.List(alice["attribute_list"])[0].Str("future") != "keep" {
 		t.Fatal(alice, err)
 	}
 	start = len(fake.Requests())
@@ -35,8 +35,14 @@ func TestPersonExternalIdentityEdits(t *testing.T) {
 		t.Fatal("repeat edit wrote")
 	}
 	start = len(fake.Requests())
-	if _, _, err := execute(t, "", append(base, "people", "edit", "I1", "--familysearch-id", "ABCD-123")...); err == nil {
+	if _, _, err := execute(t, "", append(base, "people", "edit", "I1", "--external-id", "familysearch:ABCD-123")...); err == nil {
 		t.Fatal("other person's PID accepted")
+	}
+	if _, _, err := execute(t, "", append(base, "people", "edit", "I1", "--external-id", "wikitree:Example-13")...); err == nil || !strings.Contains(err.Error(), "conflicting WikiTree ID") {
+		t.Fatal("second WikiTree profile accepted", err)
+	}
+	if _, _, err := execute(t, "", append(base, "people", "edit", "I1", "--external-id", "https://www.familysearch.org/ark:/61903/1:1:TEST-123")...); ExitCode(err) != ExitUsage {
+		t.Fatal("historical record accepted as a profile", err)
 	}
 	if len(mutations(fake.Requests()[start:])) != 0 {
 		t.Fatal("conflict wrote")

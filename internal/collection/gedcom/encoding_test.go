@@ -130,15 +130,17 @@ func TestDecodeANSEL(t *testing.T) {
 func TestReadGEDCOM7ExternalIdentities(t *testing.T) {
 	for _, tc := range []struct {
 		name, version, identity string
-		valid                   bool
+		want                    string
 	}{
-		{"registered PID", "7.0", "1 EXID test-123\n2 TYPE https://gedcom.io/exid-type/FamilySearch-PersonId\n", true},
-		{"person URL prefix", "7.0", "1 EXID test-123\n2 TYPE https://www.familysearch.org/tree/person/details/\n", true},
-		{"unknown authority", "7.0", "1 EXID TEST-123\n2 TYPE https://example.org/person/\n", false},
-		{"missing authority", "7.0", "1 EXID TEST-123\n", false},
-		{"invalid PID", "7.0", "1 EXID invalid\n2 TYPE https://gedcom.io/exid-type/FamilySearch-PersonId\n", false},
-		{"duplicate authority", "7.0", "1 EXID TEST-123\n2 TYPE https://gedcom.io/exid-type/FamilySearch-PersonId\n2 TYPE https://example.org/person/\n", false},
-		{"legacy extension", "5.5.1", "1 EXID TEST-123\n2 TYPE https://gedcom.io/exid-type/FamilySearch-PersonId\n", false},
+		{"registered PID", "7.0", "1 EXID test-123\n2 TYPE https://gedcom.io/exid-type/FamilySearch-PersonId\n", "familysearch/family-tree/TEST-123"},
+		{"person URL prefix", "7.0", "1 EXID test-123\n2 TYPE https://www.familysearch.org/tree/person/details/\n", "familysearch/family-tree/TEST-123"},
+		{"registered WikiTree authority", "7.0", "1 EXID Example-12\n2 TYPE https://www.wikitree.com/wiki/\n", "wikitree/shared/Example-12"},
+		{"registered BillionGraves authority", "7.0", "1 EXID 12345\n2 TYPE https://www.billiongraves.com/grave/name/\n", "billiongraves/shared/12345"},
+		{"unknown authority", "7.0", "1 EXID TEST-123\n2 TYPE https://example.org/person/\n", ""},
+		{"missing authority", "7.0", "1 EXID TEST-123\n", ""},
+		{"invalid PID", "7.0", "1 EXID invalid\n2 TYPE https://gedcom.io/exid-type/FamilySearch-PersonId\n", ""},
+		{"duplicate authority", "7.0", "1 EXID TEST-123\n2 TYPE https://gedcom.io/exid-type/FamilySearch-PersonId\n2 TYPE https://example.org/person/\n", ""},
+		{"legacy extension", "5.5.1", "1 EXID TEST-123\n2 TYPE https://gedcom.io/exid-type/FamilySearch-PersonId\n", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := integrationRead(t, tc.version, "0 @I1@ INDI\n1 NAME Alex /Example/\n"+tc.identity)
@@ -146,8 +148,8 @@ func TestReadGEDCOM7ExternalIdentities(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if tc.valid {
-				if len(person.Identities) != 1 || person.Identities[0].Provider != "familysearch" || person.Identities[0].ID != "TEST-123" || !s.Complete {
+			if tc.want != "" {
+				if len(person.Identities) != 1 || person.Identities[0].Key() != tc.want || !s.Complete {
 					t.Fatal(person, s.Diagnostics)
 				}
 			} else if len(person.Identities) != 0 || s.Complete || len(s.Diagnostics) == 0 {

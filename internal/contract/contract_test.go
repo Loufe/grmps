@@ -252,13 +252,13 @@ func TestGrampsWebContract(t *testing.T) {
 
 func checkPersistentNativePersonIdentities(t *testing.T, s session, personHandle string) {
 	t.Helper()
-	result := s.command(t, "", "people", "edit", personHandle, "--ancestry-id", "100:1030:200", "--familysearch-id", "test-123")
+	result := s.command(t, "", "people", "edit", personHandle, "--external-id", "ancestry:100:1030:200", "--external-id", "familysearch:test-123", "--external-id", "https://www.wikitree.com/wiki/Example-12")
 	person := s.stored(t, resource.People, personHandle)
 	ids, err := resource.PersonExternalIdentities(person)
-	if err != nil || result["verified"] != true || len(ids) != 2 {
+	if err != nil || result["verified"] != true || len(ids) != 3 {
 		t.Fatal("external identifiers lost during normalization", person, err)
 	}
-	repeat := s.command(t, "", "people", "edit", personHandle, "--ancestry-id", "100:1030:200", "--familysearch-id", "TEST-123")
+	repeat := s.command(t, "", "people", "edit", personHandle, "--external-id", "ancestry:100:1030:200", "--external-id", "familysearch:TEST-123", "--external-id", "wikitree:Example-12")
 	if repeat.Str("outcome") != "unchanged" {
 		t.Fatal("repeated IDs changed person", repeat)
 	}

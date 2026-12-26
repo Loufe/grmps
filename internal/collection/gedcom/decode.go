@@ -165,7 +165,7 @@ func (d *decoder) person(n *node, ref string) {
 }
 
 // identities reads FamilySearch person identifiers from _FSFTID and, in
-// GEDCOM 7, from EXID with a registered FamilySearch authority.
+// GEDCOM 7, person profiles from EXID with a recognized authority.
 func (d *decoder) identities(n *node, ref string) []collection.Identity {
 	identities := []collection.Identity{}
 	for _, identifier := range n.children("_FSFTID") {
@@ -179,16 +179,14 @@ func (d *decoder) identities(n *node, ref string) []collection.Identity {
 	for _, identifier := range n.children("EXID") {
 		authority, value := identifier.value("TYPE"), identifier.text()
 		// The registered FamilySearch authority names public Family Tree PIDs.
-		// URL prefixes are also permitted by GEDCOM 7's EXID.TYPE convention.
-		// https://github.com/FamilySearch/GEDCOM-registries/blob/main/uri/exid-types/FamilySearch-PersonId.yaml
-		supported := authority == "https://gedcom.io/exid-type/FamilySearch-PersonId" || authority == "https://www.familysearch.org/tree/person/details/" || authority == "https://www.familysearch.org/tree/person/"
-		if n.major != 7 || len(identifier.children("TYPE")) != 1 || !supported {
-			d.b.Warn("unknown_identity", "", ref, "GEDCOM EXID authority is unsupported or missing; retained in native subtree")
-			continue
+		// Every other EXID.TYPE is a prefix that forms the profile's URL.
+		// https://github.com/FamilySearch/GEDCOM-registries/tree/main/uri/exid-types
+		if authority == "https://gedcom.io/exid-type/FamilySearch-PersonId" {
+			authority = "https://www.familysearch.org/tree/person/details/"
 		}
-		id, err := identity.ParseExternalIdentity("familysearch", value)
-		if err != nil {
-			d.b.Warn("unknown_identity", "", ref, err.Error())
+		id, supported := identity.ParseProfileURL(authority + value)
+		if n.major != 7 || len(identifier.children("TYPE")) != 1 || !supported {
+			d.b.Warn("unknown_identity", "", ref, "GEDCOM EXID authority or value is unsupported or missing; retained in native subtree")
 			continue
 		}
 		identities = append(identities, collection.Identity{ExternalIdentity: id, Raw: native(identifier)})

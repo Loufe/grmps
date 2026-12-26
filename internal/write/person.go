@@ -131,7 +131,7 @@ func appendSurname(name resource.Object, surname string) error {
 type PersonEdit struct {
 	Generic                                                                                   MutationInput
 	Given, Surname, Gender                                                                    *string
-	AncestryID, FamilySearchID                                                                string
+	ExternalIDs                                                                               []string
 	AddAliases, RemoveAliases, Citations, RemoveCitations, NameCitations, RemoveNameCitations []string
 }
 
@@ -145,14 +145,11 @@ func (o PersonEdit) fields() (fields personEditFields, err error) {
 	if o.Generic.Ref == "" {
 		return fields, errors.New("person reference is required")
 	}
-	if o.Given == nil && o.Surname == nil && o.Gender == nil && o.AncestryID == "" && o.FamilySearchID == "" && len(o.AddAliases)+len(o.RemoveAliases)+len(o.Citations)+len(o.RemoveCitations)+len(o.NameCitations)+len(o.RemoveNameCitations) == 0 && !o.Generic.HasChanges() {
+	if o.Given == nil && o.Surname == nil && o.Gender == nil && len(o.ExternalIDs)+len(o.AddAliases)+len(o.RemoveAliases)+len(o.Citations)+len(o.RemoveCitations)+len(o.NameCitations)+len(o.RemoveNameCitations) == 0 && !o.Generic.HasChanges() {
 		return fields, errors.New("supply a name, gender, alternate name, citation or external identifier change")
 	}
-	for _, item := range []struct{ provider, value string }{{"ancestry", o.AncestryID}, {"familysearch", o.FamilySearchID}} {
-		if item.value == "" {
-			continue
-		}
-		id, err := identity.ParseExternalIdentity(item.provider, item.value)
+	for _, value := range o.ExternalIDs {
+		id, err := identity.ParseExternalReference(value)
 		if err != nil {
 			return fields, err
 		}

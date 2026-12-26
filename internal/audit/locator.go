@@ -3,27 +3,23 @@ package audit
 import (
 	"context"
 	"errors"
-	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/Loufe/grmps/internal/fault"
+	"github.com/Loufe/grmps/internal/identity"
 	"github.com/Loufe/grmps/internal/resource"
 )
 
 const (
 	MaxLocatorBatch = 25
-	findAGrave      = "Find a Grave memorial"
-	familySearch    = "FamilySearch historical record"
-	geneanet        = "Geneanet tree profile"
+	findAGrave      = "findagrave"
+	geneanet        = "geneanet"
 )
 
 var (
-	familySearchRecord = regexp.MustCompile(`(?i)^/(?:ark:/61903/1:1:|pal:/MM9\.1\.1/)([a-z0-9]+(?:-[a-z0-9]+)+)/?$`)
-	findAGraveMemorial = regexp.MustCompile("(?i)^/memorial/([0-9]+)(?:/[^/]+)?/?$")
-	geneanetTreePath   = regexp.MustCompile(`^/[a-zA-Z0-9_-]+/?$`)
+	familySearchRecord = regexp.MustCompile(`(?i)^https?://(?:www\.)?familysearch\.org/(?:ark:/61903/1:1:|pal:/MM9\.1\.1/)([a-z0-9]+(?:-[a-z0-9]+)+)/?(?:[?#].*)?$`)
 	locatorHTTPURL     = regexp.MustCompile("(?i)" + auditHTTPURL.String())
 )
 
@@ -58,7 +54,9 @@ type LocatorBatch struct {
 	Exceptions  []LocatorException  `json:"exceptions"`
 }
 
-type locatorIdentity struct{ provider, id string }
+// locatorIdentity is the citation page a link supports. Only profile links
+// name a provider.
+type locatorIdentity struct{ provider, page string }
 
 // LocatorCandidates decides only blank-page findings from the requested
 // scope using the same transaction-stable records as the audit report.
@@ -129,7 +127,7 @@ func (d *auditData) locatorProposal(citation resource.Object) (LocatorProposal, 
 		return LocatorProposal{}, reason
 	}
 	p.Note, p.URL = resource.RefOf(resource.Notes, state.note), state.url
-	p.Page = state.identity.provider + " " + state.identity.id
+	p.Page = state.identity.page
 	return p, ""
 }
 
@@ -147,8 +145,8 @@ func (w *locatorWitnesses) inspect(note resource.Object, sourceTitle string) {
 		original := text[span[0]:span[1]]
 		raw := strings.TrimRight(original, ".,;)]")
 		key := providerLocator(raw)
-		if key.provider == geneanet && raw != original {
-			// Punctuation in a final name parameter can be part of the key.
+		if raw != original && (key.provider == geneanet || key == (locatorIdentity{})) {
+			// Punctuation that ends a Geneanet name or a WeRelate page is part of the key.
 			raw, key = original, providerLocator(original)
 		}
 		w.observe(key)
@@ -191,57 +189,16 @@ func (w locatorWitnesses) exception() string {
 	}
 }
 
-// Restrict both the hostname and URL shape to a specific record or profile.
+// providerLocator recognizes links to a specific FamilySearch historical
+// record or to a person's profile on a supported site.
 func providerLocator(raw string) locatorIdentity {
-	parsed, err := url.Parse(raw)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.User != nil || parsed.RawPath != "" {
-		return locatorIdentity{}
+	if m := familySearchRecord.FindStringSubmatch(raw); m != nil {
+		return locatorIdentity{page: "FamilySearch historical record " + strings.ToUpper(m[1])}
 	}
-	switch strings.TrimPrefix(strings.ToLower(parsed.Host), "www.") {
-	case "familysearch.org":
-		if m := familySearchRecord.FindStringSubmatch(parsed.Path); m != nil {
-			return locatorIdentity{familySearch, strings.ToUpper(m[1])}
-		}
-	case "findagrave.com":
-		if m := findAGraveMemorial.FindStringSubmatch(parsed.Path); m != nil {
-			return locatorIdentity{findAGrave, m[1]}
-		}
-	case "gw.geneanet.org":
-		return geneanetLocator(parsed)
+	if profile, ok := identity.ParseProfileURL(raw); ok {
+		return locatorIdentity{provider: profile.Provider, page: profile.Locator()}
 	}
 	return locatorIdentity{}
-}
-
-// GeneWeb identifies a person within a named tree by p, n and an occurrence
-// number for homonyms. https://geneweb.tuxfamily.org/wiki/gwd
-func geneanetLocator(parsed *url.URL) locatorIdentity {
-	if parsed.Fragment != "" || !geneanetTreePath.MatchString(parsed.Path) {
-		return locatorIdentity{}
-	}
-	query, err := url.ParseQuery(parsed.RawQuery)
-	if err != nil || !geneanetName(query["p"]) || !geneanetName(query["n"]) {
-		return locatorIdentity{}
-	}
-	if occurrence, hasOccurrence := query["oc"]; hasOccurrence {
-		if len(query) != 3 || len(occurrence) != 1 {
-			return locatorIdentity{}
-		}
-		if occurrence[0] != "" {
-			value, err := strconv.ParseUint(occurrence[0], 10, 64)
-			if err != nil {
-				return locatorIdentity{}
-			}
-			query.Set("oc", strconv.FormatUint(value, 10))
-		}
-	} else if len(query) != 2 {
-		return locatorIdentity{}
-	}
-	canonical := url.URL{Scheme: "https", Host: "gw.geneanet.org", Path: strings.TrimSuffix(parsed.Path, "/"), RawQuery: query.Encode()}
-	return locatorIdentity{geneanet, canonical.String()}
-}
-
-func geneanetName(values []string) bool {
-	return len(values) == 1 && strings.TrimSpace(values[0]) != "" && !strings.ContainsFunc(values[0], unicode.IsControl)
 }
 
 func locatorHeading(value string) string {

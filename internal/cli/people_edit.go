@@ -7,9 +7,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const peopleEditHelp = "Change only the fields you supply; everything else, including the chosen birth and death events and their order, is kept, and an edit that would change those choices is refused. Names and citations are added unless you use a removal flag. --ancestry-id and --familysearch-id record external identities that import matching uses to recognize this person."
+const peopleEditHelp = "Change only the fields you supply; everything else, including the chosen birth and death events and their order, is kept, and an edit that would change those choices is refused. Names and citations are added unless you use a removal flag. --external-id records a profile on another site, which import matching uses to recognize this person; a different ID already recorded for the same tree stops the edit."
 
-const peopleEditExample = "  grmps people edit I0001 --given \"Alex Jordan\" --gender male --dry-run\n  grmps people edit I0001 --alternate-name \"Jordan|Examford\" --name-citation C0012\n  grmps people edit I0001 --remove-citation C0013\n  grmps people edit I0001 --familysearch-id TEST-123 --ancestry-id 100:1030:200"
+const peopleEditExample = "  grmps people edit I0001 --given \"Alex Jordan\" --gender male --dry-run\n  grmps people edit I0001 --alternate-name \"Jordan|Examford\" --name-citation C0012\n  grmps people edit I0001 --remove-citation C0013\n  grmps people edit I0001 --external-id https://www.wikitree.com/wiki/Example-123 --external-id familysearch:TEST-123"
 
 func (a *app) peopleEditCommand() *cobra.Command {
 	var options write.PersonEdit
@@ -41,7 +41,6 @@ func (a *app) peopleEditCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&options.RemoveCitations, "remove-citation", nil, "Remove a person citation by ID or handle (repeatable)")
 	cmd.Flags().StringArrayVar(&options.NameCitations, "name-citation", nil, "Add a primary name citation by ID or handle (repeatable)")
 	cmd.Flags().StringArrayVar(&options.RemoveNameCitations, "remove-name-citation", nil, "Remove a primary name citation by ID or handle (repeatable)")
-	cmd.Flags().StringVar(&options.AncestryID, "ancestry-id", "", "Add a full Ancestry person:namespace:tree ID; conflicting IDs stop the edit")
-	cmd.Flags().StringVar(&options.FamilySearchID, "familysearch-id", "", "Add a FamilySearch Family Tree person ID (e.g. TEST-123)")
+	cmd.Flags().StringArrayVar(&options.ExternalIDs, "external-id", nil, "Add a profile URL or SITE:ID; grmps help external-ids lists the sites (repeatable)")
 	return cmd
 }

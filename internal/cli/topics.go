@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fileinput"
+	"github.com/Loufe/grmps/internal/identity"
 	"github.com/Loufe/grmps/internal/write"
 	"github.com/spf13/cobra"
 )
@@ -71,6 +72,17 @@ Reference arguments given as @FILE or @- list references separated by whitespace
   grmps people get @people.txt
   grmps notes edit N0001 --input @note.json`, fileinput.MaxBufferedInputBytes>>20)
 
+var externalIDsTopic = `An external ID names a person's profile on another site. Gramps stores it as an attribute of the person, such as WikiTree ID. Give people edit --external-id the profile's URL or SITE:ID. The sites, their attributes and ID formats are:
+
+  ` + strings.Join(identity.SiteSummaries(), "\n  ") + `
+
+Links to historical records, searches, family pages and images name evidence, so they are refused here; cite them instead. A URL is only parsed, never visited.
+
+A person has one ID per site, or one per tree on Ancestry, Geneanet and MyHeritage, and an ID belongs to one person. A conflicting ID stops an edit or a merge. Import matching reuses a person who already has an imported ID. Sites can merge or rename profiles, so an old ID may lead to a new one.
+
+  grmps people edit I0001 --external-id https://www.wikitree.com/wiki/Example-123
+  grmps people edit I0001 --external-id familysearch:TEST-123`
+
 // assistantTopic is also what grmps mcp sends an assistant when it connects.
 const assistantTopic = `An assistant connected through grmps mcp works on the tree with tools that each run one grmps command, given as its words without grmps. A command's help, from gramps_help, is its reference; read it before first using a command. Help is written for a terminal: the tree, receipt, server-job and auth commands it mentions do not exist here.
 
@@ -115,6 +127,11 @@ func helpTopics() []*cobra.Command {
 			Use:   "input",
 			Short: "Record references, @FILE and @- input, and input size limits",
 			Long:  inputTopic,
+		},
+		{
+			Use:   "external-ids",
+			Short: "Supported sites and formats for a person's external profile IDs",
+			Long:  externalIDsTopic,
 		},
 		{
 			Use:   "assistant",

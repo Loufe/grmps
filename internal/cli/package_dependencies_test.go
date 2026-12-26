@@ -19,7 +19,7 @@ var allowedPackageImports = map[string][]string{
 	"cmd/gendocs": {"internal/cli"},
 	"cmd/grmps":   {"internal/cli"},
 	"internal/audit": {
-		"internal/collection", "internal/dates", "internal/fault", "internal/gramps", "internal/jsoninput",
+		"internal/collection", "internal/dates", "internal/fault", "internal/gramps", "internal/identity", "internal/jsoninput",
 		"internal/resource", "internal/resource/endpoint", "internal/resource/schema",
 		"internal/output",
 	},
@@ -32,7 +32,7 @@ var allowedPackageImports = map[string][]string{
 	},
 	"internal/cli": {
 		"internal/atomicfile", "internal/audit", "internal/audit/repair", "internal/backup", "internal/collection", "internal/collection/readers",
-		"internal/connect", "internal/fault", "internal/fileinput", "internal/gazetteer", "internal/gramps", "internal/importplan",
+		"internal/connect", "internal/fault", "internal/fileinput", "internal/gazetteer", "internal/gramps", "internal/identity", "internal/importplan",
 		"internal/job", "internal/jsoninput", "internal/mcpserver", "internal/nativecode", "internal/observe", "internal/output", "internal/planmodel", "internal/resource",
 		"internal/resource/endpoint", "internal/resource/research", "internal/resource/schema", "internal/review",
 		"internal/write", "internal/write/lock", "internal/write/media", "internal/write/merge", "internal/write/native",

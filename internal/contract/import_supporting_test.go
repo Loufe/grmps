@@ -14,7 +14,7 @@ func TestSupportingDuplicateContextContract(t *testing.T) {
 	requireContract(t)
 	s := startServer(t)
 	person := s.written(t, "", "people", "create", "--given", "Alice", "--surname", "Example")
-	s.command(t, "", "people", "edit", person.Str("handle"), "--ancestry-id", "100:1030:200")
+	s.command(t, "", "people", "edit", person.Str("handle"), "--external-id", "ancestry:100:1030:200")
 	place := s.written(t, "", "places", "create", "--title", "Example town")
 	source := s.written(t, "", "sources", "create", "--title", "Example register", "--set", "author=Example archive", "--set", "pubinfo=Published 1850")
 	event := s.written(t, "", "events", "create", "--type", "Birth", "--date", "1879", "--place", place.Str("handle"), "--to", "person:"+person.Str("handle"), "--primary", "birth")
