@@ -15,7 +15,7 @@ import (
 // DuplicateRule names the rule that groups kind's duplicates for batch merges
 // and reports whether kind has one.
 func DuplicateRule(kind resource.Type) (RuleID, bool) {
-	for _, rule := range auditRules() {
+	for _, rule := range auditRules {
 		if rule.duplicates != nil && rule.collection == kind {
 			return rule.ID, true
 		}

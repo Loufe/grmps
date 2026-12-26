@@ -26,6 +26,18 @@ var auditRuleFixtures = map[RuleID][]auditFixtureRecord{
 		{resource.Events, `{"handle":"e2","gramps_id":"E2","type":"Burial","date":{"dateval":[15,8,1939,false]}}`},
 		{resource.People, `{"handle":"p1","gramps_id":"I1","birth_ref_index":0,"event_ref_list":[{"ref":"e1","role":"Primary"},{"ref":"e2","role":"Primary","attribute_list":[{"type":"Age","value":"64"}]}]}`},
 	},
+	RulePersonParentageUncited: {
+		{resource.People, `{"handle":"p","gramps_id":"I1","parent_family_list":["f"],"event_ref_list":[{"ref":"b","role":"Primary"}]}`},
+		{resource.Families, `{"handle":"f","gramps_id":"F1","mother_handle":"m","child_ref_list":[{"ref":"p","mrel":"Birth"}]}`},
+		{resource.Events, `{"handle":"b","gramps_id":"E1","type":"Birth","citation_list":["c"]}`},
+		{resource.Citations, `{"handle":"c","gramps_id":"C1","page":"Entry 1"}`},
+	},
+	RuleResidenceOverlap: {
+		{resource.People, `{"handle":"p","gramps_id":"I1","event_ref_list":[{"ref":"a","role":"Primary"},{"ref":"b","role":"Primary"}]}`},
+		{resource.Events, `{"handle":"a","gramps_id":"E1","type":"Residence","place":"v","date":{"dateval":[0,0,1870,false]},"description":"West Street","citation_list":["c"]}`},
+		{resource.Events, `{"handle":"b","gramps_id":"E2","type":"Residence","place":"v","date":{"dateval":[0,0,1870,false]},"description":"West St.","citation_list":["c"]}`},
+		{resource.Citations, `{"handle":"c","gramps_id":"C1","page":"Entry 1"}`},
+	},
 	RulePersonEvidenceEmpty:      {{resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Anna"},"event_ref_list":[]}`}},
 	RulePersonNameMarker:         {{resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Anna*"}}`}},
 	RulePersonNameEmbedded:       {{resource.People, `{"handle":"p1","gramps_id":"I1","primary_name":{"first_name":"Anna (Nan)"}}`}},
@@ -85,11 +97,11 @@ var auditRuleFixtures = map[RuleID][]auditFixtureRecord{
 	},
 }
 
-// The golden findings also pin finding IDs, which accepted-finding files store.
+// The golden findings also pin finding IDs for saved reports.
 func TestEveryAuditRuleIsRegisteredWithOneCheckAndFiresOnItsFixture(t *testing.T) {
 	seen := map[RuleID]bool{}
 	findings := map[RuleID][]resource.Object{}
-	for _, rule := range auditRules() {
+	for _, rule := range auditRules {
 		if seen[rule.ID] || (rule.record == nil) == (rule.scan == nil) || rule.record != nil && rule.collection == (resource.Type{}) || rule.Kind != "structural" && rule.Kind != "review" {
 			t.Fatalf("rule %s must be registered once with exactly one check", rule.ID)
 		}

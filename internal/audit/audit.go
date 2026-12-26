@@ -66,7 +66,8 @@ type auditData struct {
 	roots   map[string]bool
 	// byType lists the inspected keys of each collection in key order;
 	// indexOwners builds it once every inspected record has been read.
-	byType map[string][]string
+	byType         map[string][]string
+	inspectedTypes []string
 	// Built on first use, after every audited record has been read.
 	sourceIDs, noteKeys map[string]string
 }
@@ -487,6 +488,7 @@ func (d *auditData) indexOwners() error {
 			return err
 		}
 	}
+	d.inspectedTypes = slices.Sorted(maps.Keys(d.byType))
 	return nil
 }
 
@@ -494,7 +496,7 @@ func (d *auditData) indexOwners() error {
 // key order.
 func (d *auditData) inspected(types ...resource.Type) iter.Seq[resource.RecordSnapshot] {
 	return func(yield func(resource.RecordSnapshot) bool) {
-		for _, name := range slices.Sorted(maps.Keys(d.byType)) {
+		for _, name := range d.inspectedTypes {
 			if len(types) > 0 && !slices.ContainsFunc(types, func(kind resource.Type) bool { return kind.Name == name }) {
 				continue
 			}

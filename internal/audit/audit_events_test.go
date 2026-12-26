@@ -120,3 +120,30 @@ func TestAuditRepeatedVitalsSeparateSplitCopiesFromConflicts(t *testing.T) {
 		t.Fatal("selected death does not lead the merge preview", preview)
 	}
 }
+
+func BenchmarkProfileAudit(b *testing.B) {
+	d := newAuditData()
+	auditSeed(b, d, resource.People, `{"handle":"p","parent_family_list":["f"],"event_ref_list":[{"ref":"b","role":"Primary"},{"ref":"r1","role":"Primary"},{"ref":"r2","role":"Primary"},{"ref":"d","role":"Primary"}]}`)
+	auditSeed(b, d, resource.Families, `{"handle":"f","father_handle":"other","child_ref_list":[{"ref":"p","frel":"Birth"}]}`)
+	auditSeed(b, d, resource.Events, `{"handle":"b","type":"Birth","place":"a","citation_list":["c"]}`)
+	auditSeed(b, d, resource.Events, `{"handle":"r1","type":"Residence","place":"a","date":{"dateval":[0,0,1880,false]},"description":"First","citation_list":["c"]}`)
+	auditSeed(b, d, resource.Events, `{"handle":"r2","type":"Residence","place":"a","date":{"dateval":[0,0,1880,false]},"description":"Second","citation_list":["c"]}`)
+	auditSeed(b, d, resource.Events, `{"handle":"d","type":"Death","place":"b","citation_list":["c"]}`)
+	auditSeed(b, d, resource.Citations, `{"handle":"c","page":"Entry 12"}`)
+	for _, name := range []string{"overlap", "distinct"} {
+		b.Run(name, func(b *testing.B) {
+			if name == "distinct" {
+				auditSeed(b, d, resource.Families, `{"handle":"f","father_handle":"other","child_ref_list":[{"ref":"p","frel":"Birth","citation_list":["c"]}]}`)
+				auditSeed(b, d, resource.Events, `{"handle":"r2","type":"Residence","place":"a","date":{"dateval":[0,0,1890,false]},"description":"Second","citation_list":["c"]}`)
+			}
+			if err := d.indexOwners(); err != nil {
+				b.Fatal(err)
+			}
+			for b.Loop() {
+				if _, _, err := d.report(AuditOptions{}); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
+}

@@ -72,7 +72,7 @@ func (r *auditReporter) add(rule auditRule, records []resource.RecordSnapshot, p
 	slices.SortFunc(records, func(a, b resource.RecordSnapshot) int {
 		return strings.Compare(auditKey(a.Type, a.Record.Str("handle")), auditKey(b.Type, b.Record.Str("handle")))
 	})
-	refs := []FindingRecord{}
+	refs := make([]FindingRecord, 0, len(records))
 	identity := string(rule.ID) + "/" + path
 	if rule.identity != nil {
 		identity += "/" + rule.identity(details)
@@ -201,7 +201,7 @@ func (r *auditReporter) inspectRecords() (map[string]int, map[string]int, map[st
 }
 
 func (r *auditReporter) ruleIDs() []string {
-	ids := []string{}
+	ids := make([]string, 0, len(r.rules))
 	for _, rule := range r.rules {
 		ids = append(ids, string(rule.ID))
 	}

@@ -93,6 +93,13 @@ func (f AuditFinding) renderDetails(p *output.Layout) {
 		output.Field("File", d.Str("path")), output.Field("Basis", d.Str("basis")),
 		output.Field("Excerpt", d.Str("excerpt")))
 	switch f.Rule {
+	case RulePersonParentageUncited, RuleResidenceOverlap:
+		for _, field := range []string{"events", "citations"} {
+			refs, _ := d[field].([]resource.RecordRef)
+			for _, ref := range refs {
+				p.Line(ref.String())
+			}
+		}
 	case RuleCitationImageReference:
 		urls, _ := d["urls"].([]string)
 		p.Lines("Image URLs", urls)

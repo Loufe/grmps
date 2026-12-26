@@ -171,6 +171,36 @@ func duplicateBasis(basis string) duplicateCheck {
 	}
 }
 
+// Only references that agree on these literal fields can share a complete
+// event and participation key. Skip cloning and hashing the other claims.
+func (d *auditData) repeatedEventRefs(owner resource.Object) ([]resource.Object, error) {
+	refs, _, err := owner.ObjectsField("event_ref_list")
+	if err != nil {
+		return nil, err
+	}
+	type signature struct{ kind, place, description, role string }
+	first := map[signature]resource.Object{}
+	var candidates []resource.Object
+	for _, ref := range refs {
+		event := d.get(resource.Events, ref.Str("ref"))
+		if event == nil {
+			return nil, fmt.Errorf("audit event %s was not read", ref.Str("ref"))
+		}
+		key := signature{event.Str("type"), event.Str("place"), event.Str("description"), ref.Str("role")}
+		previous, found := first[key]
+		if !found {
+			first[key] = ref
+			continue
+		}
+		if previous != nil {
+			candidates = append(candidates, previous)
+			first[key] = nil // already included
+		}
+		candidates = append(candidates, ref)
+	}
+	return candidates, nil
+}
+
 // Compare distinct native event identities only inside an inspected profile.
 // Complete event and participation metadata are part of the key: roles,
 // evidence, dates, privacy and unfamiliar qualifiers must all agree. These
@@ -180,15 +210,12 @@ func scanRepeatedEvents(r *auditReporter, _ auditRule, add findingAdder) error {
 	for owner := range d.inspected(resource.People, resource.Families) {
 		groups := map[string]map[string]resource.RecordSnapshot{}
 		participations := map[string][]resource.Object{}
-		refs, _, err := owner.Record.ObjectsField("event_ref_list")
+		refs, err := d.repeatedEventRefs(owner.Record)
 		if err != nil {
 			return err
 		}
 		for _, ref := range refs {
 			event := d.records[auditKey(resource.Events, ref.Str("ref"))]
-			if event.Record == nil {
-				return fmt.Errorf("audit event %s was not read", ref.Str("ref"))
-			}
 			claim, err := d.semantic(event)
 			if err != nil {
 				return err

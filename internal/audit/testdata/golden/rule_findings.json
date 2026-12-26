@@ -719,6 +719,95 @@
       "suggestion": "Determine the imported annotation's meaning; preserve it in an appropriate attribute or note before cleaning the name."
     }
   ],
+  "person-parentage-uncited": [
+    {
+      "details": {
+        "citations": [
+          {
+            "gramps_id": "C1",
+            "handle": "c",
+            "type": "citation"
+          }
+        ],
+        "events": [
+          {
+            "gramps_id": "E1",
+            "handle": "b",
+            "type": "event"
+          }
+        ],
+        "family_citation_count": 0,
+        "father_birth_link": false,
+        "mother_birth_link": true
+      },
+      "id": "sha256:6184636cf34f4d3c2b4ecb6dbee7170c4581f4cac33072a95a3e36503ee6b700",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "F1",
+          "handle": "f",
+          "label": "",
+          "path": "child_ref_list",
+          "record_hash": "sha256:559cb0c6a51b0ad1e23e7e30c5fb7881b324c141636388b50fd63de78eaf99b3",
+          "type": "family"
+        },
+        {
+          "gramps_id": "I1",
+          "handle": "p",
+          "label": "",
+          "path": "child_ref_list",
+          "record_hash": "sha256:5cf0b1dded04f905d4dc235e3e3ead72936c41d49e798980cbab8cee74200a65",
+          "type": "person"
+        }
+      ],
+      "rule": "person-parentage-uncited",
+      "suggestion": "Check the child's event and family evidence for each named parent. Cite the child link only where the source supports that relationship."
+    }
+  ],
+  "residence-overlap": [
+    {
+      "details": {
+        "citations": [
+          {
+            "gramps_id": "C1",
+            "handle": "c",
+            "type": "citation"
+          }
+        ],
+        "place_handle": "v"
+      },
+      "id": "sha256:adeaa36861f54ee0c95e21db02b18677f6536154c444da6fb72188eec2667acd",
+      "kind": "review",
+      "records": [
+        {
+          "gramps_id": "E1",
+          "handle": "a",
+          "label": "Residence 1870 West Street",
+          "path": "event_ref_list",
+          "record_hash": "sha256:0e083349ffcc7ce9f7280418713b19cd09d358d4de48ee0515add59e5a6bad76",
+          "type": "event"
+        },
+        {
+          "gramps_id": "E2",
+          "handle": "b",
+          "label": "Residence 1870 West St.",
+          "path": "event_ref_list",
+          "record_hash": "sha256:056feb1a6be655bf78bb25f8f57855aed1bbe4bacbdc174db62db165b133a4c6",
+          "type": "event"
+        },
+        {
+          "gramps_id": "I1",
+          "handle": "p",
+          "label": "",
+          "path": "event_ref_list",
+          "record_hash": "sha256:128de95e2ed3912b1d684472808fdce29f33cfd4926009097f74d7709500ccfa",
+          "type": "person"
+        }
+      ],
+      "rule": "residence-overlap",
+      "suggestion": "Compare the original entries, addresses, qualifications and roles. A shared citation can cover several observations. Keep distinct residences separate."
+    }
+  ],
   "source-duplicate": [
     {
       "details": {
