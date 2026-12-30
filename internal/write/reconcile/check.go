@@ -160,10 +160,14 @@ func checkReconciliation(ctx context.Context, client *gramps.Client, plan planmo
 			return value, nil, err
 		}
 	}
-	guards, conflicts, err := checkReconciliationGuards(ctx, client, plan.Guards)
-	value.Guards = guards
-	if err != nil {
-		return value, conflicts, err
+	// Apply always checks guards just before record writes. Only uploads
+	// can write earlier, so only they need a separate pre-upload check.
+	var conflicts []error
+	if audit || len(plan.Uploads) > 0 {
+		value.Guards, conflicts, err = checkReconciliationGuards(ctx, client, plan.Guards)
+		if err != nil {
+			return value, conflicts, err
+		}
 	}
 	steps, stepConflicts, err := checkReconciliationSteps(ctx, client, plan)
 	value.Steps = steps

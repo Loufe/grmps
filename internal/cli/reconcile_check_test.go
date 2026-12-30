@@ -140,6 +140,19 @@ func TestReconcileCheckAndApplyRefuseChangedGuardBeforeAnyWrite(t *testing.T) {
 	if _, _, err := execute(t, "", append(base, "reconcile", "apply", file)...); err == nil || len(mutations(fake.Requests())) != 0 {
 		t.Fatal("guard checked only after writing", err)
 	}
+	changed["title"] = "Register"
+	fake.Seed(t, "sources", changed)
+	start := len(fake.Requests())
+	executeImport(t, base, "reconcile", "apply", file)
+	reads := 0
+	for _, r := range fake.Requests()[start:] {
+		if r.Query.Get("handles") == "s1" {
+			reads++
+		}
+	}
+	if reads != 1 {
+		t.Fatalf("apply without uploads made %d source guard reads", reads)
+	}
 }
 
 func TestReconcileCheckReportsLaterPendingConflicts(t *testing.T) {

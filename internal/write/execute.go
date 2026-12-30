@@ -93,16 +93,27 @@ func (s *Session) executeSteps(ctx context.Context, change Change, steps []Step,
 // dispatch, before anything is sent; a record already touched by an earlier
 // step is checked when it is reached.
 func checkPlanOriginals(ctx context.Context, client *gramps.Client, steps []Step) error {
-	written, seen := false, map[string]bool{}
-	for _, step := range steps {
-		key := step.Type.Name + "/" + step.After.Str("handle")
-		if written && step.Before != nil && !seen[key] {
-			if err := CheckOriginal(ctx, client, step.Type, step.Before); err != nil {
-				return fmt.Errorf("cannot execute plan: %s: %w; no write sent", step.label(), err)
+	if len(steps) < 2 {
+		return nil
+	}
+	seen := map[resource.Reference]bool{}
+	groups := map[resource.Type][]Step{}
+	var order []resource.Type
+	for i, step := range steps {
+		ref := resource.Reference{Type: step.Type, Handle: step.After.Str("handle")}
+		if i > 0 && step.Before != nil && !seen[ref] {
+			if len(groups[step.Type]) == 0 {
+				order = append(order, step.Type)
 			}
+			groups[step.Type] = append(groups[step.Type], step)
 		}
-		written = true
-		seen[key] = true
+		seen[ref] = true
+	}
+	// Group only the preflight. Each PUT still obtains its own fresh ETag.
+	for _, kind := range order {
+		if err := checkOriginalGroup(ctx, client, groups[kind]); err != nil {
+			return fmt.Errorf("cannot execute plan: %w; no write sent", err)
+		}
 	}
 	return nil
 }

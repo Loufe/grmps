@@ -25,6 +25,34 @@ func CheckOriginal(ctx context.Context, client *gramps.Client, kind resource.Typ
 	return checkUnchanged(kind, before, current)
 }
 
+func checkOriginalGroup(ctx context.Context, client *gramps.Client, pending []Step) error {
+	first := pending[0]
+	kind := first.Type
+	if len(pending) == 1 {
+		if err := CheckOriginal(ctx, client, kind, first.Before); err != nil {
+			return fmt.Errorf("%s: %w", first.label(), err)
+		}
+		return nil
+	}
+	handles := make([]string, len(pending))
+	for i, step := range pending {
+		handles[i] = step.Before.Str("handle")
+	}
+	batch, err := resource.StoredBatch(ctx, client, kind, handles, nil, nil)
+	if err != nil {
+		return fmt.Errorf("checking %s: %w", kind.Name, err)
+	}
+	for i, step := range pending {
+		if batch[handles[i]] == nil {
+			return fmt.Errorf("%s: record missing or private", step.label())
+		}
+		if err := checkUnchanged(kind, step.Before, batch[handles[i]]); err != nil {
+			return fmt.Errorf("%s: %w", step.label(), err)
+		}
+	}
+	return nil
+}
+
 func checkUnchanged(kind resource.Type, before, current resource.Object) error {
 	handle := before.Str("handle")
 	if handle == "" || current.Str("handle") != handle {

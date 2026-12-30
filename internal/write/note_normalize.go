@@ -2,10 +2,8 @@ package write
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/Loufe/grmps/internal/fault"
@@ -99,10 +97,7 @@ func decodeNoteEntities(text resource.Object) (resource.Object, []NoteFragment, 
 	if len(replacements) == 0 {
 		return text, nil, nil
 	}
-	if err := resource.ValidateStyledText(text); err != nil {
-		return nil, nil, err
-	}
-	moved := func(offset int) (int, error) {
+	moved := func(offset int, _ bool) (int, error) {
 		shift := 0
 		for _, item := range replacements {
 			if offset > item.start && offset < item.end {
@@ -118,24 +113,6 @@ func decodeNoteEntities(text resource.Object) (resource.Object, []NoteFragment, 
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, tag := range resource.List(after["tags"]) {
-		ranges, _ := tag["ranges"].([]any)
-		for _, value := range ranges {
-			pair, _ := value.([]any)
-			for i, bound := range pair {
-				number, _ := bound.(json.Number)
-				offset, err := number.Int64()
-				if err != nil {
-					return nil, nil, errors.New("note style has a malformed range offset")
-				}
-				next, err := moved(int(offset))
-				if err != nil {
-					return nil, nil, err
-				}
-				pair[i] = json.Number(strconv.Itoa(next))
-			}
-		}
-	}
 	output, fragments, last := []rune{}, []NoteFragment{}, 0
 	for _, item := range replacements {
 		output = append(append(output, runes[last:item.start]...), item.with...)
@@ -143,7 +120,9 @@ func decodeNoteEntities(text resource.Object) (resource.Object, []NoteFragment, 
 		from, to := max(0, item.start-24), min(len(runes), item.end+24)
 		fragments = append(fragments, NoteFragment{Entity: string(runes[item.start:item.end]), Decoded: string(item.with), Before: string(runes[from:to])})
 	}
-	after["string"] = string(append(output, runes[last:]...))
+	if err := resource.ReflowStyledText(after, string(append(output, runes[last:]...)), moved); err != nil {
+		return nil, nil, err
+	}
 	return after, fragments, nil
 }
 

@@ -204,6 +204,35 @@ func parseTextStyle(assignment string, length int) (Object, error) {
 	return Object{"name": name, "value": value, "ranges": []any{[]any{json.Number(strconv.Itoa(start)), json.Number(strconv.Itoa(end))}}}, nil
 }
 
+// ReflowStyledText moves Unicode style boundaries in an owned text object.
+// At an insertion, a range ending there stays before the new text and a
+// range starting there follows it. Callers discard the edit on any error.
+func ReflowStyledText(text Object, content string, move func(offset int, end bool) (int, error)) error {
+	tags, err := parseStyledText(text)
+	if err != nil {
+		return err
+	}
+	for _, tag := range tags {
+		ranges, _ := tag.item["ranges"].([]any)
+		for i, pair := range tag.ranges {
+			start, err := move(int(pair[0]), false)
+			if err != nil {
+				return err
+			}
+			end, err := move(int(pair[1]), true)
+			if err != nil {
+				return err
+			}
+			if start >= end {
+				return fault.InvalidInput(fmt.Errorf("edit would erase a %s range at %d:%d", tag.name, pair[0], pair[1]))
+			}
+			ranges[i] = []any{json.Number(strconv.Itoa(start)), json.Number(strconv.Itoa(end))}
+		}
+	}
+	text["string"] = content
+	return ValidateStyledText(text)
+}
+
 // ValidateStyledText validates the complete merged text when a caller edits
 // it. Unknown stored style names and metadata survive; ranges must remain valid.
 func ValidateStyledText(text Object) error {

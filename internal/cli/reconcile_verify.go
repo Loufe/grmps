@@ -18,7 +18,7 @@ func (a *app) reconcileVerifyCommand() *cobra.Command {
 		Use:     "verify PLAN --evidence",
 		Example: "  grmps reconcile verify plan.json --evidence",
 		Short:   "Verify a completed plan and its evidence against fresh tree records",
-		Long:    "Checks saved record results, reciprocal family links, and linked evidence. Uploads use the historical digest receipt when live file identity still matches. Use --rehash to download and hash uploaded originals again. Image and PDF checks look for a transcription marked as checked. Review text and coverage visually. Incomplete plans and plans containing merges cannot be verified here.",
+		Long:    "Checks saved record results, reciprocal family links, and linked evidence. Uploads use the historical digest receipt when live file identity still matches. Use --rehash to download and hash uploaded originals again. Image and PDF checks look for a transcription marked as checked. Review text and coverage visually. After recovery, native_diff_complete=false means saved records can be checked but other transaction effects need history review. Incomplete plans and plans containing merges cannot be verified here.",
 		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !evidence {

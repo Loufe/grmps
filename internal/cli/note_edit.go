@@ -6,7 +6,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const noteEditHelp = "Change only what you supply; existing styles are kept unless you clear them with --set text.tags=[]. See notes create --help for the style syntax."
+const noteEditHelp = "Use notes patch to edit a passage and move style ranges with the text. Here --text replaces the whole note and retains existing style offsets unless you clear them with --set text.tags=[]. See notes create --help for the style syntax."
 
 const noteEditExample = "  grmps notes edit N0001 --text @transcript.txt --dry-run\n  grmps notes edit N0001 --type Transcript --style italic=0:12"
 

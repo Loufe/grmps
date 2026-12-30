@@ -333,7 +333,7 @@ var typeCommands = map[resource.Type]struct {
 		return []*cobra.Command{a.peopleCreateCommand(), a.peopleEditCommand(), a.peopleReviewCommand(), a.peopleTimelineCommand(), a.nativeTimelineCommand(resource.People), a.peopleGraphCommand("ancestors"), a.peopleGraphCommand("descendants"), a.peopleGraphCommand("relationships"), a.kinshipCommand(), a.eventAttachCommand(true), a.eventDetachCommand(true), a.clearPrimaryCommand()}
 	}},
 	resource.Notes: {"Read, create and edit notes", func(a *app) []*cobra.Command {
-		return []*cobra.Command{a.noteCreateCommand(), a.noteEditCommand()}
+		return []*cobra.Command{a.noteCreateCommand(), a.noteEditCommand(), a.notePatchCommand()}
 	}},
 	resource.Citations: {"Read, create, edit, attach and detach citations", func(a *app) []*cobra.Command {
 		return []*cobra.Command{a.citationAttachCommand(false), a.citationAttachCommand(true)}

@@ -112,6 +112,20 @@ func TestCanceledCreateSavesItsPendingWriteAndResumeResolvesIt(t *testing.T) {
 	if err != nil || saved.Completed != 1 || saved.Pending != nil || saved.Steps[0].Stored.Str("handle") != plan.Steps[0].After.Str("handle") || saved.NativeDiffComplete == nil || *saved.NativeDiffComplete {
 		t.Fatal("resumed create was not saved as completed with an incomplete diff", saved, err)
 	}
+	report, err := VerifyEvidence(t.Context(), client, saved, path, true)
+	if err != nil || !report.Verified || report.NativeDiffComplete || report.Checks["stored_records"] != 1 {
+		t.Fatal("could not verify a recovered record independently of the lost receipt", report, err)
+	}
+	current := fake.Record(resource.Notes, saved.Steps[0].Stored.Str("handle"))
+	current.Obj("text")["string"] = "changed later"
+	fake.Seed(t, "notes", current)
+	if report, err := VerifyEvidence(t.Context(), client, saved, path, false); err == nil || report.Verified || len(report.Findings) == 0 {
+		t.Fatal("verification missed later change to a recovered record", report, err)
+	}
+	saved.NativeEffects = append(saved.NativeEffects, planmodel.RecordEffect{Type: resource.Notes, Handle: "unread", Unknown: true, After: resource.Object{"handle": "unread"}})
+	if _, err := verificationSnapshots(saved); err == nil {
+		t.Fatal("unknown effect outside the readback was accepted")
+	}
 }
 
 func TestCanceledFamilyCheckpointsVerifiedExecution(t *testing.T) {

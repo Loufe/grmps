@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,48 @@ import (
 	"github.com/Loufe/grmps/internal/resource"
 	"github.com/Loufe/grmps/internal/write"
 )
+
+func TestNoteAttachmentsBatchOnlyThePreflight(t *testing.T) {
+	t.Parallel()
+	srv, base := recordServer(t)
+	for _, id := range []string{"1", "2", "3"} {
+		srv.Seed(t, "people", resource.Object{"handle": "p" + id, "gramps_id": "I" + id, "note_list": []any{}})
+	}
+	executeImport(t, base, "notes", "create", "--to", "person:I1", "--to", "person:I2", "--to", "person:I3", "--text", "Entry")
+	batches, guards, writes := 0, 0, 0
+	for _, r := range srv.Requests() {
+		if r.Method == "GET" && r.Query.Get("handles") == "p1,p2,p3" {
+			batches++
+		}
+		if strings.HasPrefix(r.Path, "/api/people/p") {
+			switch r.Method {
+			case "GET":
+				guards++
+			case "PUT":
+				writes++
+			}
+		}
+	}
+	if batches != 1 || guards != 3 || writes != 3 {
+		t.Fatalf("got %d batched reads, %d fresh reads and %d updates", batches, guards, writes)
+	}
+}
+
+func TestNoteAttachmentBatchDetectsStaleOwnerBeforeCreating(t *testing.T) {
+	t.Parallel()
+	srv, base := recordServer(t)
+	srv.Seed(t, "people", resource.Object{"handle": "p1", "gramps_id": "I1"}, resource.Object{"handle": "p2", "gramps_id": "I2"})
+	srv.Override("/", func(w http.ResponseWriter, r *http.Request, next http.HandlerFunc) {
+		if r.URL.Query().Get("handles") == "p1,p2" {
+			srv.Seed(t, "people", resource.Object{"handle": "p2", "gramps_id": "I2", "future": "concurrent"})
+		}
+		next(w, r)
+	})
+	_, _, err := execute(t, "", append(base, "notes", "create", "--to", "person:I1", "--to", "person:I2", "--text", "Entry")...)
+	if err == nil || !strings.Contains(err.Error(), "future") || len(mutations(srv.Requests())) != 0 {
+		t.Fatal("stale second owner did not stop the creation", err)
+	}
+}
 
 func TestNoteCreateCreatesAndLinks(t *testing.T) {
 	t.Parallel()

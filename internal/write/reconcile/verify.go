@@ -15,16 +15,20 @@ import (
 )
 
 type EvidenceVerification struct {
-	Plan     string         `json:"plan"`
-	Verified bool           `json:"verified"`
-	Records  int            `json:"records_read"`
-	Checks   map[string]int `json:"checks"`
-	Findings []string       `json:"findings"`
-	Media    []CheckEntry   `json:"media"`
+	NativeDiffComplete bool           `json:"native_diff_complete"`
+	Plan               string         `json:"plan"`
+	Verified           bool           `json:"verified"`
+	Records            int            `json:"records_read"`
+	Checks             map[string]int `json:"checks"`
+	Findings           []string       `json:"findings"`
+	Media              []CheckEntry   `json:"media"`
 }
 
 func (r EvidenceVerification) RenderText(p *output.Layout) {
 	p.Fields(output.Field("Plan", r.Plan), output.Field("Verified", r.Verified), output.Field("Records read", r.Records))
+	if !r.NativeDiffComplete {
+		p.Line("Incomplete transaction history. Verification covers saved records and evidence only. Inspect history for other effects.")
+	}
 	for _, name := range slices.Sorted(maps.Keys(r.Checks)) {
 		p.Line(strings.ReplaceAll(name, "_", " "), fmt.Sprint(r.Checks[name]))
 	}
@@ -88,11 +92,13 @@ func verificationSnapshots(plan planmodel.Reconciliation) (verificationRecords, 
 		expected.add(resource.Families, family.Stored)
 	}
 	for _, effect := range plan.NativeEffects {
-		if effect.Unknown || effect.After == nil {
+		ref := resource.Reference{Type: effect.Type, Handle: effect.Handle}
+		// A completed step's rendered readback supersedes the uncertain
+		// dispatch for this target only. Never verify a planned effect as fact.
+		if effect.After == nil || effect.Unknown && expected[ref] == nil {
 			return nil, fmt.Errorf("native effect on %s %s has no verified final snapshot", effect.Type.Singular, effect.Handle)
 		}
-		ref := resource.Reference{Type: effect.Type, Handle: effect.Handle}
-		if _, found := expected[ref]; !found {
+		if expected[ref] == nil {
 			expected[ref] = effect.After
 		}
 	}
@@ -101,12 +107,13 @@ func verificationSnapshots(plan planmodel.Reconciliation) (verificationRecords, 
 
 func VerifyEvidence(ctx context.Context, client *gramps.Client, plan planmodel.Reconciliation, path string, rehash bool) (EvidenceVerification, error) {
 	report := EvidenceVerification{Plan: path, Checks: map[string]int{}, Findings: []string{}, Media: []CheckEntry{}}
+	report.NativeDiffComplete = (plan.NativeDiffComplete == nil || *plan.NativeDiffComplete) && !slices.ContainsFunc(plan.NativeEffects, func(effect planmodel.RecordEffect) bool { return effect.Unknown })
 	status := Status(plan)
 	if !status.Complete {
 		return report, fmt.Errorf("plan is %s; inspect reconcile status and finish recovery or apply before verifying", status.NextPhase)
 	}
-	if len(plan.Merges) > 0 || plan.NativeDiffComplete != nil && !*plan.NativeDiffComplete {
-		return report, fmt.Errorf("plan lacks complete final evidence snapshots; review native or merge effects directly")
+	if len(plan.Merges) > 0 {
+		return report, fmt.Errorf("plan contains merges; review merge effects directly")
 	}
 	if err := checkReconciliationBinding(ctx, client, plan); err != nil {
 		return report, err

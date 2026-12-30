@@ -62,6 +62,16 @@ func TestLostReconcileResponseIsResolvedByReadingItsTarget(t *testing.T) {
 			if err == nil || result.Pending == nil || result.Completed != 0 || outcome.Outcome != "uncertain" {
 				t.Fatalf("original state cleared an uncertain write %+v %+v %v", result, outcome, err)
 			}
+			conflicting, _ := resource.Clone(before)
+			conflicting["description"] = "another edit"
+			server.Seed(t, "events", conflicting)
+			if _, _, err := loadAndApply(t.Context(), grampsWriter, path, ApplyOptions{BatchSize: 1}); err == nil {
+				t.Fatal("conflicting resume succeeded")
+			}
+			onDisk, err := Load(t.Context(), path)
+			if err != nil || onDisk.Pending == nil || onDisk.Pending.Target != result.Pending.Target || writes != 1 {
+				t.Fatal("conflict lost pending recovery state", onDisk.Pending, err)
+			}
 			// The original request commits after the readback. An explicit
 			// resume must adopt it without sending the update again.
 			server.Seed(t, "events", after)

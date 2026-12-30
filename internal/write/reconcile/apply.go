@@ -110,17 +110,11 @@ func applyReconciliation(ctx context.Context, w writer, path string, plan planmo
 	return applyMerges(ctx, w, path, plan, files)
 }
 
-// preflightReconciliation recovers pending native effects, checks the plan
-// against live records and uploads its originals before any record write.
+// preflightReconciliation checks the plan against live records and uploads
+// originals before handing a pending target back to the record or family path.
 func preflightReconciliation(ctx context.Context, w writer, path string, plan planmodel.Reconciliation, files planFiles) (planmodel.Reconciliation, error) {
 	client := w.client()
 	var err error
-	if plan.Pending != nil {
-		plan, err = recoverPendingWrite(ctx, path, plan, files)
-		if err != nil {
-			return plan, err
-		}
-	}
 	if _, conflicts, err := checkReconciliation(ctx, client, plan, false); err != nil || len(conflicts) > 0 {
 		return plan, errors.Join(append(conflicts, err)...)
 	}
@@ -137,8 +131,14 @@ func preflightReconciliation(ctx context.Context, w writer, path string, plan pl
 	if err != nil {
 		return plan, err
 	}
-	_, conflicts, err := checkReconciliationGuards(ctx, client, plan.Guards)
-	return plan, errors.Join(append(conflicts, err)...)
+	if _, conflicts, err := checkReconciliationGuards(ctx, client, plan.Guards); err != nil || len(conflicts) > 0 {
+		return plan, errors.Join(append(conflicts, err)...)
+	}
+	// Leave recovery instructions intact if a fresh check failed.
+	if plan.Pending != nil {
+		return recoverPendingWrite(ctx, path, plan, files)
+	}
+	return plan, nil
 }
 
 // orderPendingSteps saves the shared preview schedule before applying it.
